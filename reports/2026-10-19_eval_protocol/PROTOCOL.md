@@ -378,6 +378,24 @@ Best-network return on the 512 development games (analysis seed 12345). Paired d
 - Across the three screens (C-c, C-f, C-n), ten settings have been tried; the R2D2 defaults remain the best on development.
 - Operational note: r2d2_n3 seed 1 died twice at collections 15-20 with a WSL GPU driver fault ("CUDA error: unknown error"). The registered run is the identical-condition rerun with CUDA_LAUNCH_BLOCKING=1, which uses the same kernels and numerics (`runs/baselines/screen_chain.log`).
 
+## C-o result (read once 2026-11-29 10:25; `reports/2026-10-19_eval_protocol/w11_readout.log` and `.json`; stage g0_w11 at 9aabd06, guard passed 116 of 116): THE HELD-OUT NUMBERS REPLICATE ON SEEDS 10-14; THE C-o.3 PREDICTION HOLDS
+- **Guard:** the recipe trained on seed 5 at the launch commit reproduced the stored run's collection-5 line and all 116 Train/Eval scalars of collections 1-5.
+- Student-t 95% on the per-seed (paired) means; the readout prints the hierarchical and the crossed bootstrap beside each.
+
+| quantity | seeds 10-14 (replication) | seeds 5-9 (read 2026-10-20) | seeds 5-14 (to cite) |
+|---|---|---|---|
+| C-o.1 return per game | +210.3 [+172.3, +248.3] | +195.6 [+137.5, +253.8] | **+203.0 [+175.7, +230.2]** |
+| C-o.1 games won / died / unfinished | 29.7 / 1.7 / 68.6% | 28.6 / 2.0 / 69.3% | 29.2 / 1.9 / 68.9% |
+| C-o.1 minus the heuristic (risk 0.4) | -369.6 [-407.6, -331.6] | -384.2 [-442.3, -326.1] | -376.9 [-404.1, -349.7] |
+| C-o.1 minus the exact-belief planner | -283.6 [-321.6, -245.6] | -298.2 [-356.4, -240.1] | -290.9 [-318.2, -263.7] |
+| C-o.2 minus the model-free baseline | +150.8 [+113.2, +188.4] | +135.2 [+48.2, +222.3] | **+143.0 [+106.1, +179.9]** |
+| C-o.3 EPR minus the learned planner | +192.5 [+136.8, +248.2] | +167.6 [+131.1, +204.1] | **+180.0 [+152.8, +207.3]** |
+| C-o.3 EPR deaths | 0.00% | 0.00% | 0.00% |
+
+- **C-o.3's prediction, stated before the run:** positive on at least 4 of the 5 new seeds: HOLDS (5 of 5); the ten-seed interval excludes zero: HOLDS.
+- **C-o.4, the probes** (MLP probe, ten seeds): cell accuracy 76.1% [72.2, 80.1] on random and 88.2% [85.9, 90.5] on the agent's histories; heading 82.6% [77.5, 87.7] and 91.8% [90.2, 93.5]; pit hazard error 0.058 [0.055, 0.061] and 0.037 [0.033, 0.042], against the median constant's 0.072. Seed 14 is the lowest on every random-history probe (cell 65.1%, heading 66.5%), as seed 8 was among seeds 5-9 (68.0%, 72.5%); it is also the lowest on the agent's histories (82.1%, 86.7%), where seed 8 is not. The probe's last-iterate fit (registration note) may or may not be behind either; nothing is excluded.
+- Every number of seeds 5-9 equals the ledger's (`--check`, 45 of 45). The ledger ids for the ten-seed and the 10-14 versions are the audit session's to add, from `w11_readout.json`.
+
 ## C-p result, G0 (development, analysis seed 12345, read once 2026-11-16 08:05; `runs/wumpus/g0/readout.log`, `summary.json`): HEAD NOT REPAIRED, MODEL STILL BINDS
 Networks: best.pt of the three stored oracle + double runs (exact-belief targets in training, no whole-buffer retrain). Per seed 0 / 1 / 2, 512 games:
 - Joint glitter ratio at the declined turned latents: 0.48 / 0.43 / 0.36 (the recipe's: 0.22-0.44; the registered bar for HEAD REPAIRED was 0.8 on 2 of 3). Probe gold calibration 0.82 / 0.66 / 0.71; "cell ahead unvisited" accuracy 0.89 / 0.84 / 0.86.
@@ -505,6 +523,26 @@ Networks: best.pt of the three stored oracle + double runs (exact-belief targets
   - **Reading, as stated in advance:** the old fit's gap on these episodes is also near -1, and the difference between the fits is small against it. The shift from -0.2 to about -1 comes with the episode set. Every seed is analysed on the same 512 episodes, so the stored interval "-0.20 +- 0.24" is an interval over training seeds for ONE episode set and holds nothing of the episode set's own contribution, which two sets now show to be of the order of the gap itself. The change of the fit stands.
   - What two episode sets cannot give: the size of the episode-set component. That takes the same analysis on several analysis seeds.
   - Cost: 25.2 min per run on one CPU thread.
+- **C-q.9 (the episode set as a second random factor, read once 2026-11-29 10:26; POST HOC; log `reports/2026-11-15_interpretability/tiger_reanalysis_episode_sets.log`; the ten JEPA runs on five episode sets, analysis seeds 12345 and 20261127 to 20261130, CPU, the selected-iterate fit; no pass rule).** EVERY EXPECTATION STATED IN ADVANCE HOLDS: THE PLANNER'S GAP IS STABLE ACROSS EPISODE SETS, THE DECODED-BELIEF AGENT'S IS NOT.
+  - Crossed analysis, runs by episode sets (grand mean [95%, Satterthwaite degrees of freedom]; standard deviations of the run effect, the episode-set effect and the residual):
+
+  | quantity | grand mean [95%] (df) | sd run | sd episode set | sd residual | per-set intervals over runs |
+  |---|---|---|---|---|---|
+  | learned planner - optimal | -0.010 [-0.076, 0.056] (4.8) | 0.040 | 0.031 | 0.124 | means -0.09 to +0.03 |
+  | decoded belief, MLP - optimal | **-0.48 [-1.17, 0.20]** (3.7) | 0.000 | **0.52** | 0.47 | means **-1.08 to +0.25** |
+  | decoded belief, linear - optimal | -5.39 [-7.88, -2.90] (12.6) | 2.87 | 1.55 | 0.75 | means -7.46 to -3.36 |
+  | optimal agent's return | 19.95 [17.80, 22.10] (4.0) | 0 | 1.73 | 0 | 17.09 to 21.77 |
+  | MLP probe, agent histories, mean L1 | 0.0043 [0.0039, 0.0047] (10.0) | 0.0005 | 0.0001 | 0.0000 | 0.0042 to 0.0044 |
+  | value error, global bound | 0.235 [0.214, 0.256] (10.0) | 0.029 | 0.005 | 0.003 | 0.229 to 0.242 |
+  | value error, local bound | 0.047 [0.042, 0.052] (9.4) | 0.007 | 0.001 | 0.001 | 0.046 to 0.048 |
+  | one-step regret, global bound | 0.470 [0.428, 0.513] (10.0) | 0.058 | 0.010 | 0.005 | 0.457 to 0.484 |
+  | policy form, global (estimate) | 9.41 [8.56, 10.25] (10.0) | 1.16 | 0.20 | 0.10 | 9.14 to 9.68 |
+  | policy form, local (estimate) | 1.83 [1.65, 2.00] (9.3) | 0.25 | 0.02 | 0.02 | 1.80 to 1.85 |
+
+  - **The learned planner:** its gap to the optimal agent is near zero on every episode set, and the crossed interval [-0.08, 0.06] holds the episode set. The equivalence claim of C-q.1 for the planner is supported across episode sets.
+  - **The decoded-belief agent (MLP probe):** its gap is set almost entirely by the episode set (sd 0.52 against 0.00 for the runs). Within one set the interval over runs is narrow and excludes zero on four of the five sets, on both sides of it (-1.08 and +0.25). The stored row "-0.20 +- 0.24" is one of five such per-set readings. Over training seeds and episode sets the gap is -0.48 [-1.17, 0.20], with 3.7 degrees of freedom: neither a loss nor equivalence is shown.
+  - **The probes and the bounds:** the episode set contributes nothing that matters (its sd is a fiftieth to a fifth of the run's); their per-set intervals are the crossed ones.
+  - Cost: 41.1 min per run on one CPU thread.
 
 ## C-r result, Tiger (read once 2026-11-21 10:01; `reports/2026-10-19_eval_protocol/ba_pomcp_tiger_readout.log`; campaign at 5609947, log beside it): OURS AHEAD OF EVERY BA-POMCP ARM
 

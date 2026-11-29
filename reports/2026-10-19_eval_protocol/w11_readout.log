@@ -1,0 +1,77 @@
+
+=== the replication: training seeds 10-14 (5 seeds x 512 games)
+C-o.1 the recipe
+  return per game: +210.30; per seed +190.5, +249.1, +230.0, +209.9, +172.1
+      Student-t 95% on the per-seed means [+172.30, +248.30] (the interval to cite); hierarchical bootstrap [+181.60, +239.26]; crossed bootstrap [+169.35, +252.17]
+  games won 29.7%, died 1.7%, unfinished 68.6%; per seed won 26.2, 32.8, 33.0, 28.9, 27.7; died 0.0, 1.0, 3.1, 1.2, 3.3
+  recipe minus the heuristic (risk 0.4), paired: -369.56; per seed -389.4, -330.8, -349.9, -370.0, -407.8
+      Student-t 95% on the per-seed means [-407.56, -331.56] (the interval to cite); hierarchical bootstrap [-399.58, -340.17]; crossed bootstrap [-413.85, -325.72]
+  recipe minus the exact-belief planner, paired: -283.58; per seed -303.4, -244.8, -263.9, -284.0, -321.8
+      Student-t 95% on the per-seed means [-321.58, -245.58] (the interval to cite); hierarchical bootstrap [-312.77, -254.58]; crossed bootstrap [-325.50, -242.28]
+C-o.2 the model-free baseline
+  recipe minus the baseline, paired: +150.80; per seed +142.2, +193.3, +169.8, +120.8, +128.0
+      Student-t 95% on the per-seed means [+113.22, +188.38] (the interval to cite); hierarchical bootstrap [+123.52, +179.77]; crossed bootstrap [+116.35, +187.28]
+C-o.3 the exact one-step model in play (EPR)
+  EPR minus the learned planner, paired: +192.48; per seed +236.4, +147.2, +197.3, +235.7, +145.8
+      Student-t 95% on the per-seed means [+136.75, +248.20] (the interval to cite); hierarchical bootstrap [+152.97, +230.95]; crossed bootstrap [+147.34, +237.12]
+  EPR deaths 0.00% (per seed 0.00, 0.00, 0.00, 0.00, 0.00); the gain is positive on 5 of 5 seeds
+C-o.4 the probes of the latent (MLP probe; mean over seeds, per-seed values beside it)
+  probe.cell_random_pct: 76.3; per seed 78.74, 83.07, 79.29, 75.31, 65.08; Student-t 95% [67.79, 84.8]
+  probe.heading_random_pct: 81.96; per seed 86.12, 86.33, 84.61, 86.27, 66.45; Student-t 95% [71.16, 92.76]
+  probe.pit_error: 0.05704; per seed 0.05513, 0.05232, 0.05548, 0.056, 0.0663; Student-t 95% [0.05038, 0.06371]
+  probe.cell_agent_pct: 88.23; per seed 89.21, 90.1, 90.53, 89.19, 82.11; Student-t 95% [83.92, 92.53]
+  probe.heading_agent_pct: 92.02; per seed 93.68, 93.34, 93.88, 92.55, 86.65; Student-t 95% [88.24, 95.8]
+  probe.pit_error_agent: 0.039; per seed 0.03714, 0.0365, 0.03834, 0.03636, 0.04667; Student-t 95% [0.03359, 0.04441]
+  constant predictors of the pit hazard on random histories: median 0.07226, mean 0.08252 (runs/wumpus/w7/median_constant.json)
+
+=== read earlier: training seeds 5-9 (5 seeds x 512 games)
+C-o.1 the recipe
+  return per game: +195.64; per seed +246.5, +229.8, +204.6, +132.7, +164.6
+      Student-t 95% on the per-seed means [+137.53, +253.75] (the interval to cite); hierarchical bootstrap [+155.34, +234.80]; crossed bootstrap [+146.76, +243.96]
+  games won 28.6%, died 2.0%, unfinished 69.3%; per seed won 33.2, 32.6, 29.5, 22.1, 25.8; died 0.2, 3.1, 1.8, 2.1, 2.9
+  recipe minus the heuristic (risk 0.4), paired: -384.22; per seed -333.4, -350.1, -375.3, -447.2, -415.2
+      Student-t 95% on the per-seed means [-442.33, -326.11] (the interval to cite); hierarchical bootstrap [-426.45, -345.00]; crossed bootstrap [-437.51, -333.39]
+  recipe minus the exact-belief planner, paired: -298.24; per seed -247.4, -264.1, -289.3, -361.2, -329.2
+      Student-t 95% on the per-seed means [-356.35, -240.13] (the interval to cite); hierarchical bootstrap [-340.36, -259.25]; crossed bootstrap [-348.98, -248.75]
+C-o.2 the model-free baseline
+  recipe minus the baseline, paired: +135.22; per seed +216.9, +185.0, +145.4, +77.9, +50.8
+      Student-t 95% on the per-seed means [+48.18, +222.25] (the interval to cite); hierarchical bootstrap [+78.39, +190.66]; crossed bootstrap [+74.66, +198.57]
+C-o.3 the exact one-step model in play (EPR)
+  EPR minus the learned planner, paired: +167.60; per seed +184.1, +203.2, +136.2, +138.3, +176.2
+      Student-t 95% on the per-seed means [+131.12, +204.09] (the interval to cite); hierarchical bootstrap [+139.33, +195.38]; crossed bootstrap [+131.62, +202.65]
+  EPR deaths 0.00% (per seed 0.00, 0.00, 0.00, 0.00, 0.00); the gain is positive on 5 of 5 seeds
+C-o.4 the probes of the latent (MLP probe; mean over seeds, per-seed values beside it)
+  probe.cell_random_pct: 75.95; per seed 77.19, 76.68, 79.24, 68.02, 78.61; Student-t 95% [70.3, 81.6]
+  probe.heading_random_pct: 83.29; per seed 86.03, 85.21, 85.99, 72.45, 86.79; Student-t 95% [75.74, 90.85]
+  probe.pit_error: 0.05932; per seed 0.05568, 0.05874, 0.05715, 0.06569, 0.05931; Student-t 95% [0.05455, 0.06408]
+  probe.cell_agent_pct: 88.19; per seed 86.69, 83.51, 91.23, 87.62, 91.92; Student-t 95% [83.91, 92.48]
+  probe.heading_agent_pct: 91.66; per seed 92.1, 89.24, 92.96, 90.74, 93.26; Student-t 95% [89.59, 93.73]
+  probe.pit_error_agent: 0.03544; per seed 0.03952, 0.04722, 0.03082, 0.03329, 0.02635; Student-t 95% [0.02536, 0.04553]
+  constant predictors of the pit hazard on random histories: median 0.07226, mean 0.08252 (runs/wumpus/w7/median_constant.json)
+
+=== all ten seeds, the numbers to cite: training seeds 5-14 (10 seeds x 512 games)
+C-o.1 the recipe
+  return per game: +202.97; per seed +246.5, +229.8, +204.6, +132.7, +164.6, +190.5, +249.1, +230.0, +209.9, +172.1
+      Student-t 95% on the per-seed means [+175.73, +230.20] (the interval to cite); hierarchical bootstrap [+177.45, +227.82]; crossed bootstrap [+165.32, +240.31]
+  games won 29.2%, died 1.9%, unfinished 68.9%; per seed won 33.2, 32.6, 29.5, 22.1, 25.8, 26.2, 32.8, 33.0, 28.9, 27.7; died 0.2, 3.1, 1.8, 2.1, 2.9, 0.0, 1.0, 3.1, 1.2, 3.3
+  recipe minus the heuristic (risk 0.4), paired: -376.89; per seed -333.4, -350.1, -375.3, -447.2, -415.2, -389.4, -330.8, -349.9, -370.0, -407.8
+      Student-t 95% on the per-seed means [-404.13, -349.66] (the interval to cite); hierarchical bootstrap [-402.94, -351.85]; crossed bootstrap [-418.05, -335.54]
+  recipe minus the exact-belief planner, paired: -290.91; per seed -247.4, -264.1, -289.3, -361.2, -329.2, -303.4, -244.8, -263.9, -284.0, -321.8
+      Student-t 95% on the per-seed means [-318.15, -263.68] (the interval to cite); hierarchical bootstrap [-316.43, -265.89]; crossed bootstrap [-329.00, -252.26]
+C-o.2 the model-free baseline
+  recipe minus the baseline, paired: +143.01; per seed +216.9, +185.0, +145.4, +77.9, +50.8, +142.2, +193.3, +169.8, +120.8, +128.0
+      Student-t 95% on the per-seed means [+106.12, +179.89] (the interval to cite); hierarchical bootstrap [+110.55, +174.92]; crossed bootstrap [+105.70, +180.38]
+C-o.3 the exact one-step model in play (EPR)
+  EPR minus the learned planner, paired: +180.04; per seed +184.1, +203.2, +136.2, +138.3, +176.2, +236.4, +147.2, +197.3, +235.7, +145.8
+      Student-t 95% on the per-seed means [+152.79, +207.29] (the interval to cite); hierarchical bootstrap [+155.24, +205.69]; crossed bootstrap [+148.13, +213.58]
+  EPR deaths 0.00% (per seed 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00); the gain is positive on 10 of 10 seeds
+C-o.4 the probes of the latent (MLP probe; mean over seeds, per-seed values beside it)
+  probe.cell_random_pct: 76.12; per seed 77.19, 76.68, 79.24, 68.02, 78.61, 78.74, 83.07, 79.29, 75.31, 65.08; Student-t 95% [72.2, 80.05]
+  probe.heading_random_pct: 82.63; per seed 86.03, 85.21, 85.99, 72.45, 86.79, 86.12, 86.33, 84.61, 86.27, 66.45; Student-t 95% [77.54, 87.71]
+  probe.pit_error: 0.05818; per seed 0.05568, 0.05874, 0.05715, 0.06569, 0.05931, 0.05513, 0.05232, 0.05548, 0.056, 0.0663; Student-t 95% [0.05492, 0.06144]
+  probe.cell_agent_pct: 88.21; per seed 86.69, 83.51, 91.23, 87.62, 91.92, 89.21, 90.1, 90.53, 89.19, 82.11; Student-t 95% [85.88, 90.54]
+  probe.heading_agent_pct: 91.84; per seed 92.1, 89.24, 92.96, 90.74, 93.26, 93.68, 93.34, 93.88, 92.55, 86.65; Student-t 95% [90.18, 93.5]
+  probe.pit_error_agent: 0.03722; per seed 0.03952, 0.04722, 0.03082, 0.03329, 0.02635, 0.03714, 0.0365, 0.03834, 0.03636, 0.04667; Student-t 95% [0.03262, 0.04182]
+  constant predictors of the pit hazard on random histories: median 0.07226, mean 0.08252 (runs/wumpus/w7/median_constant.json)
+
+C-o.3 prediction: positive on at least 4 of the 5 new seeds: HOLDS (5 of 5); the ten-seed Student-t interval excludes zero: HOLDS ([+152.79, +207.29])
