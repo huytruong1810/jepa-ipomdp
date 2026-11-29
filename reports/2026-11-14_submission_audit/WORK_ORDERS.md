@@ -317,6 +317,18 @@
 - **For you.** The C-o numbers read on 2026-11-29 stay as registered and as read: returns do not depend on the probe. The new probe rows will be offered beside the stored ones, labelled by fit; which the paper cites is your decision, with the same question as C-q.7 for Tiger.
 - **State at this hour:** a new desktop session holds the manager seat; E1 arm 1 trains seed 0 (stage `h1_e1_l1_jepa`, since 10:23); nothing of E1 has been read.
 
+**Addendum 2026-11-29 11:05: C-t is registered (`1730b8c`) and its stage is queued behind E1; fifteen more scripts of the code audit are read.**
+- **C-t** (PROTOCOL.md; script `reports/2026-10-19_eval_protocol/wumpus_probe_refit.py`): per held-out run (seeds 5-14) the analysis's two plays are repeated on the GPU, and one traced MLP fit is scored at its last iterate (the stored instrument) and at its selected iterate (the Tiger rule). The two rows differ by the rule alone. Faithfulness raises: the replayed games must equal the stored `games.npz`, and the linear and the last-iterate reports must equal the stored `report.json` on every field. No pass rule; the reading is stated in the registration.
+  - It answers what C-o.4 left open: whether a Wumpus fit lands on a late rise at all, and whether seeds 8 and 14 are such fits.
+  - Stage `i0_wumpus_probe_refit` runs after E1's fourth arm, about 2026-12-02 02:00 to 04:00, unattended. It is read once, by `readout`, after all ten runs.
+  - One change against what I told the user at 10:51: the stage runs BEFORE the library's fit is changed, not after. The script traces the fit itself, so it needs no change under `src/`, the GPU does not wait for a session to be present, and all of E1 still runs on one state of `src/`. The library change follows as its own commit and is accepted only if `wumpus_probe_refit.py verify` shows on the stored data sets that `fit_mlp_wumpus_probe` returns the traced selected iterate bit for bit.
+  - Nothing is written into a run directory; the ledger's inputs are untouched. The new rows will be offered beside the stored ones, labelled by fit.
+- **Code audit, Phase 7** (`reports/2026-11-16_code_audit/REVIEW.md`, commits `a2a93c7`, `1730b8c`): seventeen report and audit scripts read in full, no code changed, 102 rows open. Nothing found changes a ledger value. Three findings you may want for the paper's method statements or the supplement:
+  - The three replay checks differ in strength: `risk_localise.py` compares per-game returns, `exact_model_play.py` the mean return, `retrain_play.py` the three outcome rates. C-t's guard makes the per-game comparison for all ten held-out runs.
+  - An exact-model play file holds no pairing key; its pairing with the run's stored games rests on the shared simulator stream and on the learned replay of one seed per sweep (5 and 10).
+  - `repro_check.py` compares the `returns` block of two Tiger reports only; order W2's finding on the probes came from reading the reports.
+- **Peers:** ipomcp and sia were told the schedule (E1 to about 12-02 02:00, C-t's stage to about 04:00).
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
