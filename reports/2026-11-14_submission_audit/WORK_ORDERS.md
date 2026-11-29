@@ -310,6 +310,13 @@
 - **E1 / C-s registered (`02af2db`)** with the smoke's measured cost: about 65-75 min of training and 25 min of analysis per seed, about 63 GPU-hours for the four arms. The four arm stages are staged (h1-h4, analysis seed 20261124); arm 1 started 10:23. Expected end of all four about 2026-12-02 02:00; each arm is read once.
   - One deviation from the draft's procedure: it said to stage the arms one at a time. I staged all four, because the GPU stood idle for 19 hours (11-28 15:36 to 11-29 10:23) between the smoke and this session's next turn. Each arm still starts only after the previous one ended (one queue), and a failed arm does not stop the next.
 
+**Addendum 2026-11-29 10:51: user ruling on the Wumpus probe fit (change it, after E1). For the audit session: nothing changes in the numbers already read.**
+- **The ruling.** The Wumpus MLP probe (`fit_mlp_wumpus_probe`, `src/ipomdp/interpretability/wumpus_latents.py`) gets the rule the Tiger probe has had since 2026-11-24: the iterate with the lowest training loss among the last 1,000 steps is returned, not the last one. The held-out Wumpus runs (training seeds 5-14, analysis seed 20261019) are then re-analysed on the GPU, behind E1's last arm. Contribution (3) then uses one probe fit on both domains.
+- **What is not known.** How often a Wumpus fit lands on a late rise has not been measured (C-q.5 and C-q.6 were run on Tiger only). Seeds 8 and 14 have the lowest probe scores of C-o.4 and are the candidates. The re-analysis reports the last-iterate fit and the selected fit on the same data, so it measures this.
+- **Procedure.** A new PROTOCOL item is registered and pushed before any run. No file under `src/` changes before E1's fourth arm has ended, so all of E1 runs on one code state. The re-analysis must first reproduce the stored games and the stored last-iterate probe numbers of each run (a guard, as W11's); only then are the new numbers read, once.
+- **For you.** The C-o numbers read on 2026-11-29 stay as registered and as read: returns do not depend on the probe. The new probe rows will be offered beside the stored ones, labelled by fit; which the paper cites is your decision, with the same question as C-q.7 for Tiger.
+- **State at this hour:** a new desktop session holds the manager seat; E1 arm 1 trains seed 0 (stage `h1_e1_l1_jepa`, since 10:23); nothing of E1 has been read.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
