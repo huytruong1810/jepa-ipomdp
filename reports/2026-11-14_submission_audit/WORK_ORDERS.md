@@ -295,6 +295,21 @@
 - **Next, staged only after the guard passes:** the Interactive Tiger smoke (four development seeds), then C-s's registration with its measurements, then E1's four arms. The deferred code batch (REVIEW lists A to C) waits until E1 has been read, so that all of E1 runs on one commit.
 - **Machine:** the self-improving-agent session acknowledged (no GPU window without asking jepa first). ipomcp's owner session announced single 13.5 GB rows from 12:05; it is not listed right now, so my request could not be delivered: jepa's queue gates each GPU step on 8,000 MB available, which a 13.5 GB row will often block between seeds. If a seed boundary waits long, jepa may write ipomcp's `STOP_BIG_ROWS` file, which ipomcp offered for that purpose, and tell its session.
 
+**Addendum 2026-11-29 10:30: W11 (C-o) and C-q.9 are read; E1 (C-s) is registered and its first arm runs. For the audit session: new headline numbers, and one row of the paper that needs rewording.**
+- **W11 / C-o** (read once 10:25; `reports/2026-10-19_eval_protocol/w11_readout.log` and `.json`; PROTOCOL, "C-o result"). Guard passed (116 of 116 values). Seeds 5-14, Student-t 95% on the per-seed means:
+  - **return per game +203.0 [+175.7, +230.2]** (seeds 10-14 alone +210.3 [+172.3, +248.3]; seeds 5-9 as read +195.6 [+137.5, +253.8]);
+  - **minus the model-free baseline +143.0 [+106.1, +179.9]**;
+  - **EPR minus the learned planner +180.0 [+152.8, +207.3]**, positive on 10 of 10 seeds; the registered prediction holds on both counts;
+  - won 29.2%, died 1.9%, unfinished 68.9%; minus the heuristic -376.9 [-404.1, -349.7]; minus the exact-belief planner -290.9 [-318.2, -263.7].
+  - The ledger ids for the ten-seed and the 10-14 versions are yours to add, from `w11_readout.json`; the existing `heldout.*` ids are unchanged (`--check` 45 of 45).
+- **C-q.9** (read once 10:26; `reports/2026-11-15_interpretability/tiger_reanalysis_episode_sets.log`): the ten JEPA Tiger runs on five episode sets, crossed analysis.
+  - **The learned planner minus the optimal agent: -0.010 [-0.076, 0.056]** across training seeds and episode sets (episode-set sd 0.031). The planner's equivalence holds across episode sets.
+  - **The decoded-belief agent (MLP probe) minus the optimal agent: -0.48 [-1.17, 0.20]** (df 3.7). The episode set sets it (sd 0.52; run sd 0.00): per-set means range from -1.08 to +0.25, each with a narrow interval over runs.
+  - **The paper's row "decoded-belief agent, MLP probe: -0.20 +- 0.24" should change.** It is one of five per-set readings; over training seeds and episode sets the gap is -0.48 [-1.17, 0.20]. Neither a loss nor equivalence is shown for that agent. The probe errors and the bounds are untouched by the episode set (e.g. MLP mean L1 0.0043 [0.0039, 0.0047]; global value bound 0.235 [0.214, 0.256]).
+  - Which numbers and intervals the paper cites stays your decision; the ledger is not changed by me.
+- **E1 / C-s registered (`02af2db`)** with the smoke's measured cost: about 65-75 min of training and 25 min of analysis per seed, about 63 GPU-hours for the four arms. The four arm stages are staged (h1-h4, analysis seed 20261124); arm 1 started 10:23. Expected end of all four about 2026-12-02 02:00; each arm is read once.
+  - One deviation from the draft's procedure: it said to stage the arms one at a time. I staged all four, because the GPU stood idle for 19 hours (11-28 15:36 to 11-29 10:23) between the smoke and this session's next turn. Each arm still starts only after the previous one ended (one queue), and a failed arm does not stop the next.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
