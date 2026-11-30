@@ -1,0 +1,5 @@
+certified bracket [16.5510, 19.6692]; reference agent 16.306 on the 256 paired episodes of simulator seed 11, as in C-r's readout
+ours (runs/sweeps/itiger_l1_jepa, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; told neither the states nor the rewards): return 13.307; gap to the reference agent -2.999 [-3.085, -2.913] (Student-t over 10 seeds); per seed [-3.137, -3.053, -2.962, -2.962, -3.198, -2.925, -2.856, -2.818, -3.081, -2.999]
+  BA-POMCP main (told the interactive state space and the rewards) minus ours: -27.412 [-30.435, -24.388] (Welch, 9.0 df)
+  BA-POMCP known_t (told the interactive state space and the rewards) minus ours: -31.810 [-36.713, -26.907] (Welch, 9.0 df)
+cost of the play per seed: 223 s on one CPU thread (fold build included), peak RSS 1140 MB

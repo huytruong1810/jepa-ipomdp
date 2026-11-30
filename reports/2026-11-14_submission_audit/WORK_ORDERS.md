@@ -329,6 +329,15 @@
   - `repro_check.py` compares the `returns` block of two Tiger reports only; order W2's finding on the probes came from reading the reports.
 - **Peers:** ipomcp and sia were told the schedule (E1 to about 12-02 02:00, C-t's stage to about 04:00).
 
+**Addendum 2026-11-30 07:36: E1 arm 1 (level 1, JEPA) is read, once. The learned planner is below the reference agent; training adds nothing to the latent's knowledge of j's node on the agent's own histories.**
+- Full result: PROTOCOL.md, "C-s result, level 1 JEPA"; logs and the JSON (85 statistics) beside it (`e1_l1_jepa_readout.*`, `e1_l1_jepa_paired_readout.log`). The ledger ids are yours to add.
+- **C-s.1:** gap to the reference agent **-1.733 [-1.853, -1.613]**, negative on 10 of 10 seeds; smallest equivalence margin **1.830**; bracket [16.5510, 19.6692], width 3.118. No equivalence claim is supported at level 1 with JEPA. The measured gap (1.73) is smaller than the bracket's width (3.12), so the data cannot say where the learned planner stands against the optimum, only against the reference agent.
+- **C-s.2:** on C-r's 256 paired episodes the gap is -2.999 [-3.085, -2.913]; BA-POMCP main minus ours -27.41 [-30.44, -24.39], known-T -31.81 [-36.71, -26.91]. Ours is far ahead of both, with less told to it.
+- **A point for the paper's wording:** the same ten networks are 1.73 under the reference agent on one episode set and 3.00 under it on another. Neither interval contains the other number. If the paper gives one gap it must name its episode set, or give both.
+- **C-s.3:** on the agent's own histories the MLP probe reads j's node from the trained latent no better than from the run's untrained filter (KL 0.130 against 0.131; gain -0.001 [-0.007, +0.005]). The tiger's side is read almost exactly (share 0.014). This is the JEPA arm; the decoder arm (running since 07:31) is the comparison C-s.5 was registered for.
+- **C-s.4:** the local value bound is 6.06 where the error is 0.42 (global 17.80); the policy forms are vacuous on this problem (218 and 712).
+- **Schedule:** arm 1 took 21.1 h, not 15 to 16.5. At that pace the four arms end about 12-02 22:00, and C-t's stage about two hours later. `src/`, `conf/` and the entry scripts are identical between the commits of arm 1 (`02af2db`) and arm 2 (`b7ec0c0`): `git diff` is empty.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
