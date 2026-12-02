@@ -338,6 +338,12 @@
 - **C-s.4:** the local value bound is 6.06 where the error is 0.42 (global 17.80); the policy forms are vacuous on this problem (218 and 712).
 - **Schedule:** arm 1 took 21.1 h, not 15 to 16.5. At that pace the four arms end about 12-02 22:00, and C-t's stage about two hours later. `src/`, `conf/` and the entry scripts are identical between the commits of arm 1 (`02af2db`) and arm 2 (`b7ec0c0`): `git diff` is empty.
 
+**Addendum 2026-12-02 17:07: the remaining E1 arms and C-t are cancelled; the code base is to be migrated and every experiment rerun. For the audit session: the paper's numbers will be replaced, not extended.**
+- Decided by the user today: the queued stages (E1 arms 3 and 4 at level 2, and C-t) are not run. The code moves to a new implementation (everything that does not need PyTorch's autodiff leaves Python, for speed), and the experiments are rerun on it to get fresh numbers.
+- What this means for you: every number in the ledger stays a correct record of the current code, and `ledger.py` keeps exiting 0 on the stored artifacts. Once the new code exists, the experiments are rerun and the paper moves to those numbers; which ones are rerun first, and whether the paper ever cites the old ones, are yours to decide with the user.
+- State of E1 at the cancellation: arm 1 (level 1, JEPA) read on 11-30 (PROTOCOL, "C-s result, level 1 JEPA"); arm 2 (level 1, decoder) finished on 12-01 and is NOT read; arms 3 and 4 never started. C-t never started.
+- The GPU is free from the end of ipomcp's timing windows (expected 12-02 evening).
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
