@@ -5,6 +5,10 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 
+# Rust build output and the compiled extension maturin places beside the Python sources.
+rust/target/
+src/ipomdp/_core*.so
+
 .venv/
 .idea/
 

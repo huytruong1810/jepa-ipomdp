@@ -65,10 +65,11 @@ class MCTSGraphVisualizer:
         self.save_dir = Path(save_dir)
         self.save_dir.mkdir(parents=True, exist_ok=True)
 
-    def visualize(self, root_node, discount: float, action_names: tuple[str, ...],
+    def visualize(self, root_node: dict, discount: float, action_names: tuple[str, ...],
                   observation_names: tuple[str, ...], filename: str = "mcts_tree", max_depth: int = 4):
         """
-        Exports the belief tree below `root_node` (planning/mcts.py DecisionNode) to HTML.
+        Exports the belief tree `root_node` to HTML: the nested dict of BeliefTreeSearch.export_root (planning/mcts.py),
+        exported to at least `max_depth` decision levels.
 
         Decision nodes show visits and V^; action nodes show visits, Q(s, a) and R(s, a);
         edges into children are labelled by the observation and its probability.
@@ -134,18 +135,18 @@ class MCTSGraphVisualizer:
                          parent_id: str | None = None, branch_text: str = ""):
         node_id = f"d{depth}_{id(node)}"
         G.add_node(node_id, depth=2 * depth, type='state',
-                   text=f"<b>Belief node</b><br>{branch_text}Visits: {node.visits}<br>V^: {node.value():.3f}")
+                   text=f"<b>Belief node</b><br>{branch_text}Visits: {node['visits']}<br>V^: {node['value']:.3f}")
         if parent_id is not None:
             G.add_edge(parent_id, node_id)
-        if node.edges is None or depth >= max_depth:
+        if node["edges"] is None or depth >= max_depth:
             return
-        for action, edge in enumerate(node.edges):
+        for action, edge in enumerate(node["edges"]):
             action_id = f"{node_id}_a{action}"
             G.add_node(action_id, depth=2 * depth + 1, type='action',
-                       text=(f"<b>{action_names[action]}</b><br>Visits: {edge.visits}<br>"
-                             f"Q: {edge.q:.3f}<br>R: {edge.reward:.3f}"))
+                       text=(f"<b>{action_names[action]}</b><br>Visits: {edge['visits']}<br>"
+                             f"Q: {edge['q']:.3f}<br>R: {edge['reward']:.3f}"))
             G.add_edge(node_id, action_id)
-            for observation, probability, child in zip(edge.observations, edge.observation_probs, edge.children):
+            for observation, probability, child in zip(edge["observations"], edge["probabilities"], edge["children"]):
                 self._add_nodes_edges(
                     G, child, discount, action_names, observation_names, depth + 1, max_depth, action_id,
                     f"o = {observation_names[observation]} (p = {probability:.3f})<br>")

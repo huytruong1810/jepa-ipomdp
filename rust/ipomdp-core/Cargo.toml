@@ -1,0 +1,9 @@
+# ABSOLUTE PATH: rust/ipomdp-core/Cargo.toml
+[package]
+name = "ipomdp-core"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+rayon = "1.12"

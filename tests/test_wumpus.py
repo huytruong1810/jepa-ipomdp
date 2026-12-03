@@ -455,7 +455,7 @@ class TestLearningStack:
         # branches the tree keeps, renormalised the same way, so the root Q values agree; delta = 0 raises.
         from ipomdp.experiments import wumpus_setup
         import numpy as np
-        from ipomdp.planning import BeliefTreeSearch, DecisionNode, MinMaxStats, PrunedModel
+        from ipomdp.planning import BeliefTreeSearch, PrunedModel
         from ipomdp.training import TrainingRun
         setup = wumpus_setup(CPU, DISCOUNT)
         run = TrainingRun(setup, self._config(target_prune=True), CPU)
@@ -474,15 +474,16 @@ class TestLearningStack:
         assert bool((raw.observation_probs < 1e-3).any())             # some branch is pruned
         tree = BeliefTreeSearch(run.trainer.target_model, num_simulations=1, c_puct=1.25, dirichlet_alpha=0.3,
                                 dirichlet_epsilon=0.0, seed=0, observation_prune=1e-3)
-        nodes = [DecisionNode(z[i], 0.0) for i in range(5)]
-        tree._expand(nodes, [MinMaxStats() for _ in nodes])
-        for i, node in enumerate(nodes):
-            for a, edge in enumerate(node.edges):
-                assert np.allclose(e.observation_probs[i, a, edge.observations].double().numpy(), edge.observation_probs, atol=1e-6)
-                assert float(e.observation_probs[i, a].sum()) == pytest.approx(1.0, abs=1e-5)
+        tree.search(z, temperature=0.0)
         q = e.rewards + DISCOUNT * (e.observation_probs * e.next_values).sum(-1)
+        for i in range(5):
+            for a, edge in enumerate(tree.export_root(i, 1)["edges"]):
+                assert np.allclose(e.observation_probs[i, a, edge["observations"]].double().numpy(), edge["probabilities"],
+                                   atol=1e-6)
+                assert float(e.observation_probs[i, a].sum()) == pytest.approx(1.0, abs=1e-5)
+                if tree.statistics.visit_counts[i, a] == 0:     # the one simulation deepened one edge per root
+                    assert edge["q"] == pytest.approx(float(q[i, a]), rel=1e-6)   # q is float32 (values ~2e4)
         assert torch.allclose(run.trainer.value_targets(z), q.max(-1).values, atol=1e-4)
-        assert np.allclose(q.max(-1).values.double().numpy(), [n.value() for n in nodes], atol=1e-3)
 
     @pytest.mark.parametrize("estimator", ["max", "double"])
     def test_absorbing_value_anchors_targets_and_planner(self, estimator):
@@ -763,10 +764,10 @@ class TestLearningStack:
         model = run.eval_agent.model
         search = BeliefTreeSearch(model, 8, 1.25, 0.3, 0.0, seed=0, observation_prune=0.02)
         search.search(model.initial_states(2, torch.tensor([0, 3])), temperature=0.0)
-        for root in search.roots:
-            for edge in root.edges:
-                assert len(edge.children) == len(edge.observations) < 33
-                assert edge.observation_probs.sum() == pytest.approx(1.0)
+        for root in (search.export_root(i, 1) for i in range(2)):
+            for edge in root["edges"]:
+                assert len(edge["children"]) == len(edge["observations"]) < 33
+                assert sum(edge["probabilities"]) == pytest.approx(1.0)
         assert 0.0 < search.statistics.max_pruned_mass <= 33 * 0.02
         with pytest.raises(ValueError):
             BeliefTreeSearch(model, 8, 1.25, 0.3, 0.0, seed=0, observation_prune=1 / 33)

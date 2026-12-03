@@ -1,0 +1,15 @@
+# ABSOLUTE PATH: rust/ipomdp-py/Cargo.toml
+[package]
+name = "ipomdp-py"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+ipomdp-core = { path = "../ipomdp-core" }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py312"] }
+numpy = "0.30"

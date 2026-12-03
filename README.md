@@ -77,6 +77,7 @@ With next-observation prediction as the representation term instead of latent se
 ## Usage
 
 The project uses [uv](https://docs.astral.sh/uv/) with Python 3.12 and CUDA 12.8 torch. `./recreate_venv.sh` rebuilds `.venv` from `uv.lock`.
+The code that needs no automatic differentiation is moving to Rust (`rust/`, built by maturin into the extension module `ipomdp._core`; the belief-tree search is the first part). A Rust toolchain (`cargo`, stable) must be installed; `uv sync` and `uv run` rebuild the extension whenever a Rust source changes, and `cargo test --manifest-path rust/Cargo.toml` runs the Rust unit tests. The last commit of the pure-Python implementation is tagged `python-final`.
 
 ```bash
 uv run main.py                                   # train on Tiger (Hydra); writes runs/<env>/<timestamp>_seed<seed>/

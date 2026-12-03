@@ -83,7 +83,7 @@ def visualize(run: TrainingRun, collection: int, plots: Path, metrics_logger: Me
     metrics_logger.log_figure("Visuals/belief_geometry", figure, collection)
     plt.close(figure)
     MCTSGraphVisualizer(save_dir=str(plots / "trees")).visualize(
-        run.eval_agent.planner.roots[0], domain.discount, domain.action_names, domain.observation_names,
+        run.eval_agent.planner.export_root(0, depth=4), domain.discount, domain.action_names, domain.observation_names,
         filename=f"mcts_tree_c{collection}")
     action_map = dict(enumerate(domain.action_names))
     trajectories = [{"actions": acts, "rewards": rews, "cum_rewards": np.concatenate([[0.0], np.cumsum(rews)]).tolist()}

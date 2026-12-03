@@ -19,7 +19,7 @@ from ipomdp.agents import PlanningAgent
 from ipomdp.domain import (BatchedPOMDPEnv, TigerAction, belief_update, build_tiger_pomdp, observation_distribution,
                            solve_finite_horizon, solve_infinite_horizon, sup_norm_distance)
 from ipomdp.models import BeliefFilter, HorizonValueHead, ObservationHead, ObservationRewardHead, RewardHead, TwoHotSymlog, ValueHead
-from ipomdp.planning import (AbsorbingValueModel, BeliefTreeSearch, ExactSearchModel, Expansion, LearnedSearchModel, MinMaxStats, RiskMarginModel,
+from ipomdp.planning import (AbsorbingValueModel, BeliefTreeSearch, ExactSearchModel, Expansion, LearnedSearchModel, RiskMarginModel,
                              RiskSpec, SearchStatistics)
 
 CPU = torch.device("cpu")
@@ -54,44 +54,48 @@ def _exact_q(tiger, leaf, beliefs):
     return torch.stack(rows, dim=-1)
 
 
+def _roots(planner):
+    """Every root of the planner's last search as the nested dicts of BeliefTreeSearch.export_root, whole trees."""
+    return [planner.export_root(i, 1_000_000) for i in range(planner.statistics.q_values.shape[0])]
+
+
 def _recomputed_q(edge, discount):
-    """Q of an edge recomputed from scratch over the final tree, in Edge.refresh's own order of operations."""
+    """Q of an edge recomputed from scratch over the final tree, in the tree's own (left-to-right) order of operations."""
     acc = 0.0
-    for p, leaf, child in zip(edge._probs, edge._leaf_values, edge._children):
-        acc += p * (leaf if child is None else _recomputed_value(child, discount))
-    return edge.reward + discount * acc
+    for p, child in zip(edge["probabilities"], edge["children"]):
+        acc += p * _recomputed_value(child, discount)
+    return edge["reward"] + discount * acc
 
 
 def _recomputed_value(node, discount):
     """V^ of a node recomputed from scratch: its leaf estimate, or max_a of the recomputed edge Q values."""
-    if node.edges is None:
-        return node.leaf_value
-    return max(_recomputed_q(edge, discount) for edge in node.edges)
+    if node["edges"] is None:
+        return node["value"]
+    return max(_recomputed_q(edge, discount) for edge in node["edges"])
 
 
 def _expanded_nodes(node):
     """Every expanded node of the tree below (and including) `node`."""
-    if node.edges is None:
+    if node["edges"] is None:
         return []
     found = [node]
-    for edge in node.edges:
-        for child in edge._children:
-            if child is not None:
-                found += _expanded_nodes(child)
+    for edge in node["edges"]:
+        for child in edge["children"]:
+            found += _expanded_nodes(child)
     return found
 
 
 def _frontier_depth(node):
     """Shallowest depth of a frontier (unexpanded) node below `node` through positive-probability branches."""
-    if node is None or node.edges is None:
+    if node["edges"] is None:
         return 0
-    return min(1 + _frontier_depth(child) for edge in node.edges
-               for p, child in zip(edge._probs, edge._children) if p > 0)
+    return min(1 + _frontier_depth(child) for edge in node["edges"]
+               for p, child in zip(edge["probabilities"], edge["children"]) if p > 0)
 
 
 def _edge_depth(edge):
     """d_a of the convergence bound: 1 + the shallowest positive-probability frontier depth below the edge."""
-    return min(1 + _frontier_depth(child) for p, child in zip(edge._probs, edge._children) if p > 0)
+    return min(1 + _frontier_depth(child) for p, child in zip(edge["probabilities"], edge["children"]) if p > 0)
 
 
 class TestExactSearchModel:
@@ -134,10 +138,10 @@ class TestBeliefTreeSearch:
                                    dirichlet_alpha=0.3, dirichlet_epsilon=0.0, seed=0)
         planner.search(beliefs, temperature=0.0)
         expected = _exact_q(tiger, leaf, beliefs).numpy()
-        for i, root in enumerate(planner.roots):
-            for a, edge in enumerate(root.edges):
-                if all(child.edges is None for child in edge.children):
-                    assert edge.q == pytest.approx(float(expected[i, a]), abs=1e-9)
+        for i, root in enumerate(_roots(planner)):
+            for a, edge in enumerate(root["edges"]):
+                if all(child["edges"] is None for child in edge["children"]):
+                    assert edge["q"] == pytest.approx(float(expected[i, a]), abs=1e-9)
 
     def test_expanded_child_takes_exact_expectimax_value(self, tiger, value_functions):
         # A child expanded with V_h leaves must hold max_a Q = V_{h+1} at its belief exactly
@@ -145,12 +149,14 @@ class TestBeliefTreeSearch:
         leaf, next_horizon = value_functions[4], value_functions[5]
         planner = BeliefTreeSearch(ExactSearchModel(tiger, leaf, CPU), num_simulations=1, c_puct=1.25,
                                    dirichlet_alpha=0.3, dirichlet_epsilon=0.0, seed=0)
-        planner.search(_beliefs(0.5, 0.97), temperature=0.0)
-        expanded = [child for root in planner.roots for edge in root.edges for child in edge.children
-                    if child.edges is not None]
+        beliefs = _beliefs(0.5, 0.97)
+        planner.search(beliefs, temperature=0.0)
+        expanded = [(child, belief_update(tiger, beliefs[i:i + 1], torch.tensor([a]), torch.tensor([o])))
+                    for i, root in enumerate(_roots(planner)) for a, edge in enumerate(root["edges"])
+                    for o, child in zip(edge["observations"], edge["children"]) if child["edges"] is not None]
         assert len(expanded) == 2  # one simulation per root
-        for child in expanded:
-            assert child.value() == pytest.approx(float(next_horizon.value(child.state.unsqueeze(0))), abs=1e-9)
+        for child, belief in expanded:
+            assert child["value"] == pytest.approx(float(next_horizon.value(belief)), abs=1e-9)
 
     @pytest.mark.parametrize("p_left, optimal", [
         (0.5, TigerAction.LISTEN), (0.85, TigerAction.LISTEN), (0.15, TigerAction.LISTEN),
@@ -185,35 +191,29 @@ class TestBeliefTreeSearch:
         with pytest.raises(ValueError):
             BeliefTreeSearch(ExactSearchModel(tiger, None, CPU), 0, 1.25, 0.3, 0.0, 0)
 
-    def test_min_max_stats(self):
-        stats = MinMaxStats()
-        assert stats.normalize(3.0) == 0.5
-        stats.update(10.0)
-        stats.update(-10.0)
-        assert (stats.normalize(-10.0), stats.normalize(0.0), stats.normalize(10.0)) == (0.0, 0.5, 1.0)
-
     @pytest.mark.parametrize("prune", [0.0, 0.2])
     def test_cached_values_equal_the_expectimax_of_the_final_tree(self, tiger, value_functions, prune):
-        # mcts.py, sections 2 and 7: Q and V^ are cached and refreshed only along the simulated path, and children are
-        # created lazily. After a deep search every expanded node's cached V^, and every root edge's cached Q, must equal
-        # a from-scratch expectimax over the final tree, exactly (the recursion uses Edge.refresh's order of operations).
+        # rust/ipomdp-core/src/tree.rs, sections 1 and 3: Q and V^ are cached and refreshed only along the simulated path,
+        # and children are created lazily. After a deep search every expanded node's cached V^, and every root edge's
+        # cached Q, must equal a from-scratch expectimax over the final tree, exactly (same left-to-right order).
         # prune = 0.2 drops Tiger's improbable growl at confident beliefs (P = 0.171 at b = 0.97) and renormalises.
         planner = BeliefTreeSearch(ExactSearchModel(tiger, value_functions[3], CPU), num_simulations=300, c_puct=1.25,
                                    dirichlet_alpha=0.3, dirichlet_epsilon=0.25, seed=0, observation_prune=prune)
         planner.search(_beliefs(0.5, 0.85, 0.97, 0.03), temperature=1.0)
         if prune > 0.0:                                  # |O| = 2: at most one branch per edge is dropped
             assert 0.0 < planner.statistics.max_pruned_mass < prune
-        for root in planner.roots:
+        planner._tree.check_invariants()
+        for root in _roots(planner):
             nodes = _expanded_nodes(root)
             assert len(nodes) > 10
             for node in nodes:
-                assert node.value() == _recomputed_value(node, tiger.discount)
-            for edge in root.edges:
-                assert edge.q == _recomputed_q(edge, tiger.discount)
+                assert node["value"] == _recomputed_value(node, tiger.discount)
+            for edge in root["edges"]:
+                assert edge["q"] == _recomputed_q(edge, tiger.discount)
 
     def test_the_tree_only_grows_with_the_simulation_budget(self, tiger, value_functions):
-        # With a fixed seed the search after N simulations is the prefix of the search after N' > N (one random stream,
-        # consumed in the same order), so root visit counts and every edge's frontier depth d_a are non-decreasing in N.
+        # With a fixed seed the search after N simulations is the prefix of the search after N' > N (each root's keyed
+        # stream is consumed in the same order), so root visit counts and every edge's frontier depth d_a are non-decreasing in N.
         # d_a is the depth of the convergence bound (test_root_error_is_bounded_by_the_frontier_depth, slow).
         beliefs = _beliefs(0.5, 0.85, 0.97)
         previous_counts, previous_depths = None, None
@@ -222,7 +222,7 @@ class TestBeliefTreeSearch:
                                        c_puct=1.25, dirichlet_alpha=0.3, dirichlet_epsilon=0.25, seed=0)
             planner.search(beliefs, temperature=1.0)
             counts = planner.statistics.visit_counts
-            depths = np.array([[_edge_depth(edge) for edge in root.edges] for root in planner.roots])
+            depths = np.array([[_edge_depth(edge) for edge in root["edges"]] for root in _roots(planner)])
             if previous_counts is not None:
                 assert (counts >= previous_counts).all() and (depths >= previous_depths).all()
             previous_counts, previous_depths = counts, depths
@@ -536,7 +536,7 @@ def test_root_error_is_bounded_by_the_frontier_depth(tiger, value_functions, cer
         for sims in (1, 4, 16, 64, 256, 1024):
             planner = BeliefTreeSearch(ExactSearchModel(tiger, leaf, CPU), sims, 1.25, 0.3, 0.0, seed=0)
             planner.search(beliefs, temperature=0.0)
-            depths = np.array([[_edge_depth(edge) for edge in root.edges] for root in planner.roots])
+            depths = np.array([[_edge_depth(edge) for edge in root["edges"]] for root in _roots(planner)])
             bound = tiger.discount ** depths * eps + tiger.discount * delta
             assert (np.abs(planner.statistics.q_values - exact_q) <= bound + 1e-9).all()
 

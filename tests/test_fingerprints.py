@@ -8,7 +8,9 @@
 #      helpers) are only allowed when they change no bit. tools/fingerprint/fingerprint.py prints, per case, every
 #      metric, every parameter sum and a SHA-256 of the run's complete state; tests/golden/fingerprints/<case>.txt
 #      holds that output as recorded from the reference code. A golden file changes only in a commit that names the
-#      bug fix that changed it.
+#      bug fix that changed it, or a deliberate reimplementation: the Rust migration (2026-12-02) replaced the
+#      planner's random streams, so every golden file was regenerated from the new code (tag python-final holds the
+#      old ones). Since then they gate DETERMINISM of the new code (two runs byte-equal), not equality with old runs.
 #    - The outputs depend on the torch build and the CPU's floating-point behaviour, so the marker is opt-in
 #      (pyproject.toml addopts exclude it) and runs at every gate of the code audit on the project machine.
 #

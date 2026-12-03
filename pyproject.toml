@@ -34,15 +34,23 @@ addopts = "-m 'not slow and not golden'"
 markers = ["slow: long exact-solver checks and the GPU acceptance tests; run with -m slow",
            "golden: bit-identity fingerprints of the training paths; run with -m golden"]
 
+# The package is a mixed Python/Rust project (migration of 2026-12-02): maturin compiles rust/ipomdp-py into the
+# extension module ipomdp._core and installs the Python sources of src/ipomdp beside it. The cache keys make
+# `uv run` / `uv sync` rebuild the extension whenever a Rust source or manifest changes, so Python never runs against
+# a stale build.
 [build-system]
-requires = ["setuptools>=68", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
 
-[tool.setuptools]
-package-dir = {"" = "src"}
+[tool.maturin]
+python-source = "src"
+module-name = "ipomdp._core"
+manifest-path = "rust/ipomdp-py/Cargo.toml"
+profile = "release"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "rust/Cargo.toml" }, { file = "rust/Cargo.lock" },
+              { file = "rust/*/Cargo.toml" }, { file = "rust/*/src/**/*.rs" }]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

@@ -1,0 +1,33 @@
+# ABSOLUTE PATH: rust/Cargo.toml
+# ==============================================================================
+# RUST WORKSPACE: THE NON-AUTODIFF CORE OF THE PROJECT
+# ==============================================================================
+#
+# DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 1. Two crates (migration plan of 2026-12-02):
+#    - ipomdp-core: pure Rust, no Python. Everything that does not need PyTorch's autodiff and sits on a hot path:
+#      the belief-tree search, the exact domains and filters, the solvers and bounds. Tested with `cargo test`.
+#    - ipomdp-py: the PyO3 bindings, built by maturin into the Python module `ipomdp._core` (pyproject.toml). It
+#      holds conversions only; every algorithm lives in ipomdp-core.
+# 2. Networks stay in PyTorch (training AND inference): the learned planner's tree runs here and asks Python for
+#    one batched expansion per simulation step (ipomdp-core/src/tree.rs, section 4).
+# 3. Release builds keep debug assertions off but overflow checks ON: index arithmetic in the tree and the domain
+#    tables must fail loudly, never wrap (the project's fail-loudly rule).
+# ==============================================================================
+
+[workspace]
+resolver = "2"
+members = ["ipomdp-core", "ipomdp-py"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+
+[profile.release]
+overflow-checks = true
+codegen-units = 1
+lto = "thin"
+
+[profile.test]
+opt-level = 2
+overflow-checks = true
