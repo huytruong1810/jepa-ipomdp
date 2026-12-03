@@ -621,7 +621,21 @@ Student-t 95% on the per-seed values. Every gap is to the reference agent, whose
   - the whole interactive state: MLP share 0.234 (random) and 0.109 (agent).
 - **C-s.4, the bounds on the lower bound L** (MLP probe, agent's histories): measured value error 0.42 against a local bound of 6.06 and a global bound of 17.80; measured one-step regret 0.049 against 10.9 (local) and 35.6 (global); 3.1% suboptimal decisions. The local form is about a third of the global one. The policy forms (218 local, 712 global) are far above the range of returns and say nothing here; measured, the decoded-belief agent is 1.33 under L(b0).
 - **C-s.6, cost per seed:** training 1.30 h (0.98 to 1.81; the first five seeds ran beside other projects' CPU work), peak process memory 2.76 GB, peak GPU memory allocated 146 MB. The arm took 21.1 h of wall clock with its analyses and the paired play, where the smoke had given 15 to 16.5 h.
-- C-s.5 (decoder minus JEPA) is read when the decoder arm of this level has ended.
+- C-s.5 (decoder minus JEPA): see "C-s result, level 1 decoder" below.
+
+## C-s result, level 1 decoder, and C-s.5 at level 1 (arm `itiger_l1_decoder`; read once 2026-12-03 01:51; `reports/2026-10-19_eval_protocol/e1_l1_decoder_readout.log`, `.json`, `e1_l1_decoder_paired_readout.log` and `e1_l1_compare_readout.log`; stage h2 at 02af2db, ten seeds, analysis seed 20261124, 512 episodes; the readouts ran on the code of 309817b, the last commit of the Python implementation, CPU, one thread)
+Student-t 95% on the per-seed values. Every gap is to the reference agent, whose value is at least L; the certified bracket of V*(b0) is [16.5510, 19.6692], width 3.118, so the reference agent may itself lose up to 3.118 to the optimum.
+- **C-s.1, the return.** The learned planner scores 16.384 [16.050, 16.719]; the reference agent 17.863 on the same episodes. **Gap -1.479 [-1.813, -1.145]**, negative on 10 of 10 seeds (-2.13 to -0.77). Equivalence to the reference agent holds at alpha = 0.05 only for margins above **1.750** (no margin was chosen). The cut rule: bracket width 3.118 against an absolute measured gap of 1.479.
+  - The decoded-belief agent (MLP probe, then the reference agent's action): -1.083 [-1.364, -0.802]; with the linear probe -7.99 [-9.91, -6.08]. The learned planner minus the decoded-belief agent (MLP): -0.40 [-0.70, -0.09].
+- **C-s.2, against BA-POMCP on C-r's 256 paired episodes** (simulator seed 11; the reference agent scores 16.306 there): ours 13.795, **gap to the reference agent -2.512 [-2.764, -2.260]**. BA-POMCP main minus ours **-27.90 [-30.93, -24.87]**, known-T minus ours -32.30 [-37.20, -27.39] (Welch, 9.1 and 9.0 df). Ours is told neither the states nor the rewards; both BA-POMCP variants are told the interactive state space and the rewards.
+- **C-s.3, the representation** (KL of the decoded from the exact belief; "share" is that KL over the history-free constant's, 0 = exact, 1 = nothing of the history):
+  - the tiger's side P(s): MLP share 0.006 on random and 0.007 on the agent's histories; the untrained filter 0.046 and 0.022.
+  - **agent j's node P(n_j), agent's histories: MLP KL 0.049 [0.030, 0.069], share 0.053; the run's untrained filter 0.132, share 0.143; gain -0.083 [-0.104, -0.062].** Unlike the JEPA arm (gain -0.001 [-0.007, +0.005]), the decoder's latent reads j's node on the agent's own histories clearly better than an untrained network. On random histories the gain is -0.132 [-0.156, -0.108] (share 0.099 against 0.375).
+  - the whole interactive state: MLP share 0.077 (random) and 0.043 (agent).
+- **C-s.4, the bounds on the lower bound L** (MLP probe, agent's histories): measured value error 0.27 against a local bound of 3.13 and a global bound of 9.78; measured one-step regret 0.028 against 5.8 (local) and 19.6 (global); 2.1% suboptimal decisions. The policy forms (116 local, 391 global) are far above the range of returns.
+- **C-s.5 at level 1, decoder minus JEPA (the learned planner's return per training seed, same analysis episodes):** **+0.254 [-0.176, +0.685]**; equivalence holds at alpha = 0.05 for every margin above **0.603** (no margin was chosen).
+- **C-s.6, cost per seed:** training 1.11 h (0.95 to 1.30), peak process memory 2.66 GB, peak GPU memory allocated 141 MB.
+- Level 2 (arms 3 and 4) was not run on this code (change log, 2026-12-02).
 
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
@@ -633,6 +647,7 @@ Any change after the first held-out read is logged here with its date and reason
 - Addition (2026-11-29): C-s (E1, the learned agent on the nested Interactive Tiger, four arms) is registered before any run of its seeds; it adds a domain to the protocol and changes no earlier claim.
 - Addition (2026-11-29, post hoc; decided 2026-11-29, after C-o was read): C-t re-scores the held-out Wumpus probes with the selected-iterate MLP fit beside the stored last-iterate fit. No number of C-a to C-o is changed; the probe rows of C-b and C-o.4 stay as read, and C-t's rows are reported beside them, labelled by fit.
 - Cancellation (2026-12-02, before they started): C-s arms 3 and 4 (level 2, JEPA and decoder) and C-t are not run on this code. The code base moves to a new implementation and the experiments are run again on it; their registrations stand for that rerun unless amended there. C-s arm 1 (level 1, JEPA) is read; arm 2 (level 1, decoder) has finished training and analysis and is not read; C-s.5 and the level-2 cut rule are therefore not read.
+- Read (2026-12-03 01:51): C-s arm 2 (level 1, decoder) and C-s.5 at level 1 were read once with their registered readouts, on the code of 309817b (the last commit of the Python implementation), before any change of the code; "C-s result, level 1 decoder" above. No other claim changes.
 
 ## Deviations and post hoc analyses (submission audit, 2026-11-14)
 Found by the audit in `reports/2026-11-14_submission_audit/` (`AUDIT_LOG.md`; every number below is recomputed from the per-game files by `ledger.py`, table in `statistics.md`). Nothing above this section was edited.

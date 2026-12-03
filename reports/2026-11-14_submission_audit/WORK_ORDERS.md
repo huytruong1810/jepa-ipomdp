@@ -344,6 +344,15 @@
 - State of E1 at the cancellation: arm 1 (level 1, JEPA) read on 11-30 (PROTOCOL, "C-s result, level 1 JEPA"); arm 2 (level 1, decoder) finished on 12-01 and is NOT read; arms 3 and 4 never started. C-t never started.
 - The GPU is free from the end of ipomcp's timing windows (expected 12-02 evening).
 
+**Addendum 2026-12-03 02:10: E1 arm 2 (level 1, decoder) and C-s.5 at level 1 are read, the last numbers of the Python implementation (tag `python-final`); the Rust migration has started. For the audit session: new level-1 numbers; the machine's GPU is no longer jepa's.**
+- **Read once 01:51** with the registered readouts, on the code of 309817b (PROTOCOL, "C-s result, level 1 decoder, and C-s.5 at level 1"; logs `reports/2026-10-19_eval_protocol/e1_l1_decoder_*` and `e1_l1_compare_readout.log`). Student-t 95% over ten training seeds:
+  - learned planner minus the reference agent **-1.479 [-1.813, -1.145]** (JEPA arm: -1.733 [-1.853, -1.613]); smallest equivalence margin 1.750 (JEPA 1.830); bracket width 3.118.
+  - C-s.2 on C-r's paired episodes: gap -2.512 [-2.764, -2.260]; BA-POMCP main minus ours -27.90 [-30.93, -24.87].
+  - C-s.3: agent j's node on the agent's histories, MLP KL 0.049 against 0.132 for the untrained filter (gain -0.083 [-0.104, -0.062]); the JEPA arm's gain was -0.001 [-0.007, +0.005]. The decoder latent carries j's node; the JEPA latent does not, beyond an untrained network.
+  - C-s.5 decoder minus JEPA: +0.254 [-0.176, +0.685], equivalence above a margin of 0.603.
+- **Migration** (user, 2026-12-02; plan approved the same day): the belief-tree search, the exact domains, solvers, bounds, the exact Wumpus planner and BA-POMCP move to Rust (`rust/`, module `ipomdp._core`); the networks stay in PyTorch. The user accepts fresh, deterministic numbers instead of bit-identity with the stored runs; the headline set is rerun (Tiger JEPA and decoder, the Wumpus held-out recipe with its references and baseline, E1's four arms, BA-POMCP C-r). The failed-remedy screens (C-a to C-n) stay recorded as run on the Python code. The user also said the work may not go to IJCAI 2027.
+- **Machine (user, 2026-12-02):** the GPU now belongs to the self-improving-agent project and the CPU and memory to ipomcp; jepa asks the user before any GPU use. The reruns therefore wait for the user's word.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
