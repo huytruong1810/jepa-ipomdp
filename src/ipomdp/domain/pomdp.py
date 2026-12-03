@@ -29,9 +29,13 @@
 #      error we want to measure (float32 epsilon ~1e-7 would dominate KL values ~1e-6).
 #
 # 3. Validation Is Eager and Strict:
-#    - Every invariant (shapes, non-negativity, row-stochasticity within 1e-9, discount in
-#      (0, 1), unique names) is checked in __post_init__ and raises ValueError. There is no
-#      silent renormalisation: a malformed model is a bug in the domain definition.
+#    - Every invariant (shapes, finiteness, non-negativity, row-stochasticity within 1e-9, discount in (0, 1), unique
+#      names) is checked at construction and raises ValueError. There is no silent renormalisation: a malformed
+#      model is a bug in the domain definition.
+#    - Since the Rust migration (2026-12) the numeric checks live in one place, rust/ipomdp-core/src/pomdp.rs:
+#      __post_init__ builds the native model (`native`) from the tensors, and that construction is the validation.
+#      Every Rust consumer (the batched env, the exact filter, later the solver and the native search models) reads
+#      `native`, so it reads exactly the numbers the torch consumers read from the tensors.
 #
 # 4. I-POMDPs Are FinitePOMDPs Over Interactive States:
 #    - A finitely nested I-POMDP_{i,l} whose models of the other agent are the nodes of a finite controller is a
@@ -45,12 +49,7 @@ from dataclasses import dataclass
 import torch
 from torch import Tensor
 
-# Tolerance for checking that probability tables are row-stochastic. Tables are built from
-# exact decimal literals (0.85, 0.15, 0.5) so their rows sum to 1 within ~1e-16 in float64;
-# 1e-9 leaves ample room for tables assembled by products (I-POMDP folding) while still
-# catching any genuine specification error.
-_STOCHASTIC_ATOL = 1e-9
-
+from .. import _core
 
 @dataclass(frozen=True)
 class FinitePOMDP:
@@ -78,42 +77,24 @@ class FinitePOMDP:
     observation_names: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        num_s, num_a, num_o = len(self.state_names), len(self.action_names), len(self.observation_names)
-
         for label, names in (("state", self.state_names), ("action", self.action_names),
                              ("observation", self.observation_names)):
             if len(names) == 0:
                 raise ValueError(f"FinitePOMDP requires at least one {label}.")
             if len(set(names)) != len(names):
                 raise ValueError(f"Duplicate {label} names: {names}")
-
-        expected_shapes = {
-            "transition": (num_a, num_s, num_s),
-            "observation": (num_a, num_s, num_o),
-            "reward": (num_a, num_s),
-            "initial_belief": (num_s,),
-        }
-        for field_name, shape in expected_shapes.items():
+        tables = {}
+        for field_name in ("transition", "observation", "reward", "initial_belief"):
             tensor = getattr(self, field_name)
             if not isinstance(tensor, Tensor):
                 raise ValueError(f"{field_name} must be a torch.Tensor, got {type(tensor).__name__}.")
             if tensor.dtype != torch.float64:
                 raise ValueError(f"{field_name} must be float64, got {tensor.dtype}.")
-            if tuple(tensor.shape) != shape:
-                raise ValueError(f"{field_name} must have shape {shape}, got {tuple(tensor.shape)}.")
-            if not torch.isfinite(tensor).all():
-                raise ValueError(f"{field_name} contains non-finite entries.")
-
-        for field_name in ("transition", "observation", "initial_belief"):
-            tensor = getattr(self, field_name)
-            if (tensor < 0).any():
-                raise ValueError(f"{field_name} contains negative probabilities.")
-            row_sums = tensor.sum(dim=-1)
-            if not torch.allclose(row_sums, torch.ones_like(row_sums), atol=_STOCHASTIC_ATOL, rtol=0.0):
-                raise ValueError(f"{field_name} rows must sum to 1; got sums {row_sums.tolist()}.")
-
-        if not 0.0 < self.discount < 1.0:
-            raise ValueError(f"discount must lie in (0, 1) for an infinite-horizon POMDP, got {self.discount}.")
+            tables[field_name] = tensor.detach().cpu().contiguous().numpy()
+        # The numeric validation (section 3); raises ValueError.
+        object.__setattr__(self, "native", _core.FinitePOMDP(
+            tables["transition"], tables["observation"], tables["reward"], tables["initial_belief"],
+            float(self.discount), len(self.action_names), len(self.state_names), len(self.observation_names)))
 
     @property
     def num_states(self) -> int:

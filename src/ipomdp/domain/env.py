@@ -25,10 +25,11 @@
 #      "terminal_obs" side-channel that auto-resetting wrappers need.
 #
 # 4. Batched and Reproducible:
-#    - All B episodes advance with one tensor operation per quantity; there is no Python
-#      loop over environments. All randomness comes from a private torch.Generator seeded
-#      at construction, so a (seed, action sequence) pair reproduces a run bit-for-bit
-#      on a given device.
+#    - Since the Rust migration (2026-12) the episodes run in rust/ipomdp-core/src/env.rs over the model's native
+#      tables. Row i draws from its own stream keyed (seed, i) in a fixed order, so a row's episode depends on the
+#      seed, its index and its own actions only: not on the batch size, the other rows or the device. (The torch
+#      simulator drew every row from one generator on its device, so a CPU and a GPU run of one seed differed.)
+#      The rows' generator states are the whole random state (state_dict).
 #
 # 5. Privileged Diagnostics:
 #    - `state` exposes the hidden state for diagnostics only (training/rollout.py returns it
@@ -38,9 +39,11 @@
 
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from torch import Tensor
 
+from .. import _core
 from .pomdp import FinitePOMDP
 
 
@@ -61,7 +64,7 @@ class StepOutput:
 
 
 class BatchedPOMDPEnv:
-    """Simulates B independent episodes of a FinitePOMDP in lock-step."""
+    """Simulates B independent episodes of a FinitePOMDP in lock-step (in Rust, section 4)."""
 
     def __init__(self, model: FinitePOMDP, batch_size: int, max_steps: int, seed: int, device: torch.device):
         """
@@ -69,52 +72,43 @@ class BatchedPOMDPEnv:
             model: Exact POMDP specification to sample from.
             batch_size: Number of parallel episodes B.
             max_steps: Truncation length of an episode (>= 1).
-            seed: Seed of the private random generator.
-            device: Device holding all simulator tensors.
+            seed: Seed of the rows' random streams (>= 0).
+            device: Device of every tensor the simulator returns.
         """
         if batch_size < 1 or max_steps < 1:
             raise ValueError(f"batch_size and max_steps must be >= 1, got {batch_size}, {max_steps}.")
+        if seed < 0:
+            raise ValueError(f"seed must be >= 0, got {seed}.")
         self.model = model
         self.batch_size = batch_size
         self.max_steps = max_steps
         self.device = device
-        self._generator = torch.Generator(device=device)
-        self._generator.manual_seed(seed)
-        self._transition = model.transition.to(device)
-        self._observation = model.observation.to(device)
-        self._reward = model.reward.to(device=device, dtype=torch.float32)
-        self._initial_belief = model.initial_belief.to(device)
-        self._state = torch.empty(batch_size, dtype=torch.int64, device=device)
-        self._elapsed = torch.zeros(batch_size, dtype=torch.int64, device=device)
-        self.reset()
+        self._episodes = _core.BatchedEnv(model.native, batch_size, max_steps, seed)
 
     @property
     def state(self) -> Tensor:
         """Hidden state s_t of every episode, int64 shape (B,). Diagnostics only."""
-        return self._state.clone()
+        return torch.from_numpy(self._episodes.state()).to(self.device)
 
     @property
     def elapsed_steps(self) -> Tensor:
         """Number of steps taken in the current episode of every row, int64 shape (B,)."""
-        return self._elapsed.clone()
-
-    def _sample(self, probabilities: Tensor) -> Tensor:
-        """Draws one index per row of a (N, K) probability matrix."""
-        return torch.multinomial(probabilities, num_samples=1, generator=self._generator).squeeze(-1)
+        return torch.from_numpy(self._episodes.elapsed()).to(self.device)
 
     def state_dict(self) -> dict:
         """Everything needed to continue the simulation bit-for-bit (checkpointing)."""
-        return {"generator": self._generator.get_state(), "state": self._state.clone(), "elapsed": self._elapsed.clone()}
+        return {"rngs": torch.from_numpy(self._episodes.rng_states().view(np.int64)),
+                "state": torch.from_numpy(self._episodes.state()), "elapsed": torch.from_numpy(self._episodes.elapsed())}
 
     def load_state_dict(self, state: dict) -> None:
         """Restores a state produced by state_dict()."""
-        self._generator.set_state(state["generator"])
-        self._state = state["state"].to(self.device)
-        self._elapsed = state["elapsed"].to(self.device)
+        self._episodes.restore(state["rngs"].cpu().contiguous().numpy().view(np.uint64),
+                               state["state"].to("cpu", torch.int64).contiguous().numpy(),
+                               state["elapsed"].to("cpu", torch.int64).contiguous().numpy())
 
     def reset(self) -> None:
         """Starts a new episode in every row: s_0 ~ b0. Emits no observation."""
-        self.reset_rows(torch.ones(self.batch_size, dtype=torch.bool, device=self.device))
+        self._episodes.reset_rows(np.ones(self.batch_size, dtype=bool))
 
     def reset_rows(self, mask: Tensor) -> None:
         """
@@ -123,11 +117,7 @@ class BatchedPOMDPEnv:
         Args:
             mask: bool tensor of shape (B,).
         """
-        count = int(mask.sum())
-        if count == 0:
-            return
-        self._state[mask] = self._sample(self._initial_belief.expand(count, -1))
-        self._elapsed[mask] = 0
+        self._episodes.reset_rows(np.ascontiguousarray(mask.detach().to("cpu", torch.bool).numpy()))
 
     def step(self, action: Tensor) -> StepOutput:
         """
@@ -141,15 +131,9 @@ class BatchedPOMDPEnv:
         """
         if action.shape != (self.batch_size,) or action.dtype != torch.int64:
             raise ValueError(f"action must be int64 of shape ({self.batch_size},), got {action.dtype} {tuple(action.shape)}.")
-        if (action < 0).any() or (action >= self.model.num_actions).any():
-            raise ValueError(f"action values must lie in [0, {self.model.num_actions}).")
-        if (self._elapsed >= self.max_steps).any():
+        if bool((self._episodes.elapsed() >= self.max_steps).any()):
             raise RuntimeError("step() called on a truncated row; call reset_rows() first.")
-
-        reward = self._reward[action, self._state]
-        next_state = self._sample(self._transition[action, self._state])
-        observation = self._sample(self._observation[action, next_state])
-
-        self._state = next_state
-        self._elapsed += 1
-        return StepOutput(observation=observation, reward=reward, truncated=self._elapsed >= self.max_steps)
+        observation, reward, truncated = self._episodes.step(np.ascontiguousarray(action.cpu().numpy()))
+        return StepOutput(observation=torch.from_numpy(observation).to(self.device),
+                          reward=torch.from_numpy(reward).to(self.device),
+                          truncated=torch.from_numpy(truncated).to(self.device))

@@ -1,0 +1,10 @@
+== Rust finite-POMDP core against python-final
+  PASS a. Tiger tables: bit-equal to python-final
+  PASS b. filter (Tiger + 5 random 26-state POMDPs, 4096 beliefs each): max |difference| 1.7e-16
+  PASS c. sampling law (26-state POMDP, 600,000 transitions): largest |z| 3.69 over every (a, s, s') and (a, s', o) cell; zero-probability draws 0
+  d. Tiger env, 512 rows x 100 steps: torch 55.5 ms
+  d. Tiger env, 512 rows x 100 steps: rust 6.5 ms
+     Tiger filter, 512 beliefs x 100 updates: torch 23.9 ms
+     Tiger filter, 512 beliefs x 100 updates: rust 8.3 ms
+
+ALL PASS

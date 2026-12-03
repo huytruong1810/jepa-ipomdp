@@ -138,7 +138,9 @@ class TestBatchedPOMDPEnv:
     @pytest.mark.parametrize("start_state", list(TigerState))
     def test_transition_observation_reward(self, tiger, action, start_state):
         env = BatchedPOMDPEnv(tiger, self.BATCH, max_steps=5, seed=int(action) * 2 + int(start_state), device=CPU)
-        env._state.fill_(int(start_state))  # condition on s_t
+        saved = env.state_dict()                        # condition on s_t
+        saved["state"] = torch.full((self.BATCH,), int(start_state), dtype=torch.int64)
+        env.load_state_dict(saved)
         out = env.step(torch.full((self.BATCH,), int(action), dtype=torch.int64))
         next_state = env.state
 
@@ -183,6 +185,29 @@ class TestBatchedPOMDPEnv:
         first, second, other = rollout(7), rollout(7), rollout(8)
         assert all(torch.equal(a, b) for a, b in zip(first, second))
         assert not all(torch.equal(a, b) for a, b in zip(first, other))
+
+    def test_a_rows_episode_depends_on_the_seed_and_its_own_actions_only(self, tiger):
+        # Row i draws from the stream (seed, i) (env.py, section 4): not from the batch size or the other rows.
+        small, large = (BatchedPOMDPEnv(tiger, 2, 30, 5, CPU), BatchedPOMDPEnv(tiger, 6, 30, 5, CPU))
+        actions = torch.Generator().manual_seed(1)
+        assert torch.equal(small.state, large.state[:2])
+        for _ in range(30):
+            a = torch.randint(0, 3, (6,), generator=actions)
+            out_small, out_large = small.step(a[:2]), large.step(a)
+            assert torch.equal(out_small.observation, out_large.observation[:2])
+            assert torch.equal(small.state, large.state[:2])
+
+    def test_state_dict_continues_bit_for_bit(self, tiger):
+        env = BatchedPOMDPEnv(tiger, 16, 40, 3, CPU)
+        listen = torch.zeros(16, dtype=torch.int64)
+        for _ in range(5):
+            env.step(listen)
+        saved = env.state_dict()
+        expected = [env.step(torch.full((16,), a, dtype=torch.int64)).observation for a in (0, 1, 0, 2)]
+        restored = BatchedPOMDPEnv(tiger, 16, 40, 99, CPU)
+        restored.load_state_dict(saved)
+        assert all(torch.equal(restored.step(torch.full((16,), a, dtype=torch.int64)).observation, e)
+                   for a, e in zip((0, 1, 0, 2), expected))
 
 
 # ----------------------------------------------------------------------------------------------

@@ -11,7 +11,9 @@
 #      bug fix that changed it, or a deliberate reimplementation: the Rust migration (2026-12-02) replaced the
 #      planner's random streams, so every golden file was regenerated from the new code (tag python-final holds the
 #      old ones); its second step replaced the Wumpus simulator's layout draws (keyed streams, device-independent),
-#      so the Wumpus cases were regenerated again. Since then they gate DETERMINISM of the new code (two runs byte-equal), not equality with old runs.
+#      so the Wumpus cases were regenerated again; its third replaced the finite-POMDP env (one keyed stream per row),
+#      so tiger.txt was regenerated. Since then they gate DETERMINISM of the new code (two runs byte-equal), not
+#      equality with old runs.
 #    - The outputs depend on the torch build and the CPU's floating-point behaviour, so the marker is opt-in
 #      (pyproject.toml addopts exclude it) and runs at every gate of the code audit on the project machine.
 #

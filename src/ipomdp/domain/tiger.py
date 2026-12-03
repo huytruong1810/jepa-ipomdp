@@ -15,6 +15,8 @@
 #         R:listen -1 ; R:open-<door> +10 if the tiger is behind the other door, -100 otherwise.
 #    - Nothing may be added to or changed in this domain: published optimal values
 #      (V*(b0) = 19.37 for gamma = 0.95) are only comparable for the exact model.
+#    - Since the Rust migration (2026-12) the tables are written once, in rust/ipomdp-core/src/tiger.rs, and this
+#      module wraps them; tests/test_domain.py checks them against the reference file entry for entry.
 #
 # 2. Consequences That Earlier Iterations Got Wrong (kept here as guard rails):
 #    - There is NO observation at t = 0. The agent acts first, from b0 = (0.5, 0.5).
@@ -36,10 +38,12 @@ from enum import IntEnum
 
 import torch
 
+from .. import _core
 from .pomdp import FinitePOMDP
 
-# Both literals are written out (rather than 1 - 0.85 = 0.15000000000000002) so the tensor is
-# bit-identical to the reference file.
+# The two-agent tables (multiagent_tiger.py) read these literals until they move to Rust with the I-POMDP folds;
+# build_tiger_pomdp checks them against the Rust tables, so the two copies cannot drift. Both 0.85 and 0.15 are
+# written out (1 - 0.85 is 0.15000000000000002).
 LISTEN_ACCURACY = 0.85
 LISTEN_ERROR = 0.15
 LISTEN_REWARD = -1.0
@@ -77,34 +81,17 @@ def build_tiger_pomdp() -> FinitePOMDP:
     Returns:
         FinitePOMDP with |S| = 2, |A| = 3, |O| = 2 and discount 0.95.
     """
-    num_s = len(TigerState)
-    identity = torch.eye(num_s, dtype=torch.float64)
-    uniform_states = torch.full((num_s, num_s), 1.0 / num_s, dtype=torch.float64)
-
-    transition = torch.stack([
-        identity,        # LISTEN: the tiger stays where it is.
-        uniform_states,  # OPEN_LEFT: problem resets, tiger re-placed uniformly.
-        uniform_states,  # OPEN_RIGHT: problem resets, tiger re-placed uniformly.
-    ])
-
-    listen_obs = torch.tensor([
-        [LISTEN_ACCURACY, LISTEN_ERROR],  # tiger left  -> growl left w.p. 0.85
-        [LISTEN_ERROR, LISTEN_ACCURACY],  # tiger right -> growl right w.p. 0.85
-    ], dtype=torch.float64)
-    uninformative_obs = torch.full((num_s, len(TigerObservation)), 1.0 / len(TigerObservation), dtype=torch.float64)
-    observation = torch.stack([listen_obs, uninformative_obs, uninformative_obs])
-
-    reward = torch.tensor([
-        [LISTEN_REWARD, LISTEN_REWARD],      # LISTEN
-        [TIGER_REWARD, TREASURE_REWARD],     # OPEN_LEFT:  tiger left -> eaten; tiger right -> treasure
-        [TREASURE_REWARD, TIGER_REWARD],     # OPEN_RIGHT: tiger left -> treasure; tiger right -> eaten
-    ], dtype=torch.float64)
-
+    tables = _core.tiger_tables()
+    listen = [[LISTEN_ACCURACY, LISTEN_ERROR], [LISTEN_ERROR, LISTEN_ACCURACY]]
+    reward = [[LISTEN_REWARD] * 2, [TIGER_REWARD, TREASURE_REWARD], [TREASURE_REWARD, TIGER_REWARD]]
+    if (tables["discount"] != DISCOUNT or tables["observation"][TigerAction.LISTEN].tolist() != listen
+            or tables["reward"].tolist() != reward):
+        raise ValueError("the Rust Tiger tables differ from this module's literals.")
     return FinitePOMDP(
-        transition=transition,
-        observation=observation,
-        reward=reward,
-        initial_belief=torch.full((num_s,), 1.0 / num_s, dtype=torch.float64),
+        transition=torch.from_numpy(tables["transition"]),
+        observation=torch.from_numpy(tables["observation"]),
+        reward=torch.from_numpy(tables["reward"]),
+        initial_belief=torch.from_numpy(tables["initial_belief"]),
         discount=DISCOUNT,
         state_names=tuple(s.name for s in TigerState),
         action_names=tuple(a.name for a in TigerAction),

@@ -67,3 +67,19 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
 
   The gaps differ by -37.7 +- 28.8 (Welch z -1.31, tolerance 5). The Rust planner won 60.4% of the games and lost 2.0%. The torch planner's held-out play (2026-10-19, other games) had a gap of -86.0 +- 13.3 with 62.3% won and 1.6% lost. **The 512 games took 9.7 min on 4 threads; the torch planner's 512-game play took 8.7 h on the GPU.**
 - Fast suite: 354 passed, 2 skipped. Rust unit tests: 11 passed.
+
+## Phase 2 (first part): finite-POMDP tables, the canonical Tiger, the exact filter and the batched env (2026-12-03)
+
+- `rust/ipomdp-core/src/pomdp.rs` holds the validated tables and the exact Bayes filter; `tiger.rs` holds the canonical Tiger tables; `env.rs` holds the batched simulator. `FinitePOMDP` (Python) keeps its torch tensors for the torch consumers and builds the native model at construction; that construction is now the only numeric validation. `belief.py` and `BatchedPOMDPEnv` are thin wrappers. The two-agent tables, the policy graphs and the I-POMDP folds stay in Python until phase 4, because they call the solver and HSVI. `tiger.py` keeps the literals they read and checks them against the Rust tables at every build.
+- The env draws row i from the stream (seed, i). A row's episode depends on the seed, its index and its own actions only, as for the Wumpus simulator: not on the batch size, the other rows or the device.
+- **Against `python-final`** (`compare_domain.py`, log `compare_domain.log`):
+
+  | Check | Result |
+  |---|---|
+  | Tiger tables | bit-equal |
+  | filter (predict, P(o), tau) on Tiger and five random 26-state POMDPs with a third of all entries 0, 4096 beliefs each | max difference 1.7e-16 |
+  | sampling law: every (a, s, s') and (a, s', o) cell of a 26-state POMDP, 600,000 transitions | largest \|z\| 3.69 (tolerance 5); no zero-probability draw |
+  | Tiger env, 512 rows x 100 steps (CPU) | 55.5 ms torch, 6.5 ms Rust (x8.5) |
+  | Tiger filter, 512 beliefs x 100 updates (CPU) | 23.9 ms torch, 8.3 ms Rust (x2.9) |
+
+- `tests/test_domain.py` passes unchanged in substance: the reference tables, the binomial tests of the env against T, O, R and b0, the filter against path enumeration, and the solver's reference values. It gains two tests: a row's episode does not depend on the batch, and `state_dict` continues bit for bit.

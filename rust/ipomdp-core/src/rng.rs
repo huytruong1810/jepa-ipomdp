@@ -60,6 +60,15 @@ impl Rng {
         Rng { s }
     }
 
+    /// The generator's whole state (checkpoints).
+    pub fn state(&self) -> [u64; 4] { self.s }
+
+    /// A generator continuing from a state(); the all-zero state is the one xoshiro cannot leave, so it is an error.
+    pub fn from_state(s: [u64; 4]) -> Result<Self, String> {
+        if s.iter().all(|&w| w == 0) { return Err("the all-zero xoshiro256++ state is invalid".into()); }
+        Ok(Rng { s })
+    }
+
     /// The next 64 random bits.
     #[inline]
     pub fn next_u64(&mut self) -> u64 {

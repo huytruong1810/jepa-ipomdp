@@ -442,8 +442,8 @@ class TestSeedStreams:
         # Under base + offset seeding, run 1's collection env replayed run 0's evaluation env.
         run_0 = TrainingRun(tiger_setup(CPU), _config(seed=0), CPU)
         run_1 = TrainingRun(tiger_setup(CPU), _config(seed=1), CPU)
-        generators = [run_0.env.state_dict()["generator"], run_0.eval_env.state_dict()["generator"],
-                      run_1.env.state_dict()["generator"], run_1.eval_env.state_dict()["generator"]]
+        generators = [run_0.env.state_dict()["rngs"], run_0.eval_env.state_dict()["rngs"],
+                      run_1.env.state_dict()["rngs"], run_1.eval_env.state_dict()["rngs"]]
         for i, first in enumerate(generators):
             for second in generators[i + 1:]:
                 assert not torch.equal(first, second)

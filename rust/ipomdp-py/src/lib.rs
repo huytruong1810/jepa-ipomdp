@@ -14,15 +14,21 @@
 // 4. Wumpus (ipomdp-core/src/wumpus.rs): hunter states cross as int64 rows (cell, heading, arrow, alive, done),
 //    layouts as indices into the table of domain/wumpus.py (same order), actions and observations as int64; every
 //    value is range-checked here, so a wrong index raises instead of wrapping.
-// 5. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
+// 5. Finite POMDPs: the tables cross as contiguous float64 arrays of the shapes of domain/pomdp.py ((A, S, S),
+//    (A, S, O), (A, S), (S,)); beliefs as (B, S) float64, actions and observations as int64 (B,).
+// 6. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
 //    the shared machine the queue stages set it (runs/week/STAGE_TEMPLATE.sh).
 // ==============================================================================
 
+use ipomdp_core::env::BatchedEnv;
+use ipomdp_core::pomdp::FinitePOMDP;
 use ipomdp_core::rng::Rng;
+use ipomdp_core::tiger::build_tiger;
 use ipomdp_core::tree::{BatchSearch, NodeExport, SearchResult, TreeConfig};
 use ipomdp_core::wumpus::{self, ExactWumpusModel, ExactWumpusPlanner, Hunter, Leaf, Mask, WumpusWorld};
 use numpy::ndarray::{Array2, Array3};
-use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArrayDyn};
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArrayDyn,
+            PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -375,11 +381,175 @@ impl WumpusSim {
     }
 }
 
+fn shaped<'a>(array: &'a PyReadonlyArrayDyn<'_, f64>, shape: &[usize], name: &str) -> PyResult<&'a [f64]> {
+    if array.shape() != shape {
+        return Err(value_error(format!("{name} must have shape {shape:?}, got {:?}", array.shape())));
+    }
+    contiguous(array, name)
+}
+
+fn indices(array: &PyReadonlyArray1<'_, i64>, bound: usize, name: &str) -> PyResult<Vec<usize>> {
+    array.as_slice().map_err(|_| value_error(format!("{name} must be a contiguous int64 array")))?.iter()
+        .map(|&v| if v >= 0 && (v as usize) < bound { Ok(v as usize) } else {
+            Err(value_error(format!("{name} values must lie in [0, {bound}), got {v}")))
+        }).collect()
+}
+
+/// A validated finite POMDP and its exact Bayes filter (ipomdp-core/src/pomdp.rs).
+#[pyclass(module = "ipomdp._core", name = "FinitePOMDP")]
+struct PyPOMDP {
+    inner: FinitePOMDP,
+}
+
+impl PyPOMDP {
+    /// Beliefs (B, S) and actions (B,) checked against the model.
+    fn batch<'a>(&self, beliefs: &'a PyReadonlyArray2<'_, f64>, actions: &PyReadonlyArray1<'_, i64>)
+                 -> PyResult<(&'a [f64], Vec<usize>)> {
+        let s = self.inner.num_states;
+        let b = beliefs.as_slice().map_err(|_| value_error("beliefs must be a C-contiguous float64 array".into()))?;
+        let a = indices(actions, self.inner.num_actions, "action")?;
+        if beliefs.shape() != [a.len(), s] {
+            return Err(value_error(format!("beliefs must have shape ({}, {s}), got {:?}", a.len(), beliefs.shape())));
+        }
+        Ok((b, a))
+    }
+}
+
+#[pymethods]
+impl PyPOMDP {
+    #[new]
+    fn new(transition: PyReadonlyArrayDyn<'_, f64>, observation: PyReadonlyArrayDyn<'_, f64>,
+           reward: PyReadonlyArrayDyn<'_, f64>, initial_belief: PyReadonlyArrayDyn<'_, f64>, discount: f64,
+           num_actions: usize, num_states: usize, num_observations: usize) -> PyResult<Self> {
+        let (a, s, o) = (num_actions, num_states, num_observations);
+        let t = shaped(&transition, &[a, s, s], "transition")?.to_vec();
+        let z = shaped(&observation, &[a, s, o], "observation")?.to_vec();
+        let r = shaped(&reward, &[a, s], "reward")?.to_vec();
+        let b = shaped(&initial_belief, &[s], "initial_belief")?.to_vec();
+        Ok(PyPOMDP { inner: FinitePOMDP::new(a, s, o, t, z, r, b, discount).map_err(value_error)? })
+    }
+
+    /// b^a (B, S).
+    fn predict_state<'py>(&self, py: Python<'py>, beliefs: PyReadonlyArray2<'py, f64>,
+                          actions: PyReadonlyArray1<'py, i64>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        let (b, a) = self.batch(&beliefs, &actions)?;
+        let s = self.inner.num_states;
+        let mut out = vec![0.0; b.len()];
+        for (i, &ai) in a.iter().enumerate() { self.inner.predict(&b[i * s..(i + 1) * s], ai, &mut out[i * s..(i + 1) * s]); }
+        matrix(py, a.len(), s, out)
+    }
+
+    /// P(o | b, a) (B, O).
+    fn observation_distribution<'py>(&self, py: Python<'py>, beliefs: PyReadonlyArray2<'py, f64>,
+                                     actions: PyReadonlyArray1<'py, i64>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+        let (b, a) = self.batch(&beliefs, &actions)?;
+        let (s, no) = (self.inner.num_states, self.inner.num_observations);
+        let (mut pred, mut out) = (vec![0.0; s], vec![0.0; a.len() * no]);
+        for (i, &ai) in a.iter().enumerate() {
+            self.inner.predict(&b[i * s..(i + 1) * s], ai, &mut pred);
+            self.inner.observation_distribution(&pred, ai, &mut out[i * no..(i + 1) * no]);
+        }
+        matrix(py, a.len(), no, out)
+    }
+
+    /// tau(b, a, o) (B, S); an observation of probability 0 raises.
+    fn belief_update<'py>(&self, py: Python<'py>, beliefs: PyReadonlyArray2<'py, f64>,
+                          actions: PyReadonlyArray1<'py, i64>, observations: PyReadonlyArray1<'py, i64>)
+                          -> PyResult<Bound<'py, PyArray2<f64>>> {
+        let (b, a) = self.batch(&beliefs, &actions)?;
+        let o = indices(&observations, self.inner.num_observations, "observation")?;
+        if o.len() != a.len() { return Err(value_error("actions and observations differ in length".into())); }
+        let s = self.inner.num_states;
+        let (mut pred, mut out) = (vec![0.0; s], vec![0.0; b.len()]);
+        for i in 0..a.len() {
+            self.inner.predict(&b[i * s..(i + 1) * s], a[i], &mut pred);
+            self.inner.update(&pred, a[i], o[i], &mut out[i * s..(i + 1) * s]).map_err(value_error)?;
+        }
+        matrix(py, a.len(), s, out)
+    }
+}
+
+/// The canonical Tiger tables (ipomdp-core/src/tiger.rs): transition, observation, reward, initial_belief, discount.
+#[pyfunction]
+fn tiger_tables<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+    let t = build_tiger();
+    let (a, s, o) = (t.num_actions, t.num_states, t.num_observations);
+    let d = PyDict::new(py);
+    d.set_item("transition", Array3::from_shape_vec((a, s, s), t.transition).map_err(|e| value_error(e.to_string()))?
+        .into_pyarray(py))?;
+    d.set_item("observation", Array3::from_shape_vec((a, s, o), t.observation)
+        .map_err(|e| value_error(e.to_string()))?.into_pyarray(py))?;
+    d.set_item("reward", matrix(py, a, s, t.reward)?)?;
+    d.set_item("initial_belief", t.initial_belief.into_pyarray(py))?;
+    d.set_item("discount", t.discount)?;
+    Ok(d)
+}
+
+/// B episodes of a finite POMDP in lock-step, one keyed stream per row (ipomdp-core/src/env.rs).
+#[pyclass(module = "ipomdp._core", name = "BatchedEnv")]
+struct PyEnv {
+    inner: BatchedEnv,
+}
+
+#[pymethods]
+impl PyEnv {
+    #[new]
+    fn new(model: PyRef<'_, PyPOMDP>, batch_size: usize, max_steps: u32, seed: u64) -> PyResult<Self> {
+        Ok(PyEnv { inner: BatchedEnv::new(model.inner.clone(), batch_size, max_steps, seed).map_err(value_error)? })
+    }
+
+    fn reset_rows(&mut self, mask: PyReadonlyArray1<'_, bool>) -> PyResult<()> {
+        let m = mask.as_slice().map_err(|_| value_error("mask must be a contiguous bool array".into()))?;
+        self.inner.reset_rows(m).map_err(value_error)
+    }
+
+    /// (o_{t+1} int64 (B,), r_t float32 (B,), truncated bool (B,)).
+    fn step<'py>(&mut self, py: Python<'py>, actions: PyReadonlyArray1<'py, i64>)
+                 -> PyResult<(Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<f32>>, Bound<'py, PyArray1<bool>>)> {
+        let a = indices(&actions, self.inner.model.num_actions, "action")?;
+        let out = self.inner.step(&a).map_err(value_error)?;
+        Ok((out.observations.into_iter().map(|o| o as i64).collect::<Vec<_>>().into_pyarray(py),
+            out.rewards.into_iter().map(|r| r as f32).collect::<Vec<_>>().into_pyarray(py),
+            out.truncated.into_pyarray(py)))
+    }
+
+    fn state<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<i64>> {
+        self.inner.state.iter().map(|&s| s as i64).collect::<Vec<_>>().into_pyarray(py)
+    }
+
+    fn elapsed<'py>(&self, py: Python<'py>) -> Bound<'py, PyArray1<i64>> {
+        self.inner.elapsed.iter().map(|&e| e as i64).collect::<Vec<_>>().into_pyarray(py)
+    }
+
+    /// The rows' generator states (B, 4) uint64.
+    fn rng_states<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<u64>>> {
+        let flat: Vec<u64> = self.inner.rng_states().into_iter().flatten().collect();
+        Array2::from_shape_vec((self.inner.batch_size(), 4), flat).map(|a| a.into_pyarray(py))
+            .map_err(|e| value_error(e.to_string()))
+    }
+
+    fn restore(&mut self, rngs: PyReadonlyArray2<'_, u64>, state: PyReadonlyArray1<'_, i64>,
+               elapsed: PyReadonlyArray1<'_, i64>) -> PyResult<()> {
+        let r = rngs.as_array();
+        if r.shape() != [self.inner.batch_size(), 4] {
+            return Err(value_error(format!("rngs must be ({}, 4), got {:?}", self.inner.batch_size(), r.shape())));
+        }
+        let rows = r.rows().into_iter().map(|row| [row[0], row[1], row[2], row[3]]).collect();
+        let s = indices(&state, self.inner.model.num_states, "state")?.into_iter().map(|v| v as u32).collect();
+        let e = indices(&elapsed, self.inner.max_steps as usize + 1, "elapsed")?.into_iter().map(|v| v as u32)
+            .collect();
+        self.inner.restore(rows, s, e).map_err(value_error)
+    }
+}
+
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<TreeSearch>()?;
     m.add_class::<WumpusExactPlanner>()?;
     m.add_class::<WumpusSim>()?;
+    m.add_class::<PyPOMDP>()?;
+    m.add_class::<PyEnv>()?;
+    m.add_function(wrap_pyfunction!(tiger_tables, m)?)?;
     m.add_function(wrap_pyfunction!(wumpus_layouts, m)?)?;
     m.add_function(wrap_pyfunction!(wumpus_step, m)?)?;
     m.add_function(wrap_pyfunction!(wumpus_full_information_values, m)?)?;
