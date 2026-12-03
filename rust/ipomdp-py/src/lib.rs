@@ -11,13 +11,18 @@
 //    caller cannot hand over float32 network outputs by accident (the tree's arithmetic is float64).
 // 3. The GIL is released while Rust works (`Python::detach`), so a Python thread (telemetry, the system monitor)
 //    is never blocked by a search step.
-// 4. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
+// 4. Wumpus (ipomdp-core/src/wumpus.rs): hunter states cross as int64 rows (cell, heading, arrow, alive, done),
+//    layouts as indices into the table of domain/wumpus.py (same order), actions and observations as int64; every
+//    value is range-checked here, so a wrong index raises instead of wrapping.
+// 5. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
 //    the shared machine the queue stages set it (runs/week/STAGE_TEMPLATE.sh).
 // ==============================================================================
 
-use ipomdp_core::tree::{BatchSearch, NodeExport, TreeConfig};
-use numpy::ndarray::Array2;
-use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArrayDyn, PyUntypedArrayMethods};
+use ipomdp_core::rng::Rng;
+use ipomdp_core::tree::{BatchSearch, NodeExport, SearchResult, TreeConfig};
+use ipomdp_core::wumpus::{self, ExactWumpusModel, ExactWumpusPlanner, Hunter, Leaf, Mask, WumpusWorld};
+use numpy::ndarray::{Array2, Array3};
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArrayDyn};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -112,15 +117,7 @@ impl TreeSearch {
     /// max_pruned_mass.
     fn finish<'py>(&self, py: Python<'py>, temperature: f64) -> PyResult<Bound<'py, PyDict>> {
         let res = self.inner.finish(temperature).map_err(value_error)?;
-        let (rows, cols) = (self.inner.num_roots(), self.inner.cfg.num_actions);
-        let d = PyDict::new(py);
-        d.set_item("policy", matrix(py, rows, cols, res.policy)?)?;
-        d.set_item("visit_counts", matrix(py, rows, cols, res.visit_counts)?)?;
-        d.set_item("q_values", matrix(py, rows, cols, res.q_values)?)?;
-        d.set_item("mean_depth", res.mean_depth)?;
-        d.set_item("max_depth", res.max_depth)?;
-        d.set_item("max_pruned_mass", res.max_pruned_mass)?;
-        Ok(d)
+        result_dict(py, self.inner.num_roots(), self.inner.cfg.num_actions, res)
     }
 
     /// Nested dict of root i's subtree to `depth` decision levels (telemetry/visualizers.py).
@@ -143,8 +140,248 @@ impl TreeSearch {
     }
 }
 
+fn result_dict<'py>(py: Python<'py>, rows: usize, cols: usize, res: SearchResult) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    d.set_item("policy", matrix(py, rows, cols, res.policy)?)?;
+    d.set_item("visit_counts", matrix(py, rows, cols, res.visit_counts)?)?;
+    d.set_item("q_values", matrix(py, rows, cols, res.q_values)?)?;
+    d.set_item("mean_depth", res.mean_depth)?;
+    d.set_item("max_depth", res.max_depth)?;
+    d.set_item("max_pruned_mass", res.max_pruned_mass)?;
+    Ok(d)
+}
+
+fn small(value: i64, bound: i64, name: &str) -> PyResult<u8> {
+    if (0..bound).contains(&value) { Ok(value as u8) } else {
+        Err(value_error(format!("{name} {value} out of range [0, {bound})")))
+    }
+}
+
+fn flag(value: i64, name: &str) -> PyResult<bool> {
+    match value { 0 => Ok(false), 1 => Ok(true), _ => Err(value_error(format!("{name} must be 0 or 1, got {value}"))) }
+}
+
+fn hunter_from(row: &[i64]) -> PyResult<Hunter> {
+    Ok(Hunter { cell: small(row[0], 16, "cell")?, heading: small(row[1], 4, "heading")?, arrow: flag(row[2], "arrow")?,
+                alive: flag(row[3], "alive")?, done: flag(row[4], "done")? })
+}
+
+fn hunter_row(h: &Hunter) -> [i64; 5] {
+    [h.cell as i64, h.heading as i64, h.arrow as i64, h.alive as i64, h.done as i64]
+}
+
+fn codes(array: &PyReadonlyArray1<'_, i64>, bound: i64, name: &str) -> PyResult<Vec<u8>> {
+    array.as_slice().map_err(|_| value_error(format!("{name} must be a contiguous int64 array")))?
+        .iter().map(|&v| small(v, bound, name)).collect()
+}
+
+/// The layout table (pit bitmask uint16, wumpus cell, gold cell), in domain/wumpus.py's order.
+#[pyfunction]
+fn wumpus_layouts<'py>(py: Python<'py>) -> PyResult<(Bound<'py, PyArray1<u16>>, Bound<'py, PyArray1<u8>>,
+                                                    Bound<'py, PyArray1<u8>>)> {
+    let world = WumpusWorld::new(0.5).map_err(value_error)?;
+    let (mut pit, mut wumpus, mut gold) = (Vec::new(), Vec::new(), Vec::new());
+    for l in 0..world.num_layouts() {
+        let (p, w, g) = world.layout(l);
+        pit.push(p);
+        wumpus.push(w);
+        gold.push(g);
+    }
+    Ok((pit.into_pyarray(py), wumpus.into_pyarray(py), gold.into_pyarray(py)))
+}
+
+/// One step of the rules for N (layout, hunter state (N, 5), action): (next states (N, 5), observations, rewards).
+#[pyfunction]
+fn wumpus_step<'py>(py: Python<'py>, layouts: PyReadonlyArray1<'py, i64>, hunters: PyReadonlyArray2<'py, i64>,
+                    actions: PyReadonlyArray1<'py, i64>)
+                    -> PyResult<(Bound<'py, PyArray2<i64>>, Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<f64>>)> {
+    let world = WumpusWorld::new(0.5).map_err(value_error)?;
+    let layouts = layouts.as_slice().map_err(|_| value_error("layouts must be a contiguous int64 array".into()))?;
+    let hunters = hunters.as_array();
+    let actions = codes(&actions, wumpus::NUM_ACTIONS as i64, "action")?;
+    if hunters.shape() != [layouts.len(), 5] || actions.len() != layouts.len() {
+        return Err(value_error(format!("need layouts (N,), hunters (N, 5), actions (N,); got {}, {:?}, {}",
+                                       layouts.len(), hunters.shape(), actions.len())));
+    }
+    let (mut next, mut obs, mut rew) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..layouts.len() {
+        let l = layouts[i];
+        if !(0..world.num_layouts() as i64).contains(&l) { return Err(value_error(format!("layout {l} out of range"))); }
+        let row: Vec<i64> = hunters.row(i).to_vec();
+        let (n, o, r) = world.step(l as usize, hunter_from(&row)?, actions[i]);
+        next.extend_from_slice(&hunter_row(&n));
+        obs.push(o as i64);
+        rew.push(r);
+    }
+    Ok((Array2::from_shape_vec((layouts.len(), 5), next).map_err(|e| value_error(e.to_string()))?.into_pyarray(py),
+        obs.into_pyarray(py), rew.into_pyarray(py)))
+}
+
+/// V_k(l, h) (horizon + 1, L, 257) float32, the full-information values of planning/wumpus_exact_model.py.
+#[pyfunction]
+fn wumpus_full_information_values<'py>(py: Python<'py>, discount: f64, horizon: usize)
+                                       -> PyResult<Bound<'py, PyArray3<f32>>> {
+    let world = WumpusWorld::new(discount).map_err(value_error)?;
+    let table = py.detach(|| world.full_information_values(&world.outcomes(), horizon).to_klh());
+    Array3::from_shape_vec((horizon + 1, world.num_layouts(), wumpus::HUNTER_STATES), table)
+        .map(|a| a.into_pyarray(py)).map_err(|e| value_error(e.to_string()))
+}
+
+/// The exact-belief Wumpus planner of a batch of games (ipomdp-core/src/wumpus.rs, section 3).
+#[pyclass(module = "ipomdp._core")]
+struct WumpusExactPlanner {
+    inner: ExactWumpusPlanner,
+}
+
+#[pymethods]
+impl WumpusExactPlanner {
+    #[new]
+    #[pyo3(signature = (discount, max_steps, leaf, rollouts, num_simulations, c_puct, dirichlet_alpha,
+                        dirichlet_epsilon, observation_prune, seed))]
+    #[allow(clippy::too_many_arguments)]
+    fn new(py: Python<'_>, discount: f64, max_steps: u16, leaf: &str, rollouts: u32, num_simulations: usize,
+           c_puct: f64, dirichlet_alpha: f64, dirichlet_epsilon: f64, observation_prune: f64, seed: u64)
+           -> PyResult<Self> {
+        let leaf = Leaf::parse(leaf, rollouts).map_err(value_error)?;
+        let world = WumpusWorld::new(discount).map_err(value_error)?;
+        let model = py.detach(|| ExactWumpusModel::new(world, leaf, max_steps)).map_err(value_error)?;
+        let cfg = TreeConfig { num_actions: wumpus::NUM_ACTIONS, num_observations: wumpus::NUM_OBSERVATIONS, discount,
+                               num_simulations, c_puct, dirichlet_alpha, dirichlet_epsilon, observation_prune };
+        Ok(WumpusExactPlanner { inner: ExactWumpusPlanner::new(model, cfg, seed).map_err(value_error)? })
+    }
+
+    #[getter]
+    fn num_games(&self) -> usize { self.inner.num_games() }
+
+    #[getter]
+    fn steps_left(&self) -> u16 { self.inner.steps_left() }
+
+    /// New games from their initial observations o_0 (int64, (B,)).
+    fn reset(&mut self, observations: PyReadonlyArray1<'_, i64>) -> PyResult<()> {
+        let obs = codes(&observations, wumpus::NUM_OBSERVATIONS as i64, "observation")?;
+        self.inner.reset(&obs).map_err(value_error)
+    }
+
+    /// One exact filter step of every game (int64 actions and observations, (B,)).
+    fn update(&mut self, py: Python<'_>, actions: PyReadonlyArray1<'_, i64>, observations: PyReadonlyArray1<'_, i64>)
+              -> PyResult<()> {
+        let a = codes(&actions, wumpus::NUM_ACTIONS as i64, "action")?;
+        let o = codes(&observations, wumpus::NUM_OBSERVATIONS as i64, "observation")?;
+        let inner = &mut self.inner;
+        py.detach(|| inner.update(&a, &o)).map_err(value_error)
+    }
+
+    /// One search per running game: the dict of TreeSearch.finish plus "searched" (bool, (B,)).
+    fn search<'py>(&mut self, py: Python<'py>, temperature: f64) -> PyResult<Bound<'py, PyDict>> {
+        let inner = &mut self.inner;
+        let decision = py.detach(|| inner.search(temperature)).map_err(value_error)?;
+        let d = result_dict(py, decision.searched.len(), wumpus::NUM_ACTIONS, decision.result)?;
+        d.set_item("searched", decision.searched.into_pyarray(py))?;
+        Ok(d)
+    }
+
+    /// Game i's consistent layouts (bool, (L,)) and hunter state (5,).
+    fn game<'py>(&self, py: Python<'py>, i: usize) -> PyResult<(Bound<'py, PyArray1<bool>>, Vec<i64>)> {
+        let (mask, h) = self.inner.game(i).map_err(value_error)?;
+        let bits: Vec<bool> = (0..self.inner.model.world.num_layouts()).map(|l| mask.get(l)).collect();
+        Ok((bits.into_pyarray(py), hunter_row(&h).to_vec()))
+    }
+
+    /// The model's expansion of a belief (bool mask (L,), hunter state (5,), steps left): rewards (A,),
+    /// probabilities and values (A, O), child hunter states (A, O, 5). Rollouts draw from the stream `key`.
+    fn expand<'py>(&self, py: Python<'py>, mask: PyReadonlyArray1<'py, bool>, hunter: Vec<i64>, steps: u16, key: u64)
+                   -> PyResult<Bound<'py, PyDict>> {
+        let bits = mask.as_slice().map_err(|_| value_error("mask must be a contiguous bool array".into()))?;
+        let world = &self.inner.model.world;
+        if bits.len() != world.num_layouts() || hunter.len() != 5 {
+            return Err(value_error(format!("need a mask of {} layouts and a hunter row of 5", world.num_layouts())));
+        }
+        let mut m = Mask::empty();
+        for (l, &b) in bits.iter().enumerate() { if b { m.set(l); } }
+        let h = hunter_from(&hunter)?;
+        let mut rng = Rng::from_key(&[key]);
+        let e = self.inner.model.expand_mask(&m, h, steps, &mut rng).map_err(value_error)?;
+        let (na, no) = (wumpus::NUM_ACTIONS, wumpus::NUM_OBSERVATIONS);
+        let hunters: Vec<i64> = e.hunters.iter().flat_map(hunter_row).collect();
+        let d = PyDict::new(py);
+        d.set_item("rewards", e.rewards.into_pyarray(py))?;
+        d.set_item("probabilities", matrix(py, na, no, e.probs)?)?;
+        d.set_item("values", matrix(py, na, no, e.values)?)?;
+        d.set_item("hunters", Array3::from_shape_vec((na, no, 5), hunters).map_err(|e| value_error(e.to_string()))?
+            .into_pyarray(py))?;
+        Ok(d)
+    }
+
+    fn rng_state(&self) -> (u64, u64) { self.inner.rng_state() }
+
+    fn set_rng_state(&mut self, seed: u64, searches: u64) { self.inner.set_rng_state(seed, searches) }
+}
+
+/// B Wumpus games in lock-step with device-independent layout draws (ipomdp-core/src/wumpus.rs, section 6).
+#[pyclass(module = "ipomdp._core", name = "WumpusSimulator")]
+struct WumpusSim {
+    inner: wumpus::WumpusSimulator,
+}
+
+#[pymethods]
+impl WumpusSim {
+    #[new]
+    fn new(batch_size: usize, max_steps: u16, seed: u64) -> PyResult<Self> {
+        Ok(WumpusSim { inner: wumpus::WumpusSimulator::new(batch_size, max_steps, seed).map_err(value_error)? })
+    }
+
+    /// New layouts in every row; o_0 (int64, (B,)).
+    fn reset<'py>(&mut self, py: Python<'py>) -> Bound<'py, PyArray1<i64>> {
+        self.inner.reset().into_iter().map(|o| o as i64).collect::<Vec<_>>().into_pyarray(py)
+    }
+
+    /// One step of every row: (o_{t+1} int64 (B,), r_t float32 (B,), truncated).
+    fn step<'py>(&mut self, py: Python<'py>, actions: PyReadonlyArray1<'py, i64>)
+                 -> PyResult<(Bound<'py, PyArray1<i64>>, Bound<'py, PyArray1<f32>>, bool)> {
+        let a = codes(&actions, wumpus::NUM_ACTIONS as i64, "action")?;
+        let out = self.inner.step(&a).map_err(value_error)?;
+        Ok((out.observations.into_iter().map(|o| o as i64).collect::<Vec<_>>().into_pyarray(py),
+            out.rewards.into_iter().map(|r| r as f32).collect::<Vec<_>>().into_pyarray(py), out.truncated))
+    }
+
+    /// Hidden state (B, 6) int64: layout, cell, heading, arrow, wumpus alive, done (WumpusState.as_tensor).
+    fn state<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyArray2<i64>>> {
+        let rows: Vec<i64> = self.inner.layouts.iter().zip(&self.inner.hunters)
+            .flat_map(|(&l, h)| std::iter::once(l as i64).chain(hunter_row(h))).collect();
+        Array2::from_shape_vec((self.inner.batch_size(), 6), rows).map(|a| a.into_pyarray(py))
+            .map_err(|e| value_error(e.to_string()))
+    }
+
+    #[getter]
+    fn elapsed(&self) -> u16 { self.inner.elapsed }
+
+    fn rng_state(&self) -> (u64, u64) { self.inner.rng_state() }
+
+    /// Restores (seed, resets), the hidden state (B, 6) and the steps elapsed.
+    fn restore(&mut self, seed: u64, resets: u64, state: PyReadonlyArray2<'_, i64>, elapsed: u16) -> PyResult<()> {
+        let state = state.as_array();
+        if state.shape() != [self.inner.batch_size(), 6] {
+            return Err(value_error(format!("state must be ({}, 6), got {:?}", self.inner.batch_size(), state.shape())));
+        }
+        let mut layouts = Vec::new();
+        let mut hunters = Vec::new();
+        for row in state.rows() {
+            let row = row.to_vec();
+            if !(0..u16::MAX as i64).contains(&row[0]) { return Err(value_error(format!("layout {} out of range", row[0]))); }
+            layouts.push(row[0] as u16);
+            hunters.push(hunter_from(&row[1..])?);
+        }
+        self.inner.restore(seed, resets, layouts, hunters, elapsed).map_err(value_error)
+    }
+}
+
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<TreeSearch>()?;
+    m.add_class::<WumpusExactPlanner>()?;
+    m.add_class::<WumpusSim>()?;
+    m.add_function(wrap_pyfunction!(wumpus_layouts, m)?)?;
+    m.add_function(wrap_pyfunction!(wumpus_step, m)?)?;
+    m.add_function(wrap_pyfunction!(wumpus_full_information_values, m)?)?;
     Ok(())
 }

@@ -42,8 +42,13 @@
 //      repeat [select() -> the caller expands the returned leaf handles in ONE batched network call ->
 //      submit(expansion)] -> finish(). This keeps the contract of mcts.py: one batched expand per simulation
 //      step over all roots, so the GPU sees the same batch sizes as before while the tree costs microseconds.
-//    - Native (exact models in Rust, planning modules added later): a model implementing the expansion directly
-//      runs every simulation of a root without returning to Python.
+//    - Native (exact models in Rust; the first is the exact-belief Wumpus model of wumpus.rs): a NativeModel
+//      expands a node itself and the driver (search_native_root) runs every simulation of a root without
+//      returning to Python. The model owns its nodes in a Vec indexed by the handle (the root is 0, kept children
+//      are pushed in handle order), so it can complete a lazy node from its parent before expanding it. Each root
+//      runs on its own rayon thread with two keyed streams: (seed, search, root) for the tree and
+//      (seed, search, root, 1) for the model (rollouts), so results do not depend on the thread count.
+//      RootSummary + combine() turn the roots' trees into the same SearchResult as finish().
 // 5. Fail loudly: non-finite rewards, values or probabilities, negative probabilities, an edge whose kept
 //    probability mass is zero and every shape mismatch are errors (never sanitised, never skipped).
 // ==============================================================================
@@ -228,7 +233,7 @@ impl RootTree {
 
     /// Expands the pending node with rewards (|A|), probabilities and child values (|A| x |O|, row-major).
     /// Kept branches get handles first_handle, first_handle + 1, ... in order; returns their rows (section 3).
-    fn expand_pending(&mut self, cfg: &TreeConfig, rewards: &[f64], probs: &[f64], values: &[f64],
+    pub(crate) fn expand_pending(&mut self, cfg: &TreeConfig, rewards: &[f64], probs: &[f64], values: &[f64],
                       first_handle: u64) -> Result<Kept, String> {
         let (num_a, num_o) = (cfg.num_actions, cfg.num_observations);
         if rewards.len() != num_a || probs.len() != num_a * num_o || values.len() != num_a * num_o {
@@ -331,7 +336,7 @@ impl RootTree {
     }
 
     /// Descends from the root to an unexpanded node; returns its state handle and makes it pending.
-    fn select(&mut self, c_uniform: &[f64]) -> u64 {
+    pub(crate) fn select(&mut self, c_uniform: &[f64]) -> u64 {
         self.path.clear();
         let mut n = 0usize;
         while self.nodes[n].expanded {
@@ -366,7 +371,7 @@ impl RootTree {
     }
 
     /// Backs the pending leaf's new value up its path (mcts.py search loop, after the expansion).
-    fn backup(&mut self, cfg: &TreeConfig) {
+    pub(crate) fn backup(&mut self, cfg: &TreeConfig) {
         let leaf = self.pending as usize;
         self.nodes[leaf].visits += 1;
         for i in (0..self.path.len()).rev() {
@@ -382,6 +387,19 @@ impl RootTree {
     fn root_edges(&self, num_a: usize) -> &[Edge] {
         let start = self.nodes[0].edge_start as usize;
         &self.edges[start..start + num_a]
+    }
+
+    /// The root's results, kept after the tree itself is dropped (native searches, section 4).
+    pub fn summary(&self, num_a: usize) -> RootSummary {
+        let edges = self.root_edges(num_a);
+        RootSummary {
+            visit_counts: edges.iter().map(|e| e.visits as f64).collect(),
+            q_values: edges.iter().map(|e| e.q).collect(),
+            depth_sum: self.depth_sum,
+            depth_count: self.depth_count,
+            depth_max: self.depth_max,
+            max_pruned_mass: self.max_pruned_mass,
+        }
     }
 
     /// Number of materialised nodes (tests and memory telemetry).
@@ -471,6 +489,121 @@ pub struct SearchResult {
     pub mean_depth: f64,
     pub max_depth: u32,
     pub max_pruned_mass: f64,
+}
+
+/// One root's results (RootTree::summary).
+#[derive(Clone, Debug)]
+pub struct RootSummary {
+    pub visit_counts: Vec<f64>,
+    pub q_values: Vec<f64>,
+    depth_sum: u64,
+    depth_count: u64,
+    depth_max: u32,
+    max_pruned_mass: f64,
+}
+
+/// The policy and statistics of a search from its roots' summaries (section 1, output).
+pub fn combine(roots: &[RootSummary], num_a: usize, temperature: f64) -> Result<SearchResult, String> {
+    if !(temperature >= 0.0 && temperature.is_finite()) {
+        return Err(format!("temperature must be finite and >= 0, got {temperature}"));
+    }
+    let mut policy = Vec::with_capacity(roots.len() * num_a);
+    let mut counts = Vec::with_capacity(policy.capacity());
+    let mut q_values = Vec::with_capacity(policy.capacity());
+    let (mut depth_sum, mut depth_count, mut depth_max, mut pruned) = (0u64, 0u64, 0u32, 0.0f64);
+    for root in roots {
+        let (c, q) = (&root.visit_counts, &root.q_values);
+        if temperature == 0.0 {
+            let mut best = 0;
+            for a in 1..num_a { if q[a] > q[best] { best = a; } }
+            policy.extend((0..num_a).map(|a| if a == best { 1.0 } else { 0.0 }));
+        } else {
+            let top = c.iter().cloned().fold(0.0, f64::max);
+            let shaped: Vec<f64> = c.iter().map(|&x| (x / top).powf(1.0 / temperature)).collect();
+            let total: f64 = shaped.iter().sum();
+            policy.extend(shaped.iter().map(|&s| s / total));
+        }
+        counts.extend_from_slice(c);
+        q_values.extend_from_slice(q);
+        depth_sum += root.depth_sum;
+        depth_count += root.depth_count;
+        depth_max = depth_max.max(root.depth_max);
+        pruned = pruned.max(root.max_pruned_mass);
+    }
+    Ok(SearchResult {
+        policy,
+        visit_counts: counts,
+        q_values,
+        mean_depth: depth_sum as f64 / depth_count as f64,
+        max_depth: depth_max,
+        max_pruned_mass: pruned,
+    })
+}
+
+/// What one native expansion returns (section 4): rewards (|A|), probabilities and child values (|A| x |O|,
+/// row-major) and one candidate child per (a, o); the tree keeps some of them, the driver stores those.
+pub struct NativeExpansion<N> {
+    pub rewards: Vec<f64>,
+    pub probs: Vec<f64>,
+    pub values: Vec<f64>,
+    pub children: Vec<Option<N>>,
+}
+
+impl<N> Default for NativeExpansion<N> {
+    fn default() -> Self {
+        NativeExpansion { rewards: Vec::new(), probs: Vec::new(), values: Vec::new(), children: Vec::new() }
+    }
+}
+
+/// A model the tree can expand without leaving Rust (section 4, native driving). `nodes[handle]` is the node to
+/// expand; the model may complete it (e.g. materialise its belief from its parent's) before filling `out`. `rng` is
+/// the root's own model stream (rollouts), keyed like the tree's, so native searches are deterministic too.
+pub trait NativeModel: Sync {
+    type Node: Send;
+    fn expand(&self, nodes: &mut Vec<Self::Node>, handle: usize, rng: &mut Rng,
+              out: &mut NativeExpansion<Self::Node>) -> Result<(), String>;
+}
+
+/// Searches one root entirely in Rust: the root expansion, then num_simulations simulations, each expanding its
+/// leaf through the model. Returns the root's summary; the tree and its nodes are dropped (memory stays at one
+/// tree per thread).
+pub fn search_native_root<M: NativeModel>(cfg: &TreeConfig, model: &M, root: M::Node, key: [u64; 3])
+                                          -> Result<RootSummary, String> {
+    let c_uniform = vec![cfg.c_puct / cfg.num_actions as f64; cfg.num_actions];
+    let mut tree = RootTree::new(cfg, Rng::from_key(&key), 0)?;
+    let mut model_rng = Rng::from_key(&[key[0], key[1], key[2], 1]);
+    let mut nodes = vec![root];
+    let mut out = NativeExpansion::default();
+    let mut handle = 0usize;
+    for step in 0..=cfg.num_simulations {
+        out.children.clear();
+        model.expand(&mut nodes, handle, &mut model_rng, &mut out)?;
+        if out.children.len() != cfg.num_actions * cfg.num_observations {
+            return Err(format!("native expansion returned {} children, expected |A| x |O| = {}",
+                               out.children.len(), cfg.num_actions * cfg.num_observations));
+        }
+        let first = nodes.len() as u64;
+        let kept = tree.expand_pending(cfg, &out.rewards, &out.probs, &out.values, first)?;
+        for &row in &kept.rows {
+            let child = out.children[row as usize].take()
+                .ok_or_else(|| format!("native expansion has no child for kept branch {row}"))?;
+            nodes.push(child);
+        }
+        if step > 0 { tree.backup(cfg); }
+        if step == cfg.num_simulations { break; }
+        handle = tree.select(&c_uniform) as usize;
+    }
+    Ok(tree.summary(cfg.num_actions))
+}
+
+/// Searches every root in parallel (rayon; RAYON_NUM_THREADS) with keys (seed, search, root): results do not
+/// depend on the thread count.
+pub fn search_native<M: NativeModel>(cfg: &TreeConfig, model: &M, roots: Vec<M::Node>, seed: u64, search: u64)
+                                     -> Result<Vec<RootSummary>, String> {
+    cfg.validate()?;
+    roots.into_par_iter().enumerate()
+        .map(|(i, root)| search_native_root(cfg, model, root, [seed, search, i as u64]))
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -601,43 +734,8 @@ impl BatchSearch {
         if self.phase != Phase::Idle || self.roots.is_empty() {
             return Err(format!("finish() before the search ran all simulations (phase {:?})", self.phase));
         }
-        if !(temperature >= 0.0 && temperature.is_finite()) {
-            return Err(format!("temperature must be finite and >= 0, got {temperature}"));
-        }
         let num_a = self.cfg.num_actions;
-        let mut policy = Vec::with_capacity(self.roots.len() * num_a);
-        let mut counts = Vec::with_capacity(policy.capacity());
-        let mut q_values = Vec::with_capacity(policy.capacity());
-        let (mut depth_sum, mut depth_count, mut depth_max, mut pruned) = (0u64, 0u64, 0u32, 0.0f64);
-        for root in &self.roots {
-            let edges = root.root_edges(num_a);
-            let c: Vec<f64> = edges.iter().map(|e| e.visits as f64).collect();
-            let q: Vec<f64> = edges.iter().map(|e| e.q).collect();
-            if temperature == 0.0 {
-                let mut best = 0;
-                for a in 1..num_a { if q[a] > q[best] { best = a; } }
-                policy.extend((0..num_a).map(|a| if a == best { 1.0 } else { 0.0 }));
-            } else {
-                let top = c.iter().cloned().fold(0.0, f64::max);
-                let shaped: Vec<f64> = c.iter().map(|&x| (x / top).powf(1.0 / temperature)).collect();
-                let total: f64 = shaped.iter().sum();
-                policy.extend(shaped.iter().map(|&s| s / total));
-            }
-            counts.extend(c);
-            q_values.extend(q);
-            depth_sum += root.depth_sum;
-            depth_count += root.depth_count;
-            depth_max = depth_max.max(root.depth_max);
-            pruned = pruned.max(root.max_pruned_mass);
-        }
-        Ok(SearchResult {
-            policy,
-            visit_counts: counts,
-            q_values,
-            mean_depth: depth_sum as f64 / depth_count as f64,
-            max_depth: depth_max,
-            max_pruned_mass: pruned,
-        })
+        combine(&self.roots.iter().map(|r| r.summary(num_a)).collect::<Vec<_>>(), num_a, temperature)
     }
 
     /// The subtree of root i (telemetry).

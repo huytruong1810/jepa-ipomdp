@@ -34,3 +34,36 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   - A step uses rayon's thread pool only from 32,768 branches (roots x |A| x |O|) upwards. With 64 Tiger roots, four threads were 40% slower than one.
   - The state store keeps references to each expansion's block and copies only the leaves it gathers. Copying every kept child cost 90% of a Wumpus-shaped search.
 - Not done yet: the GPU timing of a full collection, and the slow suite, including the GPU acceptance test.
+
+## Phase 3 (first part) and the Wumpus simulator: the exact-belief Wumpus planner in Rust (2026-12-03)
+
+- `rust/ipomdp-core/src/wumpus.rs` holds the Wumpus rules, the layout table in `domain/wumpus.py`'s order, the bitset belief, the full-information values, the exact-belief planning model and the planner of a batch of games. The model is searched natively: each game's tree runs on its own rayon thread with keyed streams (`tree.rs`, `NativeModel`). `planning/wumpus_exact_model.py` is now a thin agent, `ExactWumpusPlanner`, over it, and `exact_planner_play.py` plays with it on the CPU.
+- `domain/wumpus.py`'s `WumpusSimulator` plays its games in Rust. Row i's layout at reset r comes from the stream (seed, r, i). The games therefore depend on the seed only. The torch simulator drew them from its device's generator, so a CPU and a GPU analysis of one seed saw different games (code audit, `exact_planner_play.py` point 1). All 26 Wumpus golden fingerprints changed and were regenerated; `tiger.txt` is unchanged. Two runs are byte-equal, the second on one rayon thread.
+- **Equal to the torch implementation of `python-final`** (`compare_wumpus.py`, log `compare_wumpus.log`):
+
+  | Check | Result |
+  |---|---|
+  | layout table | equal, 16,380 layouts |
+  | rules: every (layout, hunter state, action), 256 running and 16 finished states | 0 mismatches in 22,276,800 steps |
+  | full-information table V_k, k <= 10 | equal bit for bit (46.3 M entries) |
+  | expansions (R, P, full_info leaves) at 6 roots and 6 lazy children | equal (max difference 0) |
+  | search: root visit counts and Q, 4 games, 50 simulations, 100 seeds per implementation | largest \|z\| 1.85 (tolerance 5) |
+
+  The torch planner also searched games that were already over (every Q is 0); the Rust planner does not, because they are absorbing.
+- **Speed** (CPU; the frozen configuration has 1000 simulations and full_info leaves).
+
+  | Measurement | torch | Rust | Speed-up |
+  |---|---|---|---|
+  | first decision of 128 games (the costliest: most layouts consistent) | 193 s on the GPU (2026-10-19) | 10.2 s on 4 threads | x19 |
+  | 8 games x 50 simulations, same CPU | 13.46 s | 0.045 s | x297 |
+
+  The speed-up comes from the outcome table: the (next hunter, observation, reward) of every (running hunter state, action, layout), packed in 84 MB. An expansion streams one row per action over the consistent layouts. One rules call per (layout, action) cost 1.39 s per game decision on one thread; the table costs 0.31 s. The value table is stored (k, h, l) for the same reason.
+- **End to end, the frozen configuration on the development games** (`exact_planner_dev_check.py`, log `exact_planner_dev_check.log`; analysis seed 12345, never a held-out seed). The Rust simulator draws other layouts, so the comparison goes through the heuristic (risk 0.4), which plays the same games in each:
+
+  | Planner | Games | Exact planner | Heuristic | Gap (exact - heuristic) |
+  |---|---|---|---|---|
+  | torch (stored smoke, 2026-10-19) | 128 | 475.5 +- 41.2 | 543.7 +- 43.9 | -68.2 +- 25.0 |
+  | Rust | 512 | 478.5 +- 20.5 | 584.4 +- 19.7 | -105.9 +- 14.3 |
+
+  The gaps differ by -37.7 +- 28.8 (Welch z -1.31, tolerance 5). The Rust planner won 60.4% of the games and lost 2.0%. The torch planner's held-out play (2026-10-19, other games) had a gap of -86.0 +- 13.3 with 62.3% won and 1.6% lost. **The 512 games took 9.7 min on 4 threads; the torch planner's 512-game play took 8.7 h on the GPU.**
+- Fast suite: 354 passed, 2 skipped. Rust unit tests: 11 passed.

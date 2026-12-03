@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it drives the torch ExactWumpusSearchModel that the
+#    Rust migration (2026-12) replaced by planning/wumpus_exact_model.py's ExactWumpusPlanner. Its numbers are a record
+#    of that code; the configuration it froze is the one exact_planner_play.py plays.
 # 1. Question:
 #    - What return does the exact-belief planner (planning/wumpus_exact_model.py: the agent's
 #      own belief-tree search with the true rules, exact layout-mask beliefs and rollout

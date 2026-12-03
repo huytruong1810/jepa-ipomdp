@@ -11,6 +11,9 @@ What is verified, and why it matters downstream:
        exactly, and its marginals are calibrated (5-standard-error test on random play).
     5. The exact-belief reference agent never dies when it does not gamble, walks to visible
        gold and shoots a possible wumpus to clear a cell (it is the lower bound on V*).
+    6. The exact-belief planner (Rust, rust/ipomdp-core/src/wumpus.rs): its rules and filter equal
+       domain/wumpus.py's, its R, P and leaf values equal per-node brute force, and its search is
+       deterministic and grabs visible gold.
 The filter is the ground truth the learned latent is probed against, so an error here would
 silently invalidate every latent figure.
 """
@@ -159,6 +162,23 @@ class TestSimulator:
         restored.load_state_dict(saved)
         assert all(torch.equal(restored.step(torch.full((8,), a, dtype=torch.int64)).observation, e)
                    for a, e in zip((1, 0, 4), expected))
+        assert torch.equal(restored.reset(), sim.reset()) and torch.equal(restored.state, sim.state)
+
+    def test_a_rows_games_depend_on_the_seed_only(self, world):
+        # Row i's layout at reset r comes from the stream (seed, r, i): not from the batch size or the device.
+        small, large = WumpusSimulator(world, 4, 5, 7, CPU), WumpusSimulator(world, 16, 5, 7, CPU)
+        for _ in range(3):
+            small.reset(), large.reset()
+            assert torch.equal(small.state[:, 0], large.state[:4, 0])
+
+    def test_layout_draws_are_uniform(self, world):
+        sim = WumpusSimulator(world, 4096, 1, 11, CPU)
+        layouts = torch.cat([(sim.reset(), sim.state[:, 0])[1] for _ in range(8)])
+        # Wumpus cell frequencies: 15 equally likely cells (by symmetry of the table), 5-standard-error test.
+        counts = torch.bincount(world.wumpus[layouts], minlength=16)[1:].double()
+        p = 1.0 / 15
+        assert counts.sum() == layouts.numel()
+        assert ((counts / layouts.numel() - p).abs() <= 5 * (p * (1 - p) / layouts.numel()) ** 0.5).all()
 
     def test_step_after_window_raises(self, world):
         sim = WumpusSimulator(world, 2, 1, 0, CPU)
@@ -933,95 +953,146 @@ class TestConfigurableDiscount:
             WumpusWorld(CPU, 1.0)
 
 
-class TestExactSearchModel:
-    """planning/wumpus_exact_model.py: exact R and P per node, the window, rollout leaves and a sane search."""
+class TestExactPlanner:
+    """
+    planning/wumpus_exact_model.py over rust/ipomdp-core/src/wumpus.rs: the Rust rules and filter against
+    domain/wumpus.py, exact R and P per node, the window, rollout and full-information leaves, a sane search.
+    """
+
+    FIELDS = (("cell", torch.int64), ("heading", torch.int64), ("arrow", torch.bool), ("alive", torch.bool),
+              ("done", torch.bool))
 
     @staticmethod
-    def _reference(world, mask: torch.Tensor, own: dict, action: int) -> tuple[float, torch.Tensor]:
+    def _planner(world, games, sims, max_steps, leaf="full_info", rollouts=0, seed=0):
+        from ipomdp.planning.wumpus_exact_model import ExactWumpusPlanner
+        return ExactWumpusPlanner(world, games, sims, max_steps, leaf, rollouts, 1.25, 1e-3, seed=seed)
+
+    @classmethod
+    def _hypotheses(cls, mask, hunter) -> WumpusState:
+        """The (layout, shared hunter state) hypotheses of a node with layouts `mask` (bool numpy array)."""
+        layouts = torch.from_numpy(mask).nonzero().squeeze(1)
+        return WumpusState(layouts, *(torch.full_like(layouts, int(v)).to(dtype)
+                                      for v, (_, dtype) in zip(hunter, cls.FIELDS)))
+
+    @classmethod
+    def _reference(cls, world, mask, hunter, action: int) -> tuple[float, torch.Tensor]:
         """Per-node brute force: E[r] and P(o) over the consistent layouts of one node."""
-        layouts = mask.nonzero().squeeze(1)
-        k = layouts.shape[0]
-        state = WumpusState(layouts, *(torch.full((k,), int(own[f]), dtype=dtype) for f, dtype in
-                                       (("cell", torch.int64), ("heading", torch.int64), ("arrow", torch.bool),
-                                        ("alive", torch.bool), ("done", torch.bool))))
-        _, obs, reward = world.step_rules(state, torch.full((k,), action, dtype=torch.int64))
-        return float(reward.double().mean()), torch.bincount(obs, minlength=world.num_observations).double() / k
+        state = cls._hypotheses(mask, hunter)
+        _, obs, reward = world.step_rules(state, torch.full_like(state.layout, action))
+        return float(reward.double().mean()), torch.bincount(obs, minlength=world.num_observations).double() / len(obs)
+
+    @classmethod
+    def _child(cls, world, mask, hunter, action: int, observation: int):
+        """Brute-force child belief: the layouts of `mask` that emit `observation` after `action`, its hunter state."""
+        state = cls._hypotheses(mask, hunter)
+        nxt, obs, _ = world.step_rules(state, torch.full_like(state.layout, action))
+        keep = obs == observation
+        child = torch.zeros(world.num_layouts, dtype=torch.bool)
+        child[state.layout[keep]] = True
+        first = int(keep.nonzero()[0])
+        return child.numpy(), [int(getattr(nxt, f)[first]) for f in ("cell", "heading", "arrow", "wumpus_alive", "done")]
+
+    def test_rules_match_the_domain(self, world):
+        from ipomdp import _core
+        generator = torch.Generator().manual_seed(0)
+        n = 200_000
+        layouts = torch.randint(0, world.num_layouts, (n,), generator=generator)
+        hunters = torch.stack([torch.randint(0, 16, (n,), generator=generator),
+                               torch.randint(0, 4, (n,), generator=generator)]
+                              + [torch.randint(0, 2, (n,), generator=generator) for _ in range(2)]
+                              + [(torch.rand(n, generator=generator) < 0.05).long()], 1)
+        actions = torch.randint(0, 5, (n,), generator=generator)
+        state = WumpusState(layouts, hunters[:, 0], hunters[:, 1], hunters[:, 2].bool(), hunters[:, 3].bool(),
+                            hunters[:, 4].bool())
+        nxt, obs, reward = world.step_rules(state, actions)
+        r_next, r_obs, r_reward = _core.wumpus_step(layouts.numpy(), hunters.contiguous().numpy(), actions.numpy())
+        expected = torch.stack([nxt.cell, nxt.heading, nxt.arrow.long(), nxt.wumpus_alive.long(), nxt.done.long()], 1)
+        assert torch.equal(torch.from_numpy(r_next), expected)
+        assert torch.equal(torch.from_numpy(r_obs), obs)
+        assert torch.equal(torch.from_numpy(r_reward), reward.double())
+
+    def test_filter_matches_the_tracker(self, world):
+        first, actions, observations, _ = _random_play(world, 16, 30, seed=2)
+        tracker = WumpusBeliefTracker(world)
+        consistent, own = tracker.start(first)
+        planner = self._planner(world, 16, 4, max_steps=50, leaf="zero")
+        planner.reset(first)
+        for t in range(31):
+            if t > 0:
+                consistent, own = tracker.update(consistent, own, actions[:, t - 1], observations[:, t - 1])
+                planner.update(actions[:, t - 1], observations[:, t - 1])
+            for g in range(16):
+                mask, hunter = planner.planner.game(g)
+                assert torch.equal(torch.from_numpy(mask), consistent[g])
+                assert hunter == [int(own.cell[g]), int(own.heading[g]), int(own.arrow[g]), int(own.wumpus_alive[g]),
+                                  int(own.done[g])]
+        assert planner.planner.steps_left == 20
 
     def test_exact_rewards_and_probabilities_match_a_per_node_reference(self, world):
-        from ipomdp.planning.wumpus_exact_model import ExactWumpusSearchModel
         first, actions, observations, _ = _random_play(world, 6, 5, seed=3)
-        model = ExactWumpusSearchModel(world, 6, num_simulations=4, max_steps=50, leaf="zero", rollouts=0, seed=0)
-        states = model.initial_states(6, first)
+        planner = self._planner(world, 6, 4, max_steps=50, leaf="zero")
+        planner.reset(first)
         for t in range(5):
-            states = model.update(states, actions[:, t], observations[:, t])
-        root = model.expand(states)
-        # One level deeper: the most likely observation after FORWARD in every game (a lazy child).
-        best = root.observation_probs[:, A.FORWARD].argmax(1)
-        children = root.next_states[torch.arange(6), A.FORWARD, best]
-        child = model.expand(children)
-        for ids, expansion in ((states[:, 0], root), (children[:, 0], child)):
-            masks = model._unpack(model.bank[model.bank_row[ids]])
-            for row, node in enumerate(ids.tolist()):
-                own = {f: model.own[f][node] for f in ("cell", "heading", "arrow", "alive", "done")}
+            planner.update(actions[:, t], observations[:, t])
+        for g in range(6):
+            mask, hunter = planner.planner.game(g)
+            root = planner.planner.expand(mask, hunter, 45, 0)
+            # One level deeper: the most likely observation after FORWARD (a lazy child in the search).
+            o = int(root["probabilities"][A.FORWARD].argmax())
+            child_mask, child_hunter = self._child(world, mask, hunter, A.FORWARD, o)
+            assert root["hunters"][A.FORWARD, o].tolist() == child_hunter
+            child = planner.planner.expand(child_mask, child_hunter, 44, 0)
+            for m, h, e in ((mask, hunter, root), (child_mask, child_hunter, child)):
                 for a in range(world.num_actions):
-                    reward, probs = self._reference(world, masks[row], own, a)
-                    assert float(expansion.rewards[row, a]) == pytest.approx(reward, abs=1e-12)
-                    assert torch.allclose(expansion.observation_probs[row, a], probs, atol=1e-12)
-        assert torch.equal(model._unpack(model._pack(model.root_consistent)), model.root_consistent)
+                    reward, probs = self._reference(world, m, h, a)
+                    assert float(e["rewards"][a]) == pytest.approx(reward, abs=1e-12)
+                    assert torch.allclose(torch.from_numpy(e["probabilities"][a]), probs, atol=1e-12)
 
     def test_the_window_ends_the_search(self, world):
-        from ipomdp.planning.wumpus_exact_model import ExactWumpusSearchModel
         first, _, _, _ = _random_play(world, 4, 1, seed=4)
-        model = ExactWumpusSearchModel(world, 4, num_simulations=4, max_steps=1, leaf="rollout", rollouts=8, seed=0)
-        root = model.expand(model.initial_states(4, first))
-        assert bool((root.next_values == 0.0).all())                     # children have 0 steps left
-        leaf = model.expand(root.next_states[torch.arange(4), A.TURN_LEFT, first])   # a turn keeps the percepts
-        assert bool((leaf.rewards == 0.0).all()) and bool((leaf.next_values == 0.0).all())
+        planner = self._planner(world, 4, 4, max_steps=1, leaf="rollout", rollouts=8)
+        planner.reset(first)
+        for g in range(4):
+            mask, hunter = planner.planner.game(g)
+            root = planner.planner.expand(mask, hunter, 1, 0)
+            assert (root["values"] == 0.0).all()                        # children have 0 steps left
+            leaf = planner.planner.expand(mask, hunter, 0, 0)          # a node with no step left pays nothing
+            assert (leaf["rewards"] == 0.0).all() and (leaf["values"] == 0.0).all()
+        with pytest.raises(ValueError, match="more than the window"):
+            planner.planner.expand(mask, hunter, 2, 0)
 
     def test_one_step_rollouts_estimate_the_default_policy_reward(self, world):
         # With max_steps = 2, children have 1 step left, so a rollout is one default-policy action:
         # its exact value is the mean over consistent layouts of the mean reward over allowed actions.
-        from ipomdp.planning.wumpus_exact_model import ExactWumpusSearchModel
         first, _, _, _ = _random_play(world, 2, 1, seed=5)
-        model = ExactWumpusSearchModel(world, 2, num_simulations=4, max_steps=2, leaf="rollout", rollouts=4000, seed=1)
-        root = model.expand(model.initial_states(2, first))
-        for row in range(2):
-            o = int(root.observation_probs[row, A.FORWARD].argmax())
-            node = int(root.next_states[row, A.FORWARD, o])
-            if bool(model.own["done"][node]):
+        planner = self._planner(world, 2, 4, max_steps=2, leaf="rollout", rollouts=4000, seed=1)
+        planner.reset(first)
+        for g in range(2):
+            mask, hunter = planner.planner.game(g)
+            root = planner.planner.expand(mask, hunter, 2, g)
+            o = int(root["probabilities"][A.FORWARD].argmax())
+            if root["hunters"][A.FORWARD, o, 4] == 1:
                 continue
-            parent_mask = model._unpack(model.bank[model.bank_row[torch.tensor([row])]])[0]
-            own = {f: model.own[f][row] for f in ("cell", "heading", "arrow", "alive", "done")}
-            layouts = parent_mask.nonzero().squeeze(1)
-            state = WumpusState(layouts, *(torch.full_like(layouts, int(own[f])).to(dtype) for f, dtype in
-                                           (("cell", torch.int64), ("heading", torch.int64), ("arrow", torch.bool),
-                                            ("alive", torch.bool), ("done", torch.bool))))
-            nxt, obs, _ = world.step_rules(state, torch.full_like(layouts, int(A.FORWARD)))
-            nxt = WumpusState(*(getattr(nxt, f)[obs == o] for f in ("layout", "cell", "heading", "arrow",
-                                                                    "wumpus_alive", "done")))
+            child_mask, child_hunter = self._child(world, mask, hunter, A.FORWARD, o)
+            nxt = self._hypotheses(child_mask, child_hunter)
             per_action = torch.stack([world.step_rules(nxt, torch.full_like(nxt.layout, a))[2].double()
                                       for a in range(world.num_actions)], 1)
             allowed = torch.ones_like(per_action, dtype=torch.bool)
             allowed[:, A.GRAB] = world.gold[nxt.layout] == nxt.cell
             allowed[:, A.SHOOT] = nxt.arrow
-            policy_reward = (per_action * allowed).sum(1) / allowed.sum(1)
-            exact = float(policy_reward.mean())
+            exact = float(((per_action * allowed).sum(1) / allowed.sum(1)).mean())
             spread = float(per_action[allowed].std())
-            assert float(root.next_values[row, A.FORWARD, o]) == pytest.approx(exact, abs=5 * spread / 4000 ** 0.5 + 1e-9)
+            assert float(root["values"][A.FORWARD, o]) == pytest.approx(exact, abs=5 * spread / 4000 ** 0.5 + 1e-9)
 
     def test_grabs_visible_gold(self, world):
-        from ipomdp.planning import BeliefTreeSearch
-        from ipomdp.planning.wumpus_exact_model import ExactWumpusSearchModel
         layout = _layout(world, (10, 11), wumpus=15, gold=4)          # gold straight ahead of the start (North)
         state = world.initial_state(torch.tensor([layout]))
-        model = ExactWumpusSearchModel(world, 1, num_simulations=10, max_steps=4, leaf="full_info", rollouts=0, seed=0)
-        states = model.initial_states(1, world.initial_observation(state))
+        planner = self._planner(world, 1, 10, max_steps=4)
+        planner.reset(world.initial_observation(state))
         state, observation, _ = world.step_rules(state, torch.tensor([int(A.FORWARD)]))
-        states = model.update(states, torch.tensor([int(A.FORWARD)]), observation)
+        planner.update(torch.tensor([int(A.FORWARD)]), observation)
         assert int(observation) & Percept.GLITTER
-        policy = BeliefTreeSearch(model, 10, 1.25, 0.3, dirichlet_epsilon=0.0, seed=0,
-                                  observation_prune=1e-3).search(states, temperature=0.0)
-        assert int(policy.argmax()) == A.GRAB
+        assert int(planner.act()) == A.GRAB
 
     def test_full_information_values(self, world):
         from ipomdp.planning.wumpus_exact_model import full_information_values, hunter_index
@@ -1035,25 +1106,39 @@ class TestExactSearchModel:
         assert bool((values[:, :, -1] == 0.0).all())                  # game over is worth 0
 
     def test_full_information_leaves_are_posterior_means(self, world):
-        from ipomdp.planning.wumpus_exact_model import ExactWumpusSearchModel, full_information_values, hunter_index
+        from ipomdp.planning.wumpus_exact_model import full_information_values, hunter_index
         first, actions, observations, _ = _random_play(world, 3, 2, seed=6)
-        model = ExactWumpusSearchModel(world, 3, num_simulations=4, max_steps=5, leaf="full_info", rollouts=0, seed=0)
-        states = model.initial_states(3, first)
+        planner = self._planner(world, 3, 4, max_steps=5)
+        planner.reset(first)
         for t in range(2):
-            states = model.update(states, actions[:, t], observations[:, t])
-        root = model.expand(states)
+            planner.update(actions[:, t], observations[:, t])
         table = full_information_values(world, 5)
-        for row in range(3):
-            mask = model._unpack(model.bank[model.bank_row[states[row]]])[0]
-            layouts = mask.nonzero().squeeze(1)
-            own = {f: int(model.own[f][row]) for f in ("cell", "heading", "arrow", "alive", "done")}
-            state = WumpusState(layouts, *(torch.full_like(layouts, own[f]).to(dtype) for f, dtype in
-                                           (("cell", torch.int64), ("heading", torch.int64), ("arrow", torch.bool),
-                                            ("alive", torch.bool), ("done", torch.bool))))
+        for g in range(3):
+            mask, hunter = planner.planner.game(g)
+            root = planner.planner.expand(mask, hunter, 3, 0)
+            state = self._hypotheses(mask, hunter)
             for a in range(world.num_actions):
-                nxt, obs, _ = world.step_rules(state, torch.full_like(layouts, a))
+                nxt, obs, _ = world.step_rules(state, torch.full_like(state.layout, a))
                 for o in obs.unique().tolist():
                     keep = obs == o
                     expected = 0.0 if bool(nxt.done[keep][0]) else float(
-                        table[2, layouts[keep], hunter_index(nxt)[keep]].double().mean())
-                    assert float(root.next_values[row, a, o]) == pytest.approx(expected, abs=1e-3)
+                        table[2, state.layout[keep], hunter_index(nxt)[keep]].double().mean())
+                    assert float(root["values"][a, o]) == pytest.approx(expected, rel=1e-9, abs=1e-9)
+
+    def test_search_is_deterministic_and_skips_finished_games(self, world):
+        layout = _layout(world, (4, 11), wumpus=15, gold=6)          # a pit straight ahead of the start
+        state = world.initial_state(torch.tensor([layout, layout]))
+        first = world.initial_observation(state)
+        runs = []
+        for _ in range(2):
+            planner = self._planner(world, 2, 20, max_steps=10, seed=3)
+            planner.reset(first)
+            nxt, observation, _ = world.step_rules(state, torch.tensor([int(A.FORWARD), int(A.TURN_LEFT)]))
+            planner.update(torch.tensor([int(A.FORWARD), int(A.TURN_LEFT)]), observation)
+            planner.act()
+            runs.append(planner.statistics)
+        assert bool(nxt.done[0]) and not bool(nxt.done[1])
+        assert runs[0]["searched"].tolist() == [False, True]
+        assert (runs[0]["q_values"][0] == 0.0).all() and runs[0]["visit_counts"][1].sum() == 20
+        for key in ("policy", "visit_counts", "q_values"):
+            assert (runs[0][key] == runs[1][key]).all()

@@ -1,0 +1,26 @@
+   Building jepa-ipomdp @ file:///home/andyj1810/projects/jepa_ipomdp
+      Built jepa-ipomdp @ file:///home/andyj1810/projects/jepa_ipomdp
+Uninstalled 1 package in 1ms
+Installed 1 package in 1ms
+== Rust exact Wumpus planner against python-final
+  PASS a. layout table: 16380 layouts
+  PASS b. rules: 0 mismatches in 22,276,800 (layout, state, action) steps
+  PASS c. full-information table, k <= 10: max |diff| 0 over 46,306,260 entries
+  PASS d. expansions (roots and lazy children): max |R|,|P| diff 0, max relative value diff 0
+    finished games []: max |Q| python 0, rust 0
+    visit counts: max |z| 1.85
+      game 0: python    10.04    10.00    10.55    10.00     9.41 | rust    10.01    10.00    10.50    10.00     9.49
+      game 1: python     1.00    13.00    13.00    12.00    11.00 | rust     1.02    12.98    12.98    12.00    11.02
+      game 2: python    10.45    10.00    10.02    10.01     9.52 | rust    10.56    10.00    10.02    10.03     9.39
+      game 3: python    10.00    10.00    10.00    10.00    10.00 | rust    10.00    10.00    10.00    10.00    10.00
+    root Q: max |z| 1.65
+      game 0: python   929.66   920.70   932.77   924.85   904.19 | rust   929.76   920.70   932.46   924.98   904.42
+      game 1: python   -67.82   861.35   861.35   861.35   847.90 | rust   -67.91   861.35   861.35   861.35   848.02
+      game 2: python   929.13   918.31   925.58   925.71   906.15 | rust   929.01   918.37   925.53   925.49   906.40
+      game 3: python   851.58   851.58   851.58   851.58   851.58 | rust   851.58   851.58   851.58   851.58   851.58
+  PASS e. search distribution: largest |z| 1.85 over 100 seeds each (tolerance 5)
+  f. frozen configuration, 128 games x 1000 simulations, first decision: rust 10.2 s on 4 threads (table build 2.8 s); torch on the GPU 193 s (stored, 2026-10-19): x19; max depth 6
+     8 games x 50 simulations on this CPU: torch 13.46 s, rust 0.045 s (x297)
+
+ALL PASS
+exit 0

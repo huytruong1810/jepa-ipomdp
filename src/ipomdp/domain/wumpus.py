@@ -53,10 +53,18 @@
 #      section 3): the learned value then bootstraps through it.
 #
 # 4. One Rules Function, Two Users (single source of truth, as FinitePOMDP is for Tiger):
-#    - step_rules() advances a WumpusState of ANY batch shape. The simulator applies it to
-#      (B,) states with their sampled layouts; the exact filter applies it to (B, L) states,
-#      one hypothetical copy per layout, and keeps the layouts whose predicted observation
-#      equals the real one. The filter therefore cannot disagree with the simulator.
+#    - step_rules() advances a WumpusState of ANY batch shape. The exact filter applies it to (B, L)
+#      states, one hypothetical copy per layout, and keeps the layouts whose predicted observation
+#      equals the real one.
+#    - Since the Rust migration (2026-12) the simulator plays the games in Rust
+#      (rust/ipomdp-core/src/wumpus.rs, which also holds the exact planner's copy of the rules).
+#      tests/test_wumpus.py checks the Rust rules against step_rules on random (layout, state, action)
+#      triples, and reports/2026-12-02_rust_migration/compare_wumpus.py on all 22.3 M of them, so the
+#      filter still cannot disagree with the simulator.
+#    - Layout draws: row i's layout at its r-th reset comes from the keyed stream (seed, r, i)
+#      (rust/ipomdp-core/src/rng.rs). Games then depend on the seed alone; the torch simulator
+#      before the migration drew them from its device's generator, so one seed gave different games
+#      on the CPU and on the GPU.
 #    - The tensors T[a, s, s'] of a FinitePOMDP would need ~6M states; they are not built.
 #      There is no exact solver for this domain (design decision): learned agents are evaluated
 #      by return, win and death rates, and their latents against the exact filter below.
@@ -103,6 +111,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor
 
+from .. import _core
 from .env import StepOutput
 
 GRID = 4
@@ -334,7 +343,12 @@ class WumpusWorld:
 
 
 class WumpusSimulator:
-    """B independent games in lock-step; same interface as BatchedPOMDPEnv (training/rollout.py)."""
+    """
+    B independent games in lock-step; same interface as BatchedPOMDPEnv (training/rollout.py). The games run in Rust
+    (rust/ipomdp-core/src/wumpus.rs, sections 1 and 6; its rules equal step_rules, tests/test_wumpus.py): row i's
+    layout at the r-th reset comes from the keyed stream (seed, r, i), so the games depend on the seed only, never
+    on the device (section 3).
+    """
 
     def __init__(self, world: WumpusWorld, batch_size: int, max_steps: int, seed: int, device: torch.device):
         """
@@ -342,54 +356,48 @@ class WumpusSimulator:
             world: The domain (its tables must live on `device`).
             batch_size: Number of parallel games B.
             max_steps: Steps per window (truncation, section 3).
-            seed: Seed of the private layout generator.
-            device: Device of every simulator tensor.
+            seed: Seed of the layout streams (>= 0).
+            device: Device of every tensor the simulator returns.
         """
         if batch_size < 1 or max_steps < 1:
             raise ValueError(f"batch_size and max_steps must be >= 1, got {batch_size}, {max_steps}.")
         if world.device != device:
             raise ValueError(f"world tables live on {world.device}, simulator on {device}.")
+        if seed < 0:
+            raise ValueError(f"seed must be >= 0, got {seed}.")
         self.world = world
         self.batch_size = batch_size
         self.max_steps = max_steps
         self.device = device
-        self._generator = torch.Generator(device=device)
-        self._generator.manual_seed(seed)
-        self._state = world.initial_state(torch.zeros(batch_size, dtype=torch.int64, device=device))
-        self._elapsed = torch.zeros(batch_size, dtype=torch.int64, device=device)
+        self._games = _core.WumpusSimulator(batch_size, max_steps, seed)
 
     @property
     def state(self) -> Tensor:
         """Packed hidden state (WumpusState.as_tensor), int64 shape (B, 6). Diagnostics only."""
-        return self._state.as_tensor()
+        return torch.from_numpy(self._games.state()).to(self.device)
 
     def state_dict(self) -> dict:
-        return {"generator": self._generator.get_state(), "state": self.state, "elapsed": self._elapsed.clone()}
+        seed, resets = self._games.rng_state()
+        return {"seed": seed, "resets": resets, "state": self.state.cpu(), "elapsed": self._games.elapsed}
 
     def load_state_dict(self, state: dict) -> None:
-        self._generator.set_state(state["generator"])
-        self._state = WumpusState.from_tensor(state["state"].to(self.device))
-        self._elapsed = state["elapsed"].to(self.device)
+        self._games.restore(state["seed"], state["resets"], state["state"].to("cpu", torch.int64).contiguous().numpy(),
+                            state["elapsed"])
 
     def reset(self) -> Tensor:
         """New uniformly random layouts in every row; returns o_0, int64 shape (B,) (section 2)."""
-        layout = torch.randint(0, self.world.num_layouts, (self.batch_size,), generator=self._generator,
-                               device=self.device)
-        self._state = self.world.initial_state(layout)
-        self._elapsed.zero_()
-        return self.world.initial_observation(self._state)
+        return torch.from_numpy(self._games.reset()).to(self.device)
 
     def step(self, action: Tensor) -> StepOutput:
         """Advances every row by one step; finished games stay absorbed (section 3)."""
         if action.shape != (self.batch_size,) or action.dtype != torch.int64:
             raise ValueError(f"action must be int64 of shape ({self.batch_size},), got {action.dtype} {tuple(action.shape)}.")
-        if (action < 0).any() or (action >= self.world.num_actions).any():
-            raise ValueError(f"action values must lie in [0, {self.world.num_actions}).")
-        if (self._elapsed >= self.max_steps).any():
+        if self._games.elapsed >= self.max_steps:
             raise RuntimeError("step() called after max_steps; call reset() first.")
-        self._state, observation, reward = self.world.step_rules(self._state, action)
-        self._elapsed += 1
-        return StepOutput(observation=observation, reward=reward, truncated=self._elapsed >= self.max_steps)
+        observation, reward, truncated = self._games.step(action.cpu().numpy())
+        return StepOutput(observation=torch.from_numpy(observation).to(self.device),
+                          reward=torch.from_numpy(reward).to(self.device),
+                          truncated=torch.full((self.batch_size,), truncated, dtype=torch.bool, device=self.device))
 
 
 def game_outcome_flags(rewards: Tensor) -> tuple[Tensor, Tensor]:

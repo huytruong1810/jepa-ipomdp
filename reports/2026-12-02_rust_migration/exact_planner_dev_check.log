@@ -1,0 +1,16 @@
+  [15:22:57] decision 5; 131 s; 464 games running
+  [15:24:02] decision 10; 196 s; 406 games running
+  [15:24:54] decision 15; 247 s; 364 games running
+  [15:25:41] decision 20; 295 s; 320 games running
+  [15:26:31] decision 25; 344 s; 273 games running
+  [15:27:23] decision 30; 396 s; 246 games running
+  [15:28:11] decision 35; 445 s; 230 games running
+  [15:29:04] decision 40; 498 s; 218 games running
+  [15:29:49] decision 45; 542 s; 206 games running
+  [15:30:30] decision 50; 584 s; 194 games running
+
+== frozen configuration on development games (9.7 min for 512 games)
+  torch (stored, 128 games): exact    475.5 +-  41.2, heuristic    543.7 +-  43.9, gap    -68.2 +-  25.0
+  rust  (512 games):         exact    478.5 +-  20.5, heuristic    584.4 +-  19.7, gap   -105.9 +-  14.3; won 60.4%, died 2.0%
+  gap difference rust - torch -37.7 +- 28.8, z -1.31: PASS (tolerance 5)
+exit 0
