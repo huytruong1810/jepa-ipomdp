@@ -1,0 +1,19 @@
+commit 3ec7d4f (plus the working tree); development seed 12345
+== probe: python-final
+    tiger: 0.05 s
+    itiger_level1: 180.54 s
+== probe: this tree
+    tiger: 0.03 s
+    itiger_level1: 16.38 s
+== python-final (/tmp/tmp21in_hyh/src/ipomdp/__init__.py) against this tree (/home/andyj1810/projects/jepa_ipomdp/src/ipomdp/__init__.py)
+  PASS a. tiger: two passes against per set, 21 fields all equal
+  PASS b. tiger: two passes against python-final, largest difference 2.2e-16 (value_error_mean); suboptimal-decision rate 0.0618 / 0.0618
+     tiger: K = 9 value vectors, 3 action sets, N = 51200 pairs; belief L1 mean 0.0891, max 0.5817; value error mean 0.4089 <= local 0.9743 <= global 4.9025
+     c. seconds per call: python-final 0.05, per set 0.03, two passes 0.03 (x2 against python-final, x1.1 against per set)
+  PASS a. itiger_level1: two passes against per set, 21 fields all equal
+  PASS b. itiger_level1: two passes against python-final, largest difference 5.6e-17 (value_error_mean); suboptimal-decision rate 0.0411 / 0.0411
+     itiger_level1: K = 50898 value vectors, 3 action sets, N = 51200 pairs; belief L1 mean 0.1870, max 0.5902; value error mean 0.4742 <= local 1.4511 <= global 10.8007
+     c. seconds per call: python-final 180.54, per set 30.78, two passes 16.38 (x11 against python-final, x1.9 against per set)
+
+ALL PASS
+exit 0

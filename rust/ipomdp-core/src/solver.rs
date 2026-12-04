@@ -42,6 +42,16 @@
 // 4. Evaluation of a set at many beliefs (best_vectors): one pass over the K vectors per belief, beliefs on parallel
 //    threads. Nothing of size B x K is ever allocated, so the torch solver's row blocks (a 51,200 x 49,909 product is
 //    20 GB) are no longer needed. Ties go to the first maximiser.
+//    - Tiles (2026-12-04, migration phase 5): the beliefs are taken BELIEF_TILE at a time, transposed into a small
+//      block, and every vector is read once per tile and dotted with the tile's beliefs side by side (independent
+//      accumulators, which also hide the latency of the additions). Each dot product still accumulates its S
+//      products in index order from -0.0, exactly as `dot` (the Sum of f64) does, so values and maximisers equal the
+//      one-belief loop of best_vector bit for bit (tested). Measured on the level-1 Interactive Tiger benchmark
+//      (50,898 vectors x 51,200 beliefs x 26 states, 4 threads): 11.4 s per pass before the tiles.
+//    - Several sets at once (best_in_sets): the per-action sets of Q* (or of a lower bound) and the value set are
+//      evaluated in ONE pass over all their vectors per tile, giving the value and the first maximiser of every set
+//      at every belief. q_values, the greedy actions of the analysis agents and the span bounds
+//      (src/ipomdp/interpretability/error_bounds.py) read it; error_bounds made about ten separate passes before.
 // ==============================================================================
 
 use std::cmp::Ordering;
@@ -126,11 +136,78 @@ pub fn best_vector(vectors: &[f64], num_states: usize, belief: &[f64]) -> (f64, 
 
 /// Values and first maximisers at B beliefs (B x S, row-major), beliefs on parallel threads (section 4).
 pub fn best_vectors(vectors: &[f64], num_states: usize, beliefs: &[f64]) -> Result<(Vec<f64>, Vec<usize>), String> {
-    if vectors.is_empty() || vectors.len() % num_states != 0 || beliefs.len() % num_states != 0 {
-        return Err(format!("best_vectors: {} vector entries and {} belief entries for S = {num_states}",
-                           vectors.len(), beliefs.len()));
+    best_in_sets(&[vectors], num_states, beliefs)
+}
+
+/// Beliefs evaluated side by side in one pass over the vectors (section 4).
+const BELIEF_TILE: usize = 8;
+
+/// The value and the first maximiser (an index into its own set) of every set at every belief, in one pass over all
+/// the sets' vectors per tile of beliefs (section 4). `sets[g]` is K_g x S, row-major, K_g >= 1; beliefs are B x S.
+/// Returns B x G values and B x G maximisers, row-major. Equal bit for bit to best_vector on each set.
+pub fn best_in_sets(sets: &[&[f64]], num_states: usize, beliefs: &[f64])
+                    -> Result<(Vec<f64>, Vec<usize>), String> {
+    if num_states == 0 || sets.is_empty() || beliefs.len() % num_states != 0 {
+        return Err(format!("best_in_sets: {} sets and {} belief entries for S = {num_states}", sets.len(),
+                           beliefs.len()));
     }
-    Ok(beliefs.par_chunks(num_states).map(|b| best_vector(vectors, num_states, b)).unzip())
+    for (g, set) in sets.iter().enumerate() {
+        if set.is_empty() || set.len() % num_states != 0 {
+            return Err(format!("best_in_sets: set {g} has {} entries, not K x S with K >= 1 and S = {num_states}",
+                               set.len()));
+        }
+    }
+    let groups = sets.len();
+    let per_tile: Vec<(Vec<f64>, Vec<usize>)> = beliefs.par_chunks(BELIEF_TILE * num_states)
+        .map(|tile| best_in_sets_tile(sets, num_states, tile))
+        .collect();
+    let mut values = Vec::with_capacity(beliefs.len() / num_states * groups);
+    let mut maximisers = Vec::with_capacity(values.capacity());
+    for (v, k) in per_tile {
+        values.extend(v);
+        maximisers.extend(k);
+    }
+    Ok((values, maximisers))
+}
+
+/// best_in_sets for one tile of n <= BELIEF_TILE beliefs: n x G values and maximisers.
+fn best_in_sets_tile(sets: &[&[f64]], num_states: usize, tile: &[f64]) -> (Vec<f64>, Vec<usize>) {
+    let n = tile.len() / num_states;
+    // transposed[s * BELIEF_TILE + j] = belief j's entry s; the rows past n stay 0 and are never read out.
+    let mut transposed = vec![0.0f64; num_states * BELIEF_TILE];
+    for (j, belief) in tile.chunks_exact(num_states).enumerate() {
+        for (s, &x) in belief.iter().enumerate() {
+            transposed[s * BELIEF_TILE + j] = x;
+        }
+    }
+    let groups = sets.len();
+    let mut values = vec![0.0f64; n * groups];
+    let mut maximisers = vec![0usize; n * groups];
+    for (g, set) in sets.iter().enumerate() {
+        let mut best = [f64::NEG_INFINITY; BELIEF_TILE];
+        let mut best_k = [0usize; BELIEF_TILE];
+        for (k, vector) in set.chunks_exact(num_states).enumerate() {
+            // -0.0 and index order over s: the Sum of f64 that `dot` uses, so every dot product is dot's bit for bit.
+            let mut acc = [-0.0f64; BELIEF_TILE];
+            for (s, &a) in vector.iter().enumerate() {
+                let column = &transposed[s * BELIEF_TILE..(s + 1) * BELIEF_TILE];
+                for j in 0..BELIEF_TILE {
+                    acc[j] += a * column[j];
+                }
+            }
+            for j in 0..BELIEF_TILE {
+                if acc[j] > best[j] {
+                    best[j] = acc[j];
+                    best_k[j] = k;
+                }
+            }
+        }
+        for j in 0..n {
+            values[j * groups + g] = best[j];
+            maximisers[j * groups + g] = best_k[j];
+        }
+    }
+    (values, maximisers)
 }
 
 /// Lexicographic order of two rows; -0.0 equals 0.0 (as numpy's unique compares them), and no entry is NaN.
@@ -475,5 +552,49 @@ mod tests {
         assert!(solution.error_bound <= 0.01);
         assert!((solution.value_function.best(&[0.5, 0.5]).0 - 19.3713).abs() < 0.01 + 5e-5);
         assert!(solve_infinite_horizon(&tiger, 1e-6, 1e-6, 10_000, &seeds).is_err());
+    }
+
+    /// Section 4: the tiled evaluation equals best_vector bit for bit, on every set, at every belief: partial tiles,
+    /// one state, exact ties (duplicated vectors: the first maximiser), zero beliefs and negative entries.
+    #[test]
+    fn tiled_evaluation_equals_the_one_belief_loop_bit_for_bit() {
+        let mut rng = crate::rng::Rng::from_key(&[0x7469_6c65, 5]);
+        for &(num_states, num_beliefs) in &[(1usize, 3usize), (2, 8), (2, 17), (5, 9), (26, 61), (14, 1)] {
+            let mut sets: Vec<Vec<f64>> = Vec::new();
+            for &k in &[1usize, 7, 40] {
+                let mut v: Vec<f64> = (0..k * num_states).map(|_| 200.0 * rng.uniform() - 100.0).collect();
+                if k > 1 {
+                    let first = v[..num_states].to_vec();
+                    v[(k - 1) * num_states..].copy_from_slice(&first);     // an exact tie with vector 0
+                }
+                sets.push(v);
+            }
+            let mut beliefs = Vec::new();
+            for i in 0..num_beliefs {
+                if i % 5 == 4 {
+                    beliefs.extend(std::iter::repeat_n(0.0, num_states));    // all products 0: the sign of zero
+                } else {
+                    beliefs.extend(rng.dirichlet(0.3, num_states).unwrap());
+                }
+            }
+            let refs: Vec<&[f64]> = sets.iter().map(|s| s.as_slice()).collect();
+            let (values, maximisers) = best_in_sets(&refs, num_states, &beliefs).unwrap();
+            assert_eq!(values.len(), num_beliefs * sets.len());
+            for (i, belief) in beliefs.chunks(num_states).enumerate() {
+                for (g, set) in sets.iter().enumerate() {
+                    let (v, k) = best_vector(set, num_states, belief);
+                    assert_eq!(values[i * sets.len() + g].to_bits(), v.to_bits(), "S {num_states} belief {i} set {g}");
+                    assert_eq!(maximisers[i * sets.len() + g], k);
+                }
+            }
+            let (single, single_k) = best_vectors(&sets[2], num_states, &beliefs).unwrap();
+            for i in 0..num_beliefs {
+                assert_eq!(single[i].to_bits(), values[i * sets.len() + 2].to_bits());
+                assert_eq!(single_k[i], maximisers[i * sets.len() + 2]);
+            }
+        }
+        assert!(best_in_sets(&[&[1.0, 2.0, 3.0]], 2, &[0.5, 0.5]).is_err());
+        assert!(best_in_sets(&[], 2, &[0.5, 0.5]).is_err());
+        assert!(best_in_sets(&[&[]], 2, &[0.5, 0.5]).is_err());
     }
 }

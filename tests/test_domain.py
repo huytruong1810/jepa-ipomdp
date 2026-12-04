@@ -29,6 +29,7 @@ from ipomdp.domain import (
     TigerObservation,
     TigerState,
     belief_update,
+    best_in_sets,
     build_tiger_pomdp,
     initial_beliefs,
     observation_distribution,
@@ -397,6 +398,31 @@ class TestExactSolver:
         assert torch.allclose(scores.gather(-1, best[..., None])[..., 0], values, rtol=0.0, atol=1e-12)
         assert int(best.max()) < 700
         assert torch.equal(value_function.greedy_action(beliefs), value_function.actions[best])
+
+    def test_several_sets_in_one_pass_equal_the_per_set_calls(self):
+        """
+        solver.py, section 6: best_in_sets gives, for every set, exactly the value and the first maximiser of that
+        set's own calls (an index into the set), including a tie (a repeated vector) and beliefs that are not a whole
+        number of tiles.
+        """
+        generator = torch.Generator().manual_seed(1)
+        sets = []
+        for size, action in ((1, 0), (13, 1), (400, 2)):
+            vectors = torch.randn(size, 6, generator=generator, dtype=torch.float64)
+            sets.append(AlphaVectorSet(torch.cat([vectors, vectors[:1]]), torch.full((size + 1,), action)))
+        beliefs = torch.rand(37, 6, generator=generator, dtype=torch.float64)
+        beliefs = beliefs / beliefs.sum(-1, keepdim=True)
+        values, best = best_in_sets(sets, beliefs)
+        assert values.shape == best.shape == (37, 3) and values.dtype == torch.float64 and best.dtype == torch.int64
+        for g, value_function in enumerate(sets):
+            assert torch.equal(values[:, g], value_function.value(beliefs))
+            assert torch.equal(best[:, g], value_function.maximiser(beliefs))
+        assert int(best[:, 1].max()) < 13 and int(best[:, 2].max()) < 400
+        with pytest.raises(ValueError):
+            best_in_sets([], beliefs)
+        with pytest.raises(ValueError):
+            best_in_sets([AlphaVectorSet(torch.zeros(2, 5, dtype=torch.float64), torch.zeros(2, dtype=torch.int64))],
+                         beliefs)
 
 
 # ----------------------------------------------------------------------------------------------

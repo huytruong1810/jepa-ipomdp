@@ -90,6 +90,14 @@
 #      beliefs, so this is a bound per pair and, averaged, a bound on the expected error; it is not a single constant
 #      known before the beliefs are. It needs nothing beyond the vector sets, holds for a lower-bound set exactly as
 #      for V* (section 4), and is never above the global form, pair by pair. Both forms are reported.
+#
+# 6. Evaluation: Two Passes Over the Vectors (2026-12-04):
+#    - Every quantity above reads, at each exact belief and at each decoded belief, the value and the first maximiser
+#      of the value set and of every per-action set. domain/solver.py best_in_sets returns all of them in one pass over
+#      all the vectors (Rust core, beliefs in tiles), so error_bounds makes two passes, one per belief array, where
+#      it made about ten through the per-set calls (value, maximiser, q_values). The values and maximisers are the
+#      per-set calls' bit for bit, so every reported number is unchanged. On the level-1 Interactive Tiger benchmark
+#      (50,898 vectors, 51,200 belief pairs, 4 threads) one error_bounds call took 112 s before.
 # ==============================================================================
 
 from dataclasses import dataclass
@@ -97,7 +105,7 @@ from dataclasses import dataclass
 import torch
 from torch import Tensor
 
-from ..domain import AlphaVectorSet
+from ..domain import AlphaVectorSet, best_in_sets
 
 
 def lipschitz_constant(value_function: AlphaVectorSet) -> float:
@@ -107,14 +115,45 @@ def lipschitz_constant(value_function: AlphaVectorSet) -> float:
 
 
 def q_values(action_values: list[AlphaVectorSet], beliefs: Tensor) -> Tensor:
-    """Q(b, a) for beliefs (N, S) from per-action vector sets; shape (N, |A|), float64."""
-    return torch.stack([q.value(beliefs) for q in action_values], dim=-1)
+    """Q(b, a) for beliefs (N, S) from per-action vector sets, one pass over all of them (section 6); (N, |A|), float64."""
+    return best_in_sets(action_values, beliefs)[0]
 
 
 def half_spans(value_function: AlphaVectorSet) -> Tensor:
     """span(alpha_k) / 2 of every vector, float64 (K,): the ||.||_1-Lipschitz constant of b -> alpha_k . b."""
     vectors = value_function.vectors
     return (vectors.max(dim=1).values - vectors.min(dim=1).values) / 2.0
+
+
+@dataclass(frozen=True)
+class _Evaluation:
+    """At N beliefs: V(b) and its first maximiser in the value set, Q(b, a) and its first maximiser in each action set."""
+
+    value: Tensor              # (N,) float64
+    value_maximiser: Tensor    # (N,) int64, index into the value set
+    q: Tensor                  # (N, |A|) float64
+    q_maximiser: Tensor        # (N, |A|) int64, index into each action's set
+
+
+def _evaluate(optimal_value: AlphaVectorSet, optimal_action_values: list[AlphaVectorSet], beliefs: Tensor) -> _Evaluation:
+    """Section 6: everything the bounds read at `beliefs`, in one pass over all the vectors."""
+    values, maximisers = best_in_sets([optimal_value, *optimal_action_values], beliefs)
+    return _Evaluation(values[:, 0], maximisers[:, 0], values[:, 1:], maximisers[:, 1:])
+
+
+def _local(optimal_value: AlphaVectorSet, optimal_action_values: list[AlphaVectorSet], eps: Tensor,
+           at_true: _Evaluation, at_decoded: _Evaluation) -> tuple[Tensor, Tensor, Tensor]:
+    """local_bounds from the two evaluations (section 5)."""
+    spans = half_spans(optimal_value)
+    active = spans[at_true.value_maximiser]
+    value_bound = torch.maximum(active, spans[at_decoded.value_maximiser]) * eps
+    best, chosen = at_true.q.argmax(-1), at_decoded.q.argmax(-1)
+    action_spans = [half_spans(q) for q in optimal_action_values]
+    span_true = torch.stack([s[at_true.q_maximiser[:, a]] for a, s in enumerate(action_spans)], dim=-1)
+    span_decoded = torch.stack([s[at_decoded.q_maximiser[:, a]] for a, s in enumerate(action_spans)], dim=-1)
+    regret_bound = (span_true.gather(1, best.unsqueeze(1)).squeeze(1)
+                    + span_decoded.gather(1, chosen.unsqueeze(1)).squeeze(1)) * eps
+    return value_bound, regret_bound, active
 
 
 def local_bounds(optimal_value: AlphaVectorSet, optimal_action_values: list[AlphaVectorSet], true_beliefs: Tensor,
@@ -133,16 +172,8 @@ def local_bounds(optimal_value: AlphaVectorSet, optimal_action_values: list[Alph
         active: span(alpha_{b*}) / 2, the half-span of the vector of the value set active at the exact belief, (N,).
     """
     eps = (true_beliefs - decoded_beliefs).abs().sum(-1)
-    spans = half_spans(optimal_value)
-    active = spans[optimal_value.maximiser(true_beliefs)]
-    value_bound = torch.maximum(active, spans[optimal_value.maximiser(decoded_beliefs)]) * eps
-    best = q_values(optimal_action_values, true_beliefs).argmax(-1)
-    chosen = q_values(optimal_action_values, decoded_beliefs).argmax(-1)
-    at_true = torch.stack([half_spans(q)[q.maximiser(true_beliefs)] for q in optimal_action_values], dim=-1)
-    at_decoded = torch.stack([half_spans(q)[q.maximiser(decoded_beliefs)] for q in optimal_action_values], dim=-1)
-    regret_bound = (at_true.gather(1, best.unsqueeze(1)).squeeze(1)
-                    + at_decoded.gather(1, chosen.unsqueeze(1)).squeeze(1)) * eps
-    return value_bound, regret_bound, active
+    return _local(optimal_value, optimal_action_values, eps, _evaluate(optimal_value, optimal_action_values, true_beliefs),
+                  _evaluate(optimal_value, optimal_action_values, decoded_beliefs))
 
 
 @dataclass(frozen=True)
@@ -205,12 +236,14 @@ def error_bounds(optimal_value: AlphaVectorSet, optimal_action_values: list[Alph
     true_beliefs, decoded_beliefs = true_beliefs.double().cpu(), decoded_beliefs.double().cpu()
     l_v, l_q = lipschitz_constant(optimal_value), max(lipschitz_constant(q) for q in optimal_action_values)
     eps = (true_beliefs - decoded_beliefs).abs().sum(-1)
-    value_error = (optimal_value.value(true_beliefs) - optimal_value.value(decoded_beliefs)).abs()
-    q_true = q_values(optimal_action_values, true_beliefs)
-    chosen = q_values(optimal_action_values, decoded_beliefs).argmax(-1)
+    at_true = _evaluate(optimal_value, optimal_action_values, true_beliefs)                # section 6: two passes
+    at_decoded = _evaluate(optimal_value, optimal_action_values, decoded_beliefs)
+    value_error = (at_true.value - at_decoded.value).abs()
+    q_true = at_true.q
+    chosen = at_decoded.q.argmax(-1)
     regret = q_true.max(-1).values - q_true.gather(1, chosen.unsqueeze(1)).squeeze(1)
     eps_max, eps_mean = float(eps.max()), float(eps.mean())
-    local_value, local_regret, active = local_bounds(optimal_value, optimal_action_values, true_beliefs, decoded_beliefs)
+    local_value, local_regret, active = _local(optimal_value, optimal_action_values, eps, at_true, at_decoded)
     return ErrorBoundReport(
         lipschitz_value=l_v, lipschitz_q=l_q,
         belief_l1_mean=eps_mean, belief_l1_max=eps_max,

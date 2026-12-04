@@ -158,3 +158,27 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
     - Level 2: both score 12.263 +- 1.220, and their returns are identical.
   - **Memory.** The rebuild unit peaked at 2.2 GB of cgroup memory, page cache included; python-final's delay-2 relaxation took 4.5 to 5.8 GB. The HSVI runs held 0.63 to 0.67 GB, against 0.76 to 0.77 GB before.
   - The reruns will use the new files.
+
+## Phase 5: agents, BA-POMCP and the span bounds (2026-12-04, in progress)
+
+### Vector sets in tiles, several sets per pass
+
+- **What changed.**
+  - `solver.rs`, section 4: the beliefs go through the vectors 8 at a time. Each vector is read once per tile and dotted with the tile's beliefs side by side. Every dot product keeps the summation order of the one-belief loop, so values and first maximisers are unchanged bit for bit (Rust unit test on partial tiles, ties, zero beliefs and one state).
+  - `best_in_sets` (`domain/solver.py`, section 6) evaluates several sets in one pass over all their vectors and returns the value and the first maximiser of every set at every belief.
+  - `error_bounds` (`interpretability/error_bounds.py`, section 6) now makes two passes, one per belief array; before, it made about ten through the per-set calls. `q_values`, which the exact-belief and decoded-belief agents of the analysis use, now makes one pass instead of |A|.
+- **Against the per-set calls and python-final** (`compare_span_bounds.py`, log `compare_span_bounds.log`). The inputs are the exact beliefs of 512 random development episodes of 100 steps, each paired with a "decoded" belief: the exact belief mixed with a Dirichlet draw. The sets are Tiger's certified V* and Q* sets and the reference sets of the level-1 I-Tiger benchmark file.
+
+  | Check | Tiger | Level-1 I-Tiger (50,898 vectors, 51,200 pairs) |
+  |---|---|---|
+  | a. two passes against the per-set calls of this tree: the 21 report fields | all equal | all equal |
+  | b. against python-final (tolerance 1e-9) | largest difference 2.2e-16 | largest difference 5.6e-17 |
+  | suboptimal-decision rate (this tree / python-final) | 0.0618 / 0.0618 | 0.0411 / 0.0411 |
+
+- **Seconds per `error_bounds` call at the level-1 I-Tiger scale** (CPU; python-final on one BLAS thread, Rust on 4 threads):
+
+  | python-final | Rust, per-set calls before the tiles | per-set calls with the tiles | two passes |
+  |---|---|---|---|
+  | 180.5 | 112 | 30.8 | 16.4 |
+
+  The I-Tiger analysis makes two calls per seed, so the span bounds take about 33 s per seed, against about 3.7 min with the per-set calls before the tiles. (The 112 s figure is one timing of the same inputs' shapes on the parent commit, `3ec7d4f`.)

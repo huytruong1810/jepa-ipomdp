@@ -80,6 +80,13 @@
 #      the vectors per belief, beliefs on parallel threads, so nothing of size B x K is ever allocated (python-final
 #      cut the product into row blocks of 2^26 entries to stay within memory). Beliefs on another device are copied
 #      to the host and the results returned on their device.
+#    - The beliefs go through the vectors in tiles of 8 (rust/ipomdp-core/src/solver.rs, section 4): every vector is
+#      read once per tile, and every dot product keeps the summation order of the one-belief loop, so the values and
+#      the first maximisers are unchanged bit for bit.
+#    - best_in_sets evaluates several sets in ONE pass over all their vectors: the value and the first maximiser of
+#      every set at every belief. The per-action sets of Q* are its main use (interpretability/error_bounds.py,
+#      q_values, and the greedy agents of interpretability/analysis.py), with the value set beside them in the span
+#      bounds.
 # ==============================================================================
 
 import functools
@@ -160,6 +167,24 @@ class AlphaVectorSet:
     def greedy_action(self, belief: Tensor) -> Tensor:
         """Optimal first action for beliefs of shape (B, S); returns int64 shape (B,)."""
         return self.actions.to(belief.device)[self.maximiser(belief)]
+
+
+def best_in_sets(sets: list[AlphaVectorSet], beliefs: Tensor) -> tuple[Tensor, Tensor]:
+    """
+    Section 6: max_k alpha_k . b and the first maximiser (an index into its own set) of every set at every belief, in
+    one pass over all the sets' vectors.
+
+    Args:
+        sets: G >= 1 vector sets over the same S states.
+        beliefs: (N, S).
+
+    Returns:
+        float64 (N, G) values and int64 (N, G) maximisers, on the beliefs' device.
+    """
+    if not sets:
+        raise ValueError("best_in_sets needs at least one vector set.")
+    values, best = _core.best_in_sets([_host(s.vectors, torch.float64) for s in sets], _host(beliefs, torch.float64))
+    return torch.from_numpy(values).to(beliefs.device), torch.from_numpy(best).to(beliefs.device)
 
 
 @dataclass(frozen=True)

@@ -170,6 +170,28 @@ pub fn best_vectors<'py>(py: Python<'py>, vectors: PyReadonlyArray2<'py, f64>, b
     Ok((values.into_pyarray(py), usize_array(py, &best)))
 }
 
+/// The value and the first maximiser of every set (each (K_g, S)) at every belief (B, S), in one pass over all their
+/// vectors: (B, G) values and (B, G) maximisers, each an index into its own set (solver.rs, section 4).
+#[pyfunction]
+pub fn best_in_sets<'py>(py: Python<'py>, sets: Vec<PyReadonlyArray2<'py, f64>>, beliefs: PyReadonlyArray2<'py, f64>)
+                         -> PyResult<(Bound<'py, PyArray2<f64>>, Bound<'py, PyArray2<i64>>)> {
+    let (rows, s, b) = slice2(&beliefs, "beliefs")?;
+    let mut slices = Vec::with_capacity(sets.len());
+    for (g, set) in sets.iter().enumerate() {
+        let (_, sg, data) = slice2(set, &format!("set {g}"))?;
+        if sg != s {
+            return Err(value_error(format!("set {g} has {sg} states, the beliefs {s}")));
+        }
+        slices.push(data);
+    }
+    let groups = slices.len();
+    let (values, best) = py.detach(|| solver::best_in_sets(&slices, s, b)).map_err(value_error)?;
+    let values = Array2::from_shape_vec((rows, groups), values).map_err(|e| value_error(e.to_string()))?;
+    let best = Array2::from_shape_vec((rows, groups), best.into_iter().map(|k| k as i64).collect())
+        .map_err(|e| value_error(e.to_string()))?;
+    Ok((values.into_pyarray(py), best.into_pyarray(py)))
+}
+
 // ---------------------------------------------------------------------------------------------- hsvi.rs
 
 /// The fast informed bound's corner values (hsvi.rs, section 3).
@@ -585,7 +607,8 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     for f in [wrap_pyfunction!(prune, m)?, wrap_pyfunction!(witness, m)?, wrap_pyfunction!(action_value_functions, m)?,
               wrap_pyfunction!(backup, m)?, wrap_pyfunction!(solve_finite_horizon, m)?,
               wrap_pyfunction!(solve_infinite_horizon, m)?, wrap_pyfunction!(sup_norm_distance, m)?,
-              wrap_pyfunction!(best_vectors, m)?, wrap_pyfunction!(fast_informed_bound, m)?,
+              wrap_pyfunction!(best_vectors, m)?, wrap_pyfunction!(best_in_sets, m)?,
+              wrap_pyfunction!(fast_informed_bound, m)?,
               wrap_pyfunction!(relaxation_histories, m)?, wrap_pyfunction!(revealed_upper_bound, m)?,
               wrap_pyfunction!(evaluate, m)?, wrap_pyfunction!(envelope, m)?, wrap_pyfunction!(witnesses, m)?,
               wrap_pyfunction!(maximisers, m)?, wrap_pyfunction!(plan_graph, m)?,
