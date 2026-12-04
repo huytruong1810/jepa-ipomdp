@@ -1,0 +1,59 @@
+== probe: python-final
+    tiger, horizons 1-10: 0.85s
+    tiger, certified V* (1e-3): 97.12s
+    prune 300 x 3, eps 1e-09: 0.02s
+    prune 300 x 3, eps 0.01: 0.02s
+    prune 300 x 3, eps 1.0: 0.01s
+    level 1: nested problem: 24.16s
+    level 1: relaxation, delay 0: 15.66s
+    level 1: relaxation, delay 1: 53.37s
+    level 1: HSVI, 100 trials: 225.11s
+    level 2: nested problem: 23.94s
+    level 2: relaxation, delay 0: 6.16s
+    level 2: relaxation, delay 1: 31.00s
+== probe: Rust (this tree)
+    tiger, horizons 1-10: 0.01s
+    tiger, certified V* (1e-3): 0.29s
+    prune 300 x 3, eps 1e-09: 0.00s
+    prune 300 x 3, eps 0.01: 0.00s
+    prune 300 x 3, eps 1.0: 0.00s
+    level 1: nested problem: 1.87s
+    level 1: relaxation, delay 0: 1.36s
+    level 1: relaxation, delay 1: 4.30s
+    level 1: HSVI, 100 trials: 20.92s
+    level 2: nested problem: 2.21s
+    level 2: relaxation, delay 0: 1.26s
+    level 2: relaxation, delay 1: 3.29s
+== python-final (/tmp/tmpn3h9nenw/src/ipomdp/__init__.py) against Rust (/home/andyj1810/projects/jepa_ipomdp/src/ipomdp/__init__.py)
+  PASS a. Tiger V_h(b0), h = 1..10: largest error to the references 5.0e-11
+  PASS a. Tiger |Gamma_h|: (python-final, Rust) per horizon [(3, 3), (5, 5), (9, 9), (7, 7), (13, 13), (15, 15), (19, 19), (25, 25), (27, 27), (27, 27)]
+  PASS a. Tiger Gamma_h: largest sup-norm distance between the two 1.4e-14
+  PASS b. Tiger certified V*: iterations 196 / 196, V*(b0) 19.3704670113 / 19.3704670113, bounds 9.814e-04 / 9.814e-04
+  PASS c. prune, eps 1e-09: kept 10 / 10 vectors, sup-norm loss 6.68e-16 / 6.68e-16, the same set
+  PASS c. prune, eps 0.01: kept 10 / 10 vectors, sup-norm loss 6.68e-16 / 6.68e-16, the same set
+  PASS c. prune, eps 1.0: kept 10 / 10 vectors, sup-norm loss 6.68e-16 / 6.68e-16, the same set
+  PASS d. level 1 fold: 26 states, digest 957782ffdac6d103 (equal)
+  PASS d. level 1 controllers: level-0 laws bit-equal (17 nodes), values [8.23784] (largest difference 7.1e-15), level-0 bracket [8.238018, 8.287919] (difference 2.8e-14)
+  PASS e. level 1 relaxation, delay 0: U(b0) 20.9197988719 / 20.9197988719, beliefs 31597 / 31597, merge slack 1.0e-05 / 1.0e-05
+  PASS e. level 1 relaxation, delay 1: U(b0) 19.9618695991 / 19.9618695991, beliefs 53033 / 53033, merge slack 1.0e-05 / 1.0e-05
+  PASS d. level 2 fold: 14 states, digest 040365f4b6004495 (equal)
+  PASS d. level 2 controllers: level-0 laws bit-equal (17 nodes), values [8.23784, 15.356688] (largest difference 8.9e-15), level-0 bracket [8.238018, 8.287919] (difference 2.8e-14)
+  PASS e. level 2 relaxation, delay 0: U(b0) 15.0473498620 / 15.0473498620, beliefs 16640 / 16640, merge slack 1.0e-05 / 1.0e-05
+  PASS e. level 2 relaxation, delay 1: U(b0) 14.5152633982 / 14.5152633982, beliefs 43270 / 43270, merge slack 1.0e-05 / 1.0e-05
+  FAIL f. level-1 HSVI, 100 trials: L(b0) 16.468415, U(b0) 50.5759, 6884 vectors; largest difference of the bounds over 10 reports 3.7e-01; final vectors DIFFERENT
+  g. speed (python-final, one numpy thread / Rust, RAYON_NUM_THREADS 4):
+     tiger, horizons 1-10: 0.85s / 0.01s (161x)
+     tiger, certified V* (1e-3): 97.12s / 0.29s (333x)
+     prune 300 x 3, eps 1e-09: 0.02s / 0.00s (20x)
+     prune 300 x 3, eps 0.01: 0.02s / 0.00s (71x)
+     prune 300 x 3, eps 1.0: 0.01s / 0.00s (62x)
+     level 1: nested problem: 24.16s / 1.87s (13x)
+     level 1: relaxation, delay 0: 15.66s / 1.36s (12x)
+     level 1: relaxation, delay 1: 53.37s / 4.30s (12x)
+     level 1: HSVI, 100 trials: 225.11s / 20.92s (11x)
+     level 2: nested problem: 23.94s / 2.21s (11x)
+     level 2: relaxation, delay 0: 6.16s / 1.26s (5x)
+     level 2: relaxation, delay 1: 31.00s / 3.29s (9x)
+
+SOME CHECKS FAILED
+exit 1

@@ -17,12 +17,13 @@
 
 import itertools
 
+import numpy as np
 import pytest
 import torch
 
 from ipomdp.domain import (BatchedPOMDPEnv, FinitePOMDP, TigerAction, TigerState, action_value_functions, belief_update,
                            build_tiger_pomdp, solve_finite_horizon)
-from ipomdp.domain.bounds import _HSVI, hsvi, hsvi_budget, hsvi_vector_bracket, revealed_upper_bound
+from ipomdp.domain.bounds import fast_informed_bound, hsvi, hsvi_budget, hsvi_vector_bracket, revealed_upper_bound
 from ipomdp.domain.interactive import (CREAK_RULES, TIGER_LEVEL_ZERO_NOISE, fold, growl_counter, nested_problem,
                                        noise_model, relaxation_reveal, tiger_growl_counters)
 from ipomdp.domain.multiagent_tiger import (CREAK_ACCURACY, CREAK_ERROR, OBSERVATIONS, Agent, Creak, Growl,
@@ -45,7 +46,7 @@ def onehot(i: int, n: int) -> torch.Tensor:
 
 def hsvi_corners(model: FinitePOMDP) -> torch.Tensor:
     """The fast informed bound's corner values (bounds.py, section 3)."""
-    return torch.from_numpy(_HSVI(model).corner)
+    return fast_informed_bound(model)
 
 
 def value_at_b0(model: FinitePOMDP, horizon: int) -> list[float]:
@@ -182,8 +183,7 @@ class TestPolicyGraphs:
         model = lump_observations(_level_zero_noise(0.5)).model
         assert model.observation_names == ("GROWL_LEFT|CREAK_LEFT+GROWL_LEFT|CREAK_RIGHT+GROWL_LEFT|SILENCE",
                                            "GROWL_RIGHT|CREAK_LEFT+GROWL_RIGHT|CREAK_RIGHT+GROWL_RIGHT|SILENCE")
-        object.__setattr__(model, "discount", 1.0)        # the paper's finite-horizon examples are undiscounted
-        top = solve_finite_horizon(model, 3)[-1]
+        top = solve_finite_horizon(model, 3, discount=1.0)[-1]   # the paper's finite-horizon examples are undiscounted
         cuts = [p for p, _ in segment_breakpoints(top.vectors, onehot(TR, 2), onehot(TL, 2))[:-1]]
         assert cuts == pytest.approx([0.045, 0.135, 0.175, 0.825, 0.865, 0.955], abs=0.003)
 
@@ -356,6 +356,12 @@ class TestBracket:
             hsvi_vector_bracket(other, 0.01, 6, path)
         with pytest.raises(ValueError, match="more than the budget"):
             hsvi_vector_bracket(model, 0.01, 3, path)
+        # A checkpoint of the numpy implementation (tag python-final) carries no implementation tag: refused.
+        with np.load(path) as stored:
+            legacy = {key: stored[key] for key in stored.files if key != "implementation"}
+        np.savez(tmp_path / "legacy.npz", **legacy)
+        with pytest.raises(ValueError, match="another implementation"):
+            hsvi_vector_bracket(model, 0.01, 6, tmp_path / "legacy.npz")
 
     def test_a_search_that_reached_its_width_is_not_given_another_trial(self, tmp_path):
         # The uninterrupted search stops at the first trial whose width is at most epsilon. Its checkpoint holds that
@@ -480,7 +486,7 @@ class TestRelaxedBound:
     @pytest.mark.slow
     def test_level_one_relaxation_tightens_with_delay_and_dominates_a_feasible_controller(self):
         # E1's level-1 problem (conf/env/itiger.yaml: j's 11-node controller extracted at 0.5, certified at 0.05;
-        # 26 states; about 1.5 min to build and 2.5 min for the two bounds).
+        # 26 states; about 8 s with the Rust core, against 1.5 min to build and 2.5 min for the bounds before it).
         problem = nested_problem(build_multiagent_tiger(0.95), Agent.I, 1, TIGER_LEVEL_ZERO_NOISE, 0.05, 0.5, L,
                                  tiger_growl_counters())
         (zero,) = problem.below
@@ -506,7 +512,7 @@ class TestRelaxedBound:
 
     @pytest.mark.slow
     def test_level_two_problem_of_the_interactive_experiment(self):
-        # The level-2 problem of conf/env/itiger.yaml with level: 2 (about 2 min: the level-0 brackets are built twice).
+        # The level-2 problem of conf/env/itiger.yaml with level: 2 (about 4 s: the level-0 brackets are built twice).
         # - j's level-1 problem is i's level-1 problem, because the game is symmetric: the same tables.
         # - Its best declared controller is the 5-node growl counter that restarts from the growl heard with a creak.
         #   Its exact value, 15.3567, lies below the lower end of that problem's benchmark (16.55): the difference is

@@ -118,21 +118,30 @@
 #      15.42. The remaining 1.2 to the lower bound is what tracking the other agent's node is worth to j.
 #    - Such a rung has no bracket of its own (Level.bracket is None): the certified interval of its problem comes from
 #      an experiment's benchmark file, which costs hours and is computed once.
+#
+# 8. Implementation:
+#    - Since the Rust migration (2026-12-02, phase 4) the constructions run in rust/ipomdp-core/src/interactive.rs:
+#      the level-0 noise model (each table averaged over the noise law), the fold over the grid (s, n, y) with y
+#      fastest and its breadth-first reachability, and the growl counters with their node names. This module keeps
+#      the Python API, the relaxation's reveal rule (a Python callable, bounds.py, section 5), the recursion of
+#      nested_problem and the design notes. The torch implementation is at tag python-final; its sums ran in torch's
+#      einsum order, so a folded table can differ from it in the last bits (the migration report compares them).
 # ==============================================================================
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from torch import Tensor
 
+from .. import _core
 from .bounds import Bracket, hsvi
-from .multiagent_tiger import OBSERVATIONS, Agent, AgentView, Creak, Growl, TwoAgentModel
+from .multiagent_tiger import Agent, AgentView, TwoAgentModel
 from .policy_graph import PolicyGraph, evaluate, stationary_graph
 from .pomdp import FinitePOMDP
 from .reduction import expand_observations, lump_observations
 from .solver import AlphaVectorSet
-from .tiger import TigerAction
 
 # The level-0 noise of the two-agent tiger game (Gmytrasiewicz & Doshi 2005, Section 7.3 and footnote 3): the other
 # agent listens with probability 0.8 and opens each door with probability 0.1, in TigerAction order (L, OL, OR).
@@ -207,17 +216,26 @@ def relaxation_reveal(interactive: InteractiveModel, delay: int,
     return reveal, max(delay, 1)
 
 
+def _view_tables(view: AgentView) -> tuple[np.ndarray, ...]:
+    """The view's tables as contiguous float64 arrays, in the order the Rust core takes them."""
+    return tuple(np.ascontiguousarray(t.numpy()) for t in (view.transition, view.own_observation,
+                                                            view.other_observation, view.own_reward,
+                                                            view.initial_state))
+
+
 def noise_model(view: AgentView, noise: tuple[float, ...]) -> FinitePOMDP:
     """
     A level-0 problem as the paper defines it (section 2): the other agent's actions folded into T, O and R as a fixed
     action law, each table averaged separately. Its creaks then depend on the noise only, not on the state, so they
-    carry no evidence (domain/reduction.py lumps them). The law is taken as Python floats and built in float64 here:
-    a float32 tensor of 0.8 is 0.800000011920929, which the stochasticity check rightly rejects.
+    carry no evidence (domain/reduction.py lumps them). The law is taken as Python floats and passed in float64: a
+    float32 0.8 is 0.800000011920929, which the stochasticity check rightly rejects.
     """
-    noise = torch.tensor(noise, dtype=torch.float64)
-    return FinitePOMDP(torch.einsum("y,xyst->xst", noise, view.transition),
-                       torch.einsum("y,xyto->xto", noise, view.own_observation),
-                       torch.einsum("y,xys->xs", noise, view.own_reward), view.initial_state, view.discount,
+    num_s, num_a, num_o = view.transition.shape[2], view.transition.shape[0], view.own_observation.shape[-1]
+    tables = _core.noise_model(*_view_tables(view), view.discount, [float(p) for p in noise])
+    return FinitePOMDP(torch.from_numpy(tables["transition"]).reshape(num_a, num_s, num_s),
+                       torch.from_numpy(tables["observation"]).reshape(num_a, num_s, num_o),
+                       torch.from_numpy(tables["reward"]).reshape(num_a, num_s),
+                       torch.from_numpy(tables["initial_belief"]), view.discount,
                        view.state_names, view.action_names, view.observation_names)
 
 
@@ -231,41 +249,20 @@ def fold(view: AgentView, other: PolicyGraph, initial_previous_action: int) -> I
             this agent's prior over the other's first node, independent of the physical state.
         initial_previous_action: The convention of section 4.
     """
-    num_s, num_a = view.transition.shape[2], view.transition.shape[0]
-    num_n = other.num_nodes
-    if (other.num_actions, other.num_observations) != (view.transition.shape[1], view.other_observation.shape[-1]):
-        raise ValueError("the controller's actions and observations must be the other agent's.")
-    psi, eta = other.action_law, other.successor_law                                    # (N, A_j), (N, A_j, O_j, N)
-    # node[x, y, t, n, m] = sum_o O_j(o | t, x, y) eta[n, y, o, m]: x own action, y other's, t arrival state.
-    node = torch.einsum("xyto,nyom->xytnm", view.other_observation, eta)
-    # core[x, s, n, t, m, y] = psi[n, y] T(t | s, x, y) node[x, y, t, n, m]
-    core = torch.einsum("ny,xyst,xytnm->xsntmy", psi, view.transition, node)
-    full = core.unsqueeze(3).expand(num_a, num_s, num_n, psi.shape[1], num_s, num_n, psi.shape[1])
-    size = num_s * num_n * psi.shape[1]
-    transition = full.reshape(num_a, size, size)
-    # Index helpers over the (s, n, a_j) grid, in that order.
-    grid_s = torch.arange(num_s).repeat_interleave(num_n * psi.shape[1])
-    grid_n = torch.arange(num_n).repeat_interleave(psi.shape[1]).repeat(num_s)
-    grid_a = torch.arange(psi.shape[1]).repeat(num_s * num_n)
-    observation = view.own_observation[:, grid_a, grid_s, :]                            # (A, size, O)
-    reward = torch.einsum("ny,xys->xsn", psi, view.own_reward)[:, grid_s, grid_n]       # (A, size)
-    initial = (view.initial_state[grid_s] * other.initial_law[grid_n]
-               * (grid_a == initial_previous_action).to(torch.float64))
-    # Breadth-first reachability over the support of T~ under any action (section 3).
-    reachable = initial > 0
-    frontier = reachable.clone()
-    support = (transition > 0).any(dim=0)                                               # (size, size)
-    while frontier.any():
-        nxt = support[frontier].any(dim=0) & ~reachable
-        reachable |= nxt
-        frontier = nxt
-    keep = torch.nonzero(reachable).flatten()
+    num_a, num_o = view.transition.shape[0], view.own_observation.shape[-1]
+    folded = _core.fold(*_view_tables(view), view.discount, other.native, initial_previous_action)
+    size = int(folded["num_states"])
+    physical = torch.from_numpy(folded["physical_state"])
+    node = torch.from_numpy(folded["other_node"])
+    previous = torch.from_numpy(folded["other_previous_action"])
     names = tuple(f"{view.state_names[s]}|{other.node_names[n]}|{view.action_names[a]}"
-                  for s, n, a in zip(grid_s[keep].tolist(), grid_n[keep].tolist(), grid_a[keep].tolist()))
-    pomdp = FinitePOMDP(transition[:, keep][:, :, keep].contiguous(), observation[:, keep].contiguous(),
-                        reward[:, keep].contiguous(), initial[keep].contiguous(), view.discount, names,
-                        view.action_names, view.observation_names)
-    return InteractiveModel(pomdp, grid_s[keep], grid_n[keep], grid_a[keep], other, num_s)
+                  for s, n, a in zip(physical.tolist(), node.tolist(), previous.tolist()))
+    pomdp = FinitePOMDP(torch.from_numpy(folded["transition"]).reshape(num_a, size, size),
+                        torch.from_numpy(folded["observation"]).reshape(num_a, size, num_o),
+                        torch.from_numpy(folded["reward"]).reshape(num_a, size),
+                        torch.from_numpy(folded["initial_belief"]), view.discount, names, view.action_names,
+                        view.observation_names)
+    return InteractiveModel(pomdp, physical, node, previous, other, view.transition.shape[2])
 
 
 def growl_counter(threshold: int, creak_rule: str) -> PolicyGraph:
@@ -275,37 +272,12 @@ def growl_counter(threshold: int, creak_rule: str) -> PolicyGraph:
     Its nodes are the counts d = growls-left minus growls-right, from -threshold to +threshold, starting at 0. It
     listens while |d| < threshold, opens the right door at +threshold (the tiger is believed left) and the left door at
     -threshold, and returns to 0 after opening, whatever it hears then. While it listens, silence moves d by this
-    step's growl, and a heard creak is handled by `creak_rule`. Counts are clipped at the thresholds.
+    step's growl, and a heard creak is handled by `creak_rule`. Counts are clipped at the thresholds. Node names are
+    "t<threshold>.<rule>.d<signed count>". Raises on a threshold below 1 or a rule outside CREAK_RULES.
     """
-    if threshold < 1 or creak_rule not in CREAK_RULES:
-        raise ValueError(f"a growl counter needs a threshold >= 1 and a rule in {CREAK_RULES}, got {threshold}, {creak_rule}.")
-    listen, open_left, open_right = int(TigerAction.LISTEN), int(TigerAction.OPEN_LEFT), int(TigerAction.OPEN_RIGHT)
-    counts = list(range(-threshold, threshold + 1))
-    node = {d: k for k, d in enumerate(counts)}
-    n = len(counts)
-    action_law = torch.zeros(n, len(TigerAction), dtype=torch.float64)
-    successor = torch.zeros(n, len(TigerAction), len(OBSERVATIONS), n, dtype=torch.float64)
-    successor[:, :, :, :] = torch.eye(n, dtype=torch.float64)[:, None, None, :]        # untaken actions: self-loops
-    for d in counts:
-        action = open_right if d >= threshold else open_left if d <= -threshold else listen
-        action_law[node[d], action] = 1.0
-        successor[node[d], action] = 0.0
-        for o, (growl, creak) in enumerate(OBSERVATIONS):
-            step = 1 if growl == Growl.GROWL_LEFT else -1
-            if action != listen:
-                nxt = 0
-            elif creak == Creak.SILENCE or creak_rule == "ignore":
-                nxt = d + step
-            elif creak_rule == "restart":
-                nxt = 0
-            elif creak_rule == "restart_from_growl":
-                nxt = step
-            else:                                                                       # one_step_back
-                nxt = d - (d > 0) + (d < 0) + step
-            successor[node[d], action, o, node[max(-threshold, min(threshold, nxt))]] = 1.0
-    initial = torch.zeros(n, dtype=torch.float64)
-    initial[node[0]] = 1.0
-    return PolicyGraph(action_law, successor, initial, tuple(f"t{threshold}.{creak_rule}.d{d:+d}" for d in counts))
+    laws = _core.growl_counter(threshold, creak_rule)
+    return PolicyGraph(torch.from_numpy(laws["action_law"]), torch.from_numpy(laws["successor_law"]),
+                       torch.from_numpy(laws["initial_law"]), tuple(laws["names"]))
 
 
 def tiger_growl_counters() -> tuple[PolicyGraph, ...]:

@@ -39,22 +39,30 @@
 #    - The paper's examples are finite-horizon; Doshi & Gmytrasiewicz (2009) use gamma = 0.9 for their published
 #      values. The discount is therefore a parameter of the build, not a constant; the learned-agent experiments use
 #      the canonical Tiger's 0.95.
+#
+# 5. Implementation:
+#    - Since the Rust migration (2026-12-02, phase 4) the tables are built in rust/ipomdp-core/src/interactive.rs,
+#      entry by entry from the same decimal literals (tiger.rs for the growl, CREAK_ACCURACY / CREAK_ERROR there),
+#      and a TwoAgentModel is validated there (finite, rows summing to 1 within 1e-12, gamma in (0, 1)). This module
+#      keeps the Python API: the enums, the observation order, the views and the constants below, which the tests
+#      check the tables against. The torch implementation is at tag python-final.
 # ==============================================================================
 
 from dataclasses import dataclass
 from enum import IntEnum
 
+import numpy as np
 import torch
 from torch import Tensor
 
-from .tiger import LISTEN_ACCURACY, LISTEN_ERROR, LISTEN_REWARD, TIGER_REWARD, TREASURE_REWARD, TigerAction, TigerState
+from .. import _core
+from .tiger import TigerAction, TigerState
 
 # Creak accuracy (Table 1): the correct creak 0.9, each of the two others 0.05. Written as literals, like the growl
-# accuracy in tiger.py, so the products below are the paper's entries to the last bit.
+# accuracy in tiger.py, so the products are the paper's entries to the last bit (the Rust core holds the same
+# literals; tests/test_interactive.py checks the tables against these).
 CREAK_ACCURACY = 0.9
 CREAK_ERROR = 0.05
-
-_STOCHASTIC_ATOL = 1e-12
 
 
 class Agent(IntEnum):
@@ -134,22 +142,14 @@ class TwoAgentModel:
     observation_names: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        s, a, o = len(self.state_names), len(self.action_names), len(self.observation_names)
-        shapes = {"transition": (a, a, s, s), "observation": (2, a, a, s, o), "reward": (2, a, a, s),
-                  "initial_state": (s,)}
-        for name, shape in shapes.items():
-            tensor = getattr(self, name)
-            if tensor.dtype != torch.float64 or tuple(tensor.shape) != shape:
-                raise ValueError(f"{name} must be float64 of shape {shape}, got {tensor.dtype} {tuple(tensor.shape)}.")
-            if not torch.isfinite(tensor).all():
-                raise ValueError(f"{name} contains non-finite entries.")
-        for name in ("transition", "observation", "initial_state"):
-            tensor = getattr(self, name)
-            sums = tensor.sum(-1)
-            if (tensor < 0).any() or not torch.allclose(sums, torch.ones_like(sums), atol=_STOCHASTIC_ATOL, rtol=0.0):
-                raise ValueError(f"{name} must be non-negative with rows summing to 1.")
-        if not 0.0 < self.discount < 1.0:
-            raise ValueError(f"discount must lie in (0, 1), got {self.discount}.")
+        for name in ("transition", "observation", "reward", "initial_state"):
+            if getattr(self, name).dtype != torch.float64:
+                raise ValueError(f"{name} must be float64, got {getattr(self, name).dtype}.")
+        # Shapes (A, A, S, S), (2, A, A, S, O), (2, A, A, S), (S,); finite entries; rows summing to 1; gamma in (0, 1).
+        _core.check_two_agent_model(*(np.ascontiguousarray(getattr(self, name).numpy()) for name in
+                                      ("transition", "observation", "reward", "initial_state")),
+                                    self.discount, len(self.state_names), len(self.action_names),
+                                    len(self.observation_names))
 
     def view(self, agent: Agent) -> AgentView:
         """The tables from `agent`'s side, own action first (section 3)."""
@@ -160,17 +160,10 @@ class TwoAgentModel:
                          self.action_names, self.observation_names)
 
 
-def _listener_observation(tiger: TigerState, other_action: TigerAction) -> Tensor:
-    """O(. | s', listener, other's action) over Table 1's six columns (section 2)."""
-    growl = {Growl.GROWL_LEFT: LISTEN_ACCURACY if tiger == TigerState.TIGER_LEFT else LISTEN_ERROR,
-             Growl.GROWL_RIGHT: LISTEN_ACCURACY if tiger == TigerState.TIGER_RIGHT else LISTEN_ERROR}
-    creak = {c: CREAK_ACCURACY if c == TRUE_CREAK[other_action] else CREAK_ERROR for c in Creak}
-    return torch.tensor([growl[g] * creak[c] for g, c in OBSERVATIONS], dtype=torch.float64)
-
-
 def build_multiagent_tiger(discount: float) -> TwoAgentModel:
     """
-    The multi-agent tiger game of Gmytrasiewicz & Doshi (2005), Table 1 (section 2).
+    The multi-agent tiger game of Gmytrasiewicz & Doshi (2005), Table 1 (section 2), built by the Rust core
+    (section 5).
 
     Args:
         discount: gamma (section 4).
@@ -180,21 +173,9 @@ def build_multiagent_tiger(discount: float) -> TwoAgentModel:
     """
     states, actions = list(TigerState), list(TigerAction)
     num_s, num_a, num_o = len(states), len(actions), len(OBSERVATIONS)
-    transition = torch.empty(num_a, num_a, num_s, num_s, dtype=torch.float64)
-    observation = torch.empty(2, num_a, num_a, num_s, num_o, dtype=torch.float64)
-    reward = torch.empty(2, num_a, num_a, num_s, dtype=torch.float64)
-    own_reward = {TigerAction.LISTEN: {TigerState.TIGER_LEFT: LISTEN_REWARD, TigerState.TIGER_RIGHT: LISTEN_REWARD},
-                  TigerAction.OPEN_LEFT: {TigerState.TIGER_LEFT: TIGER_REWARD, TigerState.TIGER_RIGHT: TREASURE_REWARD},
-                  TigerAction.OPEN_RIGHT: {TigerState.TIGER_LEFT: TREASURE_REWARD, TigerState.TIGER_RIGHT: TIGER_REWARD}}
-    for a_i in actions:
-        for a_j in actions:
-            both_listen = a_i == TigerAction.LISTEN and a_j == TigerAction.LISTEN
-            transition[a_i, a_j] = (torch.eye(num_s, dtype=torch.float64) if both_listen
-                                    else torch.full((num_s, num_s), 0.5, dtype=torch.float64))
-            for agent, own, other in ((Agent.I, a_i, a_j), (Agent.J, a_j, a_i)):
-                for s in states:
-                    observation[agent, a_i, a_j, s] = (_listener_observation(s, other) if own == TigerAction.LISTEN
-                                                       else torch.full((num_o,), 1.0 / 6.0, dtype=torch.float64))
-                    reward[agent, a_i, a_j, s] = own_reward[own][s]
-    return TwoAgentModel(transition, observation, reward, torch.full((num_s,), 0.5, dtype=torch.float64), discount,
+    tables = _core.multiagent_tiger_tables(discount)
+    return TwoAgentModel(torch.from_numpy(tables["transition"]).reshape(num_a, num_a, num_s, num_s),
+                         torch.from_numpy(tables["observation"]).reshape(2, num_a, num_a, num_s, num_o),
+                         torch.from_numpy(tables["reward"]).reshape(2, num_a, num_a, num_s),
+                         torch.from_numpy(tables["initial_state"]), discount,
                          tuple(s.name for s in states), tuple(a.name for a in actions), OBSERVATION_NAMES)

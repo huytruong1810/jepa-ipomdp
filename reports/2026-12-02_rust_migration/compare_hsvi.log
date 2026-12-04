@@ -1,0 +1,30 @@
+== probe: python-final
+== probe: Rust (this tree)
+== python-final (/tmp/tmpzb_mrv1x/src/ipomdp/__init__.py) against Rust (/home/andyj1810/projects/jepa_ipomdp/src/ipomdp/__init__.py)
+  A. level-1 fold, trial 1 (python-final's descent; is each belief among Rust's stored points?)
+     depth 0: action 0, observation 2 (margin over the next 0.0e+00); distance to Rust's points 0.0e+00
+     depth 1: action 0, observation 2 (margin over the next 4.2e+01); distance to Rust's points 0.0e+00
+     depth 2: action 2, observation 0 (margin over the next 0.0e+00); distance to Rust's points 0.0e+00
+     depth 3: action 0, observation 5 (margin over the next 7.1e-15); distance to Rust's points 0.0e+00
+     depth 4: action 0, observation 5 (margin over the next 3.8e+01); distance to Rust's points 2.5e-02
+     -> the paths part here. One level up, python-final took observation 5; observations within a relative 1e-12 of its excess: [2, 5]; Rust's points hold the child of [2]
+  PASS B. random POMDP (seed 1, S 4, A 3, O 3, zeros 0.00): 40 trials, 2590 vectors, L(b0) -17.356068, U(b0) -15.284652; largest difference of the bounds over every trial 7.1e-15; vector counts equal; final vectors, actions, successors equal
+  PASS B. random POMDP (seed 2, S 6, A 3, O 4, zeros 0.00): 40 trials, 1922 vectors, L(b0) 56.245683, U(b0) 63.787123; largest difference of the bounds over every trial 2.1e-14; vector counts equal; final vectors, actions, successors equal
+  PASS B. random POMDP (seed 3, S 8, A 4, O 4, zeros 0.00): 40 trials, 3315 vectors, L(b0) 15.956911, U(b0) 26.413017; largest difference of the bounds over every trial 7.1e-15; vector counts equal; final vectors, actions, successors equal
+  PASS B. random POMDP (seed 4, S 12, A 3, O 5, zeros 0.00): 40 trials, 4 vectors, L(b0) 44.763781, U(b0) 46.403707; largest difference of the bounds over every trial 2.1e-14; vector counts equal; final vectors, actions, successors equal
+  PASS B. random POMDP (seed 5, S 10, A 3, O 4, zeros 0.33): 40 trials, 2767 vectors, L(b0) 8.987526, U(b0) 16.764741; largest difference of the bounds over every trial 3.6e-15; vector counts equal; final vectors, actions, successors equal
+  C. level-1 fold, unseeded, width 0.5: (trial, L(b0), U(b0), vectors), python-final / Rust
+       10  L 15.758268 / 15.769096   U 56.5402 / 56.4651   K 828 / 841
+       20  L 16.018312 / 16.073381   U 54.4450 / 54.6797   K 1410 / 1430
+       30  L 16.208233 / 16.231349   U 52.9879 / 52.9621   K 2157 / 2173
+       40  L 16.302971 / 16.306530   U 52.4413 / 52.1849   K 2871 / 2912
+       50  L 16.342155 / 16.376710   U 52.0317 / 51.8737   K 3502 / 3654
+       60  L 16.376958 / 16.401128   U 51.5382 / 51.4433   K 4247 / 4338
+       70  L 16.409334 / 16.421224   U 51.3077 / 51.1763   K 4944 / 4942
+       80  L 16.428030 / 16.446404   U 51.2814 / 50.9096   K 5583 / 5553
+       90  L 16.439369 / 16.461368   U 51.0478 / 50.7722   K 6215 / 6225
+      100  L 16.445981 / 16.468415   U 50.7932 / 50.5759   K 6746 / 6884
+     L(b0) Rust - python-final over the reports: mean +0.0226, range [+0.0036, +0.0551]
+
+ALL PASS
+exit 0

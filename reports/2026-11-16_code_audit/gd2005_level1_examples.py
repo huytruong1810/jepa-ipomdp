@@ -74,13 +74,12 @@ def onehot(index: int, size: int) -> torch.Tensor:
 
 def level_one(noise: tuple[float, ...], horizon: int) -> tuple[PolicyGraph, InteractiveModel, list[list[float]]]:
     """j's undiscounted horizon-`horizon` plan graph under `noise`, i's fold of it, and j's thresholds per horizon."""
-    physics = build_multiagent_tiger(0.5)                     # the discount is replaced below: the examples have none
+    physics = build_multiagent_tiger(0.5)                     # never read: the examples are undiscounted
     model_j = noise_model(physics.view(Agent.J), noise)
-    object.__setattr__(model_j, "discount", 1.0)
-    value_functions = [envelope(g) for g in solve_finite_horizon(model_j, horizon)]
+    value_functions = [envelope(g) for g in solve_finite_horizon(model_j, horizon, discount=1.0)]
     cuts = [[round(p, 4) for p, _ in segment_breakpoints(v.vectors, onehot(TR, 2), onehot(TL, 2))[:-1]]
             for v in value_functions]
-    graph = plan_graph(model_j, value_functions)
+    graph = plan_graph(model_j, value_functions, discount=1.0)
     graph = graph.with_initial_law(node_law_on_segment(value_functions[-1].vectors, onehot(TR, 2), onehot(TL, 2), 0,
                                                        graph.num_nodes))
     return graph, fold(physics.view(Agent.I), graph, LISTEN), cuts

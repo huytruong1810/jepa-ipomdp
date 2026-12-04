@@ -18,7 +18,11 @@
 //    (A, S, O), (A, S), (S,)); beliefs as (B, S) float64, actions and observations as int64 (B,).
 // 6. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
 //    the shared machine the queue stages set it (runs/week/STAGE_TEMPLATE.sh).
+// 7. The solver, HSVI, the information relaxation, the policy graphs and the two-agent folds are bound in bounds.rs
+//    (migration phase 4).
 // ==============================================================================
+
+mod bounds;
 
 use ipomdp_core::env::BatchedEnv;
 use ipomdp_core::pomdp::FinitePOMDP;
@@ -33,7 +37,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
-fn value_error(message: String) -> PyErr {
+pub(crate) fn value_error(message: String) -> PyErr {
     PyValueError::new_err(message)
 }
 
@@ -41,7 +45,7 @@ fn contiguous<'a>(array: &'a PyReadonlyArrayDyn<'_, f64>, name: &str) -> PyResul
     array.as_slice().map_err(|_| value_error(format!("{name} must be a C-contiguous float64 array")))
 }
 
-fn matrix<'py>(py: Python<'py>, rows: usize, cols: usize, data: Vec<f64>) -> PyResult<Bound<'py, PyArray2<f64>>> {
+pub(crate) fn matrix<'py>(py: Python<'py>, rows: usize, cols: usize, data: Vec<f64>) -> PyResult<Bound<'py, PyArray2<f64>>> {
     Array2::from_shape_vec((rows, cols), data)
         .map(|a| a.into_pyarray(py))
         .map_err(|e| value_error(format!("internal shape error: {e}")))
@@ -381,7 +385,7 @@ impl WumpusSim {
     }
 }
 
-fn shaped<'a>(array: &'a PyReadonlyArrayDyn<'_, f64>, shape: &[usize], name: &str) -> PyResult<&'a [f64]> {
+pub(crate) fn shaped<'a>(array: &'a PyReadonlyArrayDyn<'_, f64>, shape: &[usize], name: &str) -> PyResult<&'a [f64]> {
     if array.shape() != shape {
         return Err(value_error(format!("{name} must have shape {shape:?}, got {:?}", array.shape())));
     }
@@ -397,8 +401,8 @@ fn indices(array: &PyReadonlyArray1<'_, i64>, bound: usize, name: &str) -> PyRes
 
 /// A validated finite POMDP and its exact Bayes filter (ipomdp-core/src/pomdp.rs).
 #[pyclass(module = "ipomdp._core", name = "FinitePOMDP")]
-struct PyPOMDP {
-    inner: FinitePOMDP,
+pub(crate) struct PyPOMDP {
+    pub(crate) inner: FinitePOMDP,
 }
 
 impl PyPOMDP {
@@ -553,5 +557,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(wumpus_layouts, m)?)?;
     m.add_function(wrap_pyfunction!(wumpus_step, m)?)?;
     m.add_function(wrap_pyfunction!(wumpus_full_information_values, m)?)?;
+    bounds::register(m)?;
     Ok(())
 }

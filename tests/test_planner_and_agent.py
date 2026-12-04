@@ -507,7 +507,7 @@ def _discounted_returns(tiger, agent, steps, seed):
 
 @pytest.fixture(scope="module")
 def certified(tiger):
-    """The certified infinite-horizon solution of canonical Tiger (about 6 min on one CPU thread; slow tests only)."""
+    """The certified infinite-horizon solution of canonical Tiger (under a second with the Rust solver; slow tests only)."""
     return solve_infinite_horizon(tiger, tolerance=1e-3, prune_epsilon=1e-6)
 
 

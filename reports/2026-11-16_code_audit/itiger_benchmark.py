@@ -38,7 +38,9 @@
 #      (experiments/interactive_analysis.py). The analysis plays the reference agent (the best vector's action at the
 #      exact belief, value >= L) and checks the digest against the run's fold.
 #    - U is the smaller of this run's HSVI upper end and --upper, a certified value from a tracked log. Its source is
-#      written into the file.
+#      written into the file. Pass the bound's full value: the relaxation lines print it after the rounded one, and a
+#      value rounded to 4 decimals can lie up to 5e-5 below the proven bound (the files of 2026-11-23 took the rounded
+#      prints 19.6692 and 14.2574; reports/2026-12-02_rust_migration/README.md, phase 4, states how far they were).
 # 7. Checkpoint and Progress (--checkpoint, with --lower-only):
 #    - The 1,000 trials take most of a day (about 17 h on a busy machine), because a trial's cost grows with the stored
 #      vectors and points. --checkpoint names a file that holds the search after every --checkpoint-every trials
@@ -63,7 +65,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from ipomdp.domain.bounds import _HSVI, hsvi_budget, hsvi_vector_bracket, revealed_upper_bound
+from ipomdp.domain.bounds import fast_informed_bound, hsvi_budget, hsvi_vector_bracket, revealed_upper_bound
 from ipomdp.domain.interactive import (TIGER_LEVEL_ZERO_NOISE, nested_problem, relaxation_reveal,
                                        tiger_growl_counters)
 from ipomdp.domain.multiagent_tiger import Agent, build_multiagent_tiger
@@ -139,7 +141,7 @@ def main():
     log(f"level-{args.level} fold: {m.num_states} states, {m.num_observations} observations, digest "
         f"{fold_digest(m)[:16]} ({time.time() - start:.0f}s)")
     b0 = m.initial_belief.numpy()
-    log(f"fast informed bound U(b0) = {float(b0 @ _HSVI(m).corner):.4f}")
+    log(f"fast informed bound U(b0) = {float(b0 @ fast_informed_bound(m).numpy()):.4f}")
     if args.lower_only:
         resident = lambda: os.sysconf("SC_PAGE_SIZE") * int(Path("/proc/self/statm").read_text().split()[1]) / 2**20  # noqa: E731
         log(f"resident memory {resident():.0f} MB")
@@ -175,9 +177,10 @@ def main():
         reveal, memory = relaxation_reveal(problem.interactive, delay, (int(TigerAction.OPEN_LEFT),
                                                                         int(TigerAction.OPEN_RIGHT)))
         relaxed = revealed_upper_bound(m, reveal, memory, extra_roots=corners, max_beliefs=args.max_beliefs)
-        log(f"relaxation, delay {delay}: U(b0) = {relaxed.upper:.4f} (merge slack {relaxed.merge_slack:.1e}), "
-            f"{relaxed.values.numel()} beliefs, corners [{float(relaxed.root_values[1:].min()):.2f}, "
-            f"{float(relaxed.root_values[1:].max()):.2f}] ({time.time() - t:.0f}s)")
+        log(f"relaxation, delay {delay}: U(b0) = {relaxed.upper:.4f} (full value {relaxed.upper!r}; merge slack "
+            f"{relaxed.merge_slack:.1e}), {relaxed.values.numel()} beliefs, corners "
+            f"[{float(relaxed.root_values[1:].min()):.2f}, {float(relaxed.root_values[1:].max()):.2f}] "
+            f"({time.time() - t:.0f}s)")
         if best is None or relaxed.upper < best.upper:
             best = relaxed
         if delay == args.seed_delay:
@@ -188,7 +191,8 @@ def main():
     log(f"HSVI seeded with the delay-{args.seed_delay} relaxation: L(b0) = {bracket.lower:.4f}, "
         f"U(b0) = {bracket.upper:.4f} after {bracket.trials} trials ({time.time() - t:.0f}s)")
     lower, upper = bracket.lower, min(bracket.upper, best.upper)
-    log(f"CERTIFIED BRACKET of V*(b0): [{lower:.4f}, {upper:.4f}], width {upper - lower:.4f}; decision rule: "
+    log(f"CERTIFIED BRACKET of V*(b0): [{lower:.4f}, {upper:.4f}] (full values [{lower!r}, {upper!r}]), width "
+        f"{upper - lower:.4f}; decision rule: "
         f"{'benchmark (width <= 0.5)' if upper - lower <= 0.5 else 'report the bracket (width > 0.5)'}")
     for theta, (mean, se) in threshold_values(problem, (0.9, 0.93, 0.95, 0.96, 0.97)).items():
         log(f"estimate, threshold policy theta = {theta}: {mean:.3f} +- {se:.3f} (Monte Carlo, not a bound)")

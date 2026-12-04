@@ -26,6 +26,11 @@
 # 3. Tolerance:
 #    - Proportionality is tested on the normalised columns with an absolute tolerance of 1e-12: the tables are
 #      products of decimal literals, so equal evidence is equal to round-off, and real differences are large.
+#
+# 4. Implementation:
+#    - Since the Rust migration (2026-12-02, phase 4) the grouping and the merged table are computed in
+#      rust/ipomdp-core/src/interactive.rs (lump_observations: the same rule, supports equal and normalised columns
+#      within 1e-12, groups numbered in order of first appearance). The torch implementation is at tag python-final.
 # ==============================================================================
 
 from dataclasses import dataclass, replace
@@ -33,10 +38,9 @@ from dataclasses import dataclass, replace
 import torch
 from torch import Tensor
 
+from .. import _core
 from .policy_graph import PolicyGraph
 from .pomdp import FinitePOMDP
-
-_PROPORTIONAL_ATOL = 1e-12
 
 
 @dataclass(frozen=True)
@@ -51,32 +55,17 @@ class ObservationLumping:
     group: Tensor
 
 
-def _evidence(model: FinitePOMDP, o: int) -> Tensor:
-    """The likelihood column of o under every action, each normalised to sum 1 (zero columns stay zero), (A, S)."""
-    column = model.observation[:, :, o]
-    total = column.sum(-1, keepdim=True)
-    return torch.where(total > 0, column / total.clamp_min(1e-300), torch.zeros_like(column))
-
-
 def lump_observations(model: FinitePOMDP) -> ObservationLumping:
-    """Merges every group of observations with proportional likelihoods under every action (section 1)."""
-    representatives: list[int] = []
-    group = torch.empty(model.num_observations, dtype=torch.int64)
-    for o in range(model.num_observations):
-        evidence = _evidence(model, o)
-        for g, r in enumerate(representatives):
-            same_support = torch.equal(model.observation[:, :, o].sum(-1) > 0, model.observation[:, :, r].sum(-1) > 0)
-            if same_support and torch.allclose(evidence, _evidence(model, r), atol=_PROPORTIONAL_ATOL, rtol=0.0):
-                group[o] = g
-                break
-        else:
-            group[o] = len(representatives)
-            representatives.append(o)
-    merged = torch.zeros(model.num_actions, model.num_states, len(representatives), dtype=torch.float64)
-    merged.index_add_(2, group, model.observation)
+    """
+    Merges every group of observations with proportional likelihoods under every action (section 1). A merged
+    observation's name joins its members' names with "+".
+    """
+    group, merged, groups = _core.lump_observations(model.native)
+    group = torch.from_numpy(group)
     names = tuple("+".join(model.observation_names[o] for o in range(model.num_observations) if group[o] == g)
-                  for g in range(len(representatives)))
-    return ObservationLumping(replace(model, observation=merged, observation_names=names), group)
+                  for g in range(groups))
+    observation = torch.from_numpy(merged).reshape(model.num_actions, model.num_states, groups)
+    return ObservationLumping(replace(model, observation=observation, observation_names=names), group)
 
 
 def expand_observations(graph: PolicyGraph, group: Tensor) -> PolicyGraph:

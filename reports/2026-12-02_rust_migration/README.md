@@ -83,3 +83,55 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   | Tiger filter, 512 beliefs x 100 updates (CPU) | 23.9 ms torch, 8.3 ms Rust (x2.9) |
 
 - `tests/test_domain.py` passes unchanged in substance: the reference tables, the binomial tests of the env against T, O, R and b0, the filter against path enumeration, and the solver's reference values. It gains two tests: a row's episode does not depend on the batch, and `state_dict` continues bit for bit.
+
+## Phase 4: the solver, its LPs, HSVI, the information relaxation, the policy graphs and the I-Tiger folds (2026-12-04)
+
+- **What moved** (`rust/ipomdp-core/src/`):
+  - `solver.rs`: incremental pruning with ε-pruning, the finite horizon, the infinite horizon with its proven stop, `action_value_functions`, `backup`, the exact sup-norm distance.
+  - `lp.rs`: every linear program of the solver and of the policy graphs is the value of a matrix game. A dense simplex (Dantzig's rule, Bland's after 32 degenerate pivots) returns both players' mixed strategies, hence a certified interval [lower, upper] for the value (weak duality, evaluated on the original payoffs). Each caller takes the side its guarantee needs. A vector is pruned only when upper ≤ ε. A witness belief is accepted only when lower > 0. A sup norm is reported by its upper end. Measured gaps are about 1e-15, and a gap above 1e-9 (relative) raises. This replaces scipy's HiGHS, whose answers hold to its feasibility tolerance, 1e-7.
+  - `hsvi.rs`: python-final's HSVI, step for step. `relaxation.rs`: the information relaxation. `policy_graph.rs`: policy graphs, their exact values (`linalg.rs`, LU with partial pivoting), envelopes, plan graphs and stationary graphs. `interactive.rs`: GD2005's Table 1, the noise model, observation lumping, the folds and the growl counters.
+  - `domain/{solver, bounds, policy_graph, interactive, multiagent_tiger, reduction}.py` are thin wrappers that keep their API and design notes. Python keeps three things:
+    - the HSVI trial loop and its checkpoint files, now tagged with the implementation (a checkpoint of python-final is refused);
+    - the relaxation's reveal rule;
+    - `nested_problem`.
+  - `solve_finite_horizon` and `plan_graph` take an optional discount (1.0 for the undiscounted GD2005 examples). It replaces the example script's override of the model's discount.
+- **The prune's seed beliefs are an input.** An ε-pruned set is not unique: it depends on the beliefs that seed W in each prune. The pruned set also defines agent j's level-0 controller, and so the I-Tiger folds.
+  - The first port seeded W from its own keyed stream. It kept 16 of python-final's 17 level-0 vectors, the level-1 fold had 24 states instead of 26, and two slow tests failed.
+  - The prune now takes the seeds as an argument, and `solver.seed_beliefs(S)` passes python-final's draws: the simplex vertices plus 256 Dirichlet(1) draws from numpy's `default_rng(0)`.
+  - With them, the folds are python-final's bit for bit. The analysis checks every run's fold against a benchmark file's digest, so the benchmark files of 2026-11-23 remain usable.
+- **Against python-final** (`compare_bounds.py`, log `compare_bounds.log`; tolerances fixed before the run):
+
+  | Check | Result |
+  |---|---|
+  | a. Tiger V_h(b0), h = 1..10 | largest error to the references 5.0e-11; the same number of vectors at every horizon; the two Γ_h within 1.4e-14 (sup norm) |
+  | b. Tiger, certified V* (tolerance 1e-3) | 196 iterations each; V*(b0) = 19.3704670113 in both; bound 9.8e-4 |
+  | c. ε-pruning of 300 random vectors over 3 states, ε = 1e-9, 1e-2, 1 | the same 10 vectors kept, loss 6.7e-16 |
+  | d. the I-Tiger folds | level 1: 26 states, digest 957782ffdac6d103; level 2: 14 states, digest 040365f4b6004495 (both equal); j's level-0 controller bit-equal (17 nodes); controller values 8.23784 and 15.356688 (largest difference 8.9e-15); level-0 bracket [8.238018, 8.287919] (difference 2.8e-14) |
+  | e. the information relaxation, delays 0 and 1, both levels | U(b0) equal to 10 decimals (level 1: 20.9197988719, 19.9618695991; level 2: 15.0473498620, 14.5152633982); the same number of beliefs |
+  | f. unseeded level-1 HSVI, 100 trials: the bounds within 1e-9 at every report | **FAIL**: the bounds differ by up to 0.37, and the final vectors differ |
+
+- **Why check f failed** (`compare_hsvi.py`, log `compare_hsvi.log`; written after the failure, to find its cause):
+  - **Where the two searches part.** They part at the fourth decision of trial 1, at depth 3. That belief follows a door opening, which resets the tiger, so it is left-right symmetric. The probability-weighted excess gaps of GROWL_LEFT|SILENCE and GROWL_RIGHT|SILENCE are therefore equal in exact arithmetic.
+    - numpy's sums made GROWL_RIGHT larger by 7.1e-15, about an ulp at 42.
+    - Rust's sums made GROWL_LEFT at least as large.
+    - Each implementation takes its first maximiser. Both choices are valid HSVI steps, and both brackets are proofs. `hsvi.rs` (section 6) expected such a tie; check f assumed none would occur in 100 trials, and one occurs in the first.
+  - **The same algorithm where nothing is tied.** On five random POMDPs (4 to 12 states, one with a third of its entries 0), the two implementations follow the same trajectory for 40 trials. The bounds agree within 2.1e-14 at every trial, and the vector counts, final vectors, actions and successor pointers are equal.
+  - **The level-1 runs as two searches.** After 100 trials, L(b0) is 16.4460 (python-final) and 16.4684 (Rust), with 6,746 and 6,884 vectors. Over the ten reports, Rust's L(b0) is higher by 0.0036 to 0.0551.
+- **GD2005, Section 7.3** (`gd2005_level1_examples.py`): the output is identical to the stored log apart from the commit line, and the script runs in 4 s.
+- **Speed** (CPU; python-final on one numpy thread, Rust on 4 rayon threads; the Rust column includes the Python glue, such as the reveal rule's labels):
+
+  | Step | python-final | Rust | Speed-up |
+  |---|---|---|---|
+  | Tiger, horizons 1-10 | 0.85 s | 5 ms | x161 |
+  | Tiger, certified V* (tolerance 1e-3) | 97.1 s | 0.29 s | x333 |
+  | level 1: the nested problem (j's level-0 brackets and controller, the fold) | 24.2 s | 1.9 s | x13 |
+  | level 1: relaxation, delay 0 / delay 1 | 15.7 s / 53.4 s | 1.4 s / 4.3 s | x12 / x12 |
+  | level 1: HSVI, 100 trials (different paths after trial 1, similar vector counts) | 225.1 s | 20.9 s | x11 |
+  | level 2: the nested problem | 23.9 s | 2.2 s | x11 |
+  | level 2: relaxation, delay 0 / delay 1 | 6.2 s / 31.0 s | 1.3 s / 3.3 s | x5 / x9 |
+
+- **Tests.**
+  - Rust unit tests: 39 passed, 21 of them phase 4's, including thread-count invariance of the HSVI kernels.
+  - Fast suite: 356 passed, 2 skipped (CUDA only).
+  - The slow CPU tests of the solver and the I-Tiger bounds: 4 passed in 20 s. The exact-model planner: 2 passed in 9.9 s.
+- **The I-Tiger benchmark files, rebuilt** (`rebuild_itiger_benchmarks.sh`, beside the files of 2026-11-23): this rebuild runs next. Its results will be added here.

@@ -10,6 +10,12 @@
 #      observations) are out of its reach at gamma = 0.95. HSVI (Smith & Simmons 2004, 2005) keeps a lower bound L
 #      and an upper bound U of V* and tightens both along beliefs reachable from b0, until U(b0) - L(b0) <= epsilon.
 #      Both bounds are proofs, so the benchmark is the certified interval [L(b0), U(b0)], never an estimate.
+#    - Since the Rust migration (2026-12-02, phase 4) the search runs in rust/ipomdp-core/src/hsvi.rs and the
+#      relaxation in relaxation.rs; this module keeps the Python API, the trial loop with its checkpoints and progress
+#      reports (section 7), and the design notes. The numpy implementation is at tag python-final. The Rust search
+#      performs the same operations in the same order, but its dot products sum in another order than numpy's BLAS
+#      products, so a near-tied argmax can pick another, equally valid vector and the trajectories then differ:
+#      both certify their brackets, and the migration report (reports/2026-12-02_rust_migration/) compares them.
 #
 # 2. The Lower Bound Is a Controller:
 #    - Every lower-bound vector is the exact value of a policy that the bracket can execute: the blind vectors
@@ -62,14 +68,18 @@
 #    - Each enumerated belief's marginal over the original states, with its relaxed value, is an upper-bound point of
 #      the original problem: the past components of the history never enter the original problem's future. The
 #      values at the roots (b0 and any extra beliefs) are returned for that use.
+#    - Implementation: the enumeration and the value iteration run in rust/ipomdp-core/src/relaxation.rs (beliefs
+#      stored sparse, a verified 128-bit digest per rounded belief, the numpy code's insertion order, so the numbering
+#      and every merge do not depend on the thread count). The reveal rule stays a Python callable of the experiment:
+#      revealed_upper_bound evaluates it once per (action, history) and passes the labels to the core.
 #
 # 6. Seeding HSVI with the Relaxation (hsvi_budget):
 #    - The relaxed values at the corners and at the enumerated beliefs are valid upper-bound points of the original
 #      problem, so they replace the fast-informed corners and seed the sawtooth. HSVI's own backups on the original
 #      problem then tighten the bound below the relaxation (the relaxation ignores the cost of the noise it removes).
-#    - Corners are backed up after every trial (_SeededHSVI). hsvi() itself is unchanged: the controllers that
-#      define the interactive problems (interactive.py, section 2) are extracted from it, so its arithmetic must stay
-#      identical.
+#    - Corners are backed up after every trial (hsvi.rs, back_up_corners). hsvi() runs the same search without seeds
+#      and without corner backups: the controllers that define the interactive problems (interactive.py, section 2)
+#      are extracted from it.
 #
 # 7. Checkpoints of a Budgeted Search (hsvi_vector_bracket):
 #    - Why: a trial's cost grows with the stored vectors and points, so the 1,000 trials behind the level-1 benchmark
@@ -77,9 +87,12 @@
 #      its last line.
 #    - What is stored: the whole mutable state of the search (the lower-bound vectors with their actions and
 #      successors; the sawtooth points with their inverses, values and excesses; the corners), the number of
-#      finished trials, the epsilon that set the depth and gap thresholds, and a digest of the model's tables.
-#    - A resumed run is the uninterrupted run: trials draw no random numbers and every array is restored bit for bit,
-#      so both give identical vectors (tested). A run that had reached its width is not given another trial.
+#      finished trials, the epsilon that set the depth and gap thresholds, a digest of the model's tables, and the
+#      implementation that wrote it. A checkpoint of the numpy implementation (python-final) is refused: continuing it
+#      with the Rust arithmetic would be neither implementation's uninterrupted run.
+#    - A resumed run is the uninterrupted run: trials draw no random numbers, every array is restored bit for bit and
+#      the Rust kernels reduce in a fixed order whatever the thread count, so both give identical vectors (tested). A
+#      run that had reached its width is not given another trial.
 #    - A checkpoint of another model or another epsilon raises, and so does a budget below the stored trials: none
 #      of them is the search the caller asked for.
 #    - The file is replaced atomically (written beside itself, then renamed), so an interruption during a write
@@ -92,9 +105,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import scipy.sparse as sparse
 import torch
 
+from .. import _core
 from .policy_graph import PolicyGraph
 from .pomdp import FinitePOMDP
 
@@ -103,6 +116,14 @@ from .pomdp import FinitePOMDP
 # K * A * O * K float64 entries: 359 GB for the 49,909 vectors of the level-1 tiger fold, and about 2 GB for a level-0
 # bracket of width 0.05, which every Interactive Tiger process used to allocate while it built its problem.
 DENSE_CONTROLLER_BYTES = 4 * 2 ** 30
+
+# Written into every checkpoint and required when one is read (section 7).
+CHECKPOINT_IMPLEMENTATION = "rust/ipomdp-core/src/hsvi.rs"
+
+
+def _host(array: torch.Tensor, dtype: torch.dtype) -> np.ndarray:
+    """A contiguous host copy (or view) of a tensor as numpy, for the Rust core."""
+    return np.ascontiguousarray(array.detach().to("cpu", dtype).numpy())
 
 
 @dataclass(frozen=True)
@@ -154,105 +175,30 @@ class Bracket:
         return PolicyGraph(action_law, successor, initial, tuple(f"l{i}" for i in range(k)))
 
 
-class _Rows:
-    """A growing float64 row store with doubling capacity, so that adding a vector or point costs O(S), not O(K S)."""
-
-    def __init__(self, width: int):
-        self.data, self.size = np.zeros((64, width)), 0
-
-    def append(self, row: np.ndarray) -> None:
-        if self.size == len(self.data):
-            self.data = np.vstack([self.data, np.zeros_like(self.data)])
-        self.data[self.size] = row
-        self.size += 1
-
-    @property
-    def rows(self) -> np.ndarray:
-        return self.data[:self.size]
+def fast_informed_bound(model: FinitePOMDP) -> torch.Tensor:
+    """The fast informed bound's corner values c(s) (section 3), float64 (S,): where every fresh search's U starts."""
+    return torch.from_numpy(_core.fast_informed_bound(model.native))
 
 
-class _HSVI:
-    def __init__(self, model: FinitePOMDP):
-        self.T = model.transition.numpy()                    # (A, S, S')
-        self.O = model.observation.numpy()                   # (A, S', O)
-        self.R = model.reward.numpy()                        # (A, S)
-        self.gamma = model.discount
-        self.A, self.S = self.R.shape
-        self.Z = self.O.shape[2]
-        # M[a, o, s, s'] = T(s'|s,a) O(o|s',a)
-        self.M = np.einsum("ast,ato->aost", self.T, self.O)
-        # Lower bound (section 2): blind vectors with self-loop successors.
-        self.vectors, self.actions, self.successors = _Rows(self.S), [], []
-        for a in range(self.A):
-            self.vectors.append(np.linalg.solve(np.eye(self.S) - self.gamma * self.T[a], self.R[a]))
-            self.actions.append(a)
-            self.successors.append(np.full(self.Z, self.vectors.size - 1))
-        # Upper bound (section 3): fast informed bound corners.
-        c = np.full((self.A, self.S), self.R.max() / (1 - self.gamma))
-        for _ in range(100_000):
-            nxt = self.R + self.gamma * np.einsum("aost,bt->aosb", self.M, c).max(axis=3).sum(axis=1)
-            if np.abs(nxt - c).max() < 1e-12:
-                break
-            c = nxt
-        else:
-            raise RuntimeError("the fast informed bound did not converge.")
-        self.corner = nxt.max(axis=0)
-        # Sawtooth points: the belief, 1 / b_k(s) on the support (0 elsewhere), the support mask, and
-        # u_k - c . b_k (section 3).
-        self.points, self.inverse, self.excess = _Rows(self.S), _Rows(self.S), []
+def _search(model: FinitePOMDP, epsilon: float, corners: torch.Tensor | None = None,
+            points: tuple[torch.Tensor, torch.Tensor] | None = None) -> "_core.Hsvi":
+    """A fresh search toward width epsilon (which sets its depth limit), optionally seeded (section 6)."""
+    return _core.Hsvi(model.native, epsilon, None if corners is None else _host(corners, torch.float64),
+                      None if points is None else _host(points[0], torch.float64),
+                      None if points is None else _host(points[1], torch.float64))
 
-    # -- bounds ---------------------------------------------------------------------------------------------
-    def lower(self, beliefs: np.ndarray) -> np.ndarray:
-        """L at beliefs of shape (n, S)."""
-        return (beliefs @ self.vectors.rows.T).max(axis=1)
 
-    def upper(self, beliefs: np.ndarray) -> np.ndarray:
-        """U at beliefs of shape (n, S): the sawtooth interpolation of section 3, all points at once."""
-        base = beliefs @ self.corner
-        if self.points.size == 0:
-            return base
-        inverse = self.inverse.rows                                                    # (P, S)
-        ratio = np.where(inverse[None] > 0, beliefs[:, None, :] * inverse[None], np.inf).min(axis=2)   # (n, P)
-        return np.minimum(base, base + (np.asarray(self.excess)[None] * ratio).min(axis=1))
+def _bracket(search: "_core.Hsvi", model: FinitePOMDP, trials: int) -> Bracket:
+    """The bracket at b0 with the lower bound's vectors, actions and successor pointers (section 2)."""
+    lower, upper = search.bounds()
+    state = search.state()
+    return Bracket(float(lower), float(upper), torch.from_numpy(state["vectors"]), torch.from_numpy(state["actions"]),
+                   torch.from_numpy(state["successors"]), int(search.initial_node()), model.num_actions, trials)
 
-    def children(self, belief: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """P(o | b, a) of shape (A, O) and the normalised posteriors of shape (A, O, S) (zero rows where P = 0)."""
-        unnormalised = np.einsum("s,aost->aot", belief, self.M)
-        probs = unnormalised.sum(axis=2)
-        return probs, unnormalised / np.where(probs > 0, probs, 1.0)[..., None]
 
-    def upper_q(self, belief: np.ndarray, probs: np.ndarray, posteriors: np.ndarray) -> np.ndarray:
-        values = self.upper(posteriors.reshape(-1, self.S)).reshape(self.A, self.Z)
-        return self.R @ belief + self.gamma * (probs * values).sum(axis=1)
-
-    # -- updates --------------------------------------------------------------------------------------------
-    def update(self, belief: np.ndarray) -> None:
-        stacked = self.vectors.rows                                        # (K, S)
-        unnormalised = np.einsum("s,aost->aot", belief, self.M)            # (A, O, S)
-        choice = (unnormalised @ stacked.T).argmax(axis=2)                 # (A, O): beta_o per action
-        alphas = self.R + self.gamma * np.einsum("aost,aot->as", self.M, stacked[choice])
-        a = int((alphas @ belief).argmax())
-        if alphas[a] @ belief > self.lower(belief[None])[0] + 1e-12:
-            self.vectors.append(alphas[a]); self.actions.append(a); self.successors.append(choice[a])
-        probs, posteriors = self.children(belief)
-        value = float(self.upper_q(belief, probs, posteriors).max())
-        if value < self.upper(belief[None])[0] - 1e-12:
-            self.points.append(belief)
-            self.inverse.append(np.where(belief > 0, 1.0 / np.where(belief > 0, belief, 1.0), 0.0))
-            self.excess.append(value - float(belief @ self.corner))
-
-    def explore(self, belief: np.ndarray, threshold: float, depth: int) -> None:
-        if self.upper(belief[None])[0] - self.lower(belief[None])[0] <= threshold or depth > self.max_depth:
-            return
-        probs, posteriors = self.children(belief)
-        a = int(self.upper_q(belief, probs, posteriors).argmax())
-        live = probs[a] > 0
-        gaps = self.upper(posteriors[a]) - self.lower(posteriors[a])
-        excess = np.where(live, probs[a] * (gaps - threshold / self.gamma), -np.inf)
-        o = int(excess.argmax())
-        if excess[o] > 0:
-            self.explore(posteriors[a, o], threshold / self.gamma, depth + 1)
-        self.update(belief)
+def _width(search: "_core.Hsvi") -> float:
+    lower, upper = search.bounds()
+    return upper - lower
 
 
 def hsvi(model: FinitePOMDP, epsilon: float, max_trials: int = 100_000) -> Bracket:
@@ -264,72 +210,14 @@ def hsvi(model: FinitePOMDP, epsilon: float, max_trials: int = 100_000) -> Brack
         epsilon: Required width of the bracket at b0.
         max_trials: Exceeding it raises (an uncertified result is never returned).
     """
-    search = _HSVI(model)
-    span = (search.R.max() - search.R.min()) / (1 - search.gamma)
-    search.max_depth = int(np.ceil(np.log(epsilon / span) / np.log(search.gamma))) + 1
-    b0 = model.initial_belief.numpy()
-    gap = lambda: float(search.upper(b0[None])[0] - search.lower(b0[None])[0])   # noqa: E731
+    search = _search(model, epsilon)
     for trial in range(1, max_trials + 1):
-        search.explore(b0, epsilon, 0)
-        if gap() <= epsilon:
+        search.trial(epsilon)
+        if _width(search) <= epsilon:
             break
     else:
         raise RuntimeError(f"HSVI did not reach a bracket of {epsilon} within {max_trials} trials.")
-    return _bracket(search, b0, trial)
-
-
-def _bracket(search: "_HSVI", b0: np.ndarray, trials: int) -> Bracket:
-    """The bracket at b0 with the lower bound's vectors, actions and successor pointers (section 2)."""
-    vectors = search.vectors.rows.copy()
-    return Bracket(float(search.lower(b0[None])[0]), float(search.upper(b0[None])[0]), torch.from_numpy(vectors),
-                   torch.tensor(search.actions, dtype=torch.int64),
-                   torch.from_numpy(np.stack(search.successors).astype(np.int64)), int((vectors @ b0).argmax()),
-                   search.A, trials)
-
-
-class _SeededHSVI(_HSVI):
-    """
-    HSVI whose upper bound starts from given corner values and points (section 6), and whose corners are backed up
-    after every trial. A corner backup max_a Q_U(e_s, a) is an upper bound of V*(e_s), and the sawtooth stays valid
-    for any corner values that are upper bounds, so the excess of every stored point is recomputed from its value.
-    """
-
-    def __init__(self, model: FinitePOMDP, corners: np.ndarray | None, beliefs: np.ndarray | None,
-                 values: np.ndarray | None):
-        super().__init__(model)
-        self.values: list[float] = []
-        if corners is not None:
-            self.corner = np.minimum(self.corner, corners)
-        if beliefs is not None:
-            for belief, value in zip(beliefs, values):
-                if value < self.upper(belief[None])[0] - 1e-12:
-                    self._store(belief, float(value))
-
-    def _store(self, belief: np.ndarray, value: float) -> None:
-        self.points.append(belief)
-        self.inverse.append(np.where(belief > 0, 1.0 / np.where(belief > 0, belief, 1.0), 0.0))
-        self.values.append(value)
-        self.excess.append(value - float(belief @ self.corner))
-
-    def update(self, belief: np.ndarray) -> None:
-        size = self.points.size
-        super().update(belief)
-        if self.points.size > size:
-            self.values.append(self.excess[-1] + float(belief @ self.corner))
-
-    def back_up_corners(self) -> None:
-        # Every backup reads the same, consistent bound; the new corners are applied together and the excesses
-        # recomputed at once. Applying one corner while the stored excesses still refer to the old corners would mix
-        # the two, and since corners only decrease, that mix can fall below the sawtooth (an invalid bound).
-        backed_up = np.empty(self.S)
-        for s in range(self.S):
-            corner = np.zeros(self.S)
-            corner[s] = 1.0
-            backed_up[s] = float(self.upper_q(corner, *self.children(corner)).max())
-        if (backed_up < self.corner - 1e-12).any():
-            self.corner = np.minimum(self.corner, backed_up)
-            if self.points.size:
-                self.excess = list(np.asarray(self.values) - self.points.rows @ self.corner)
+    return _bracket(search, model, trial)
 
 
 def hsvi_budget(model: FinitePOMDP, epsilon: float, trials: int, corners: torch.Tensor | None = None,
@@ -346,11 +234,11 @@ def hsvi_budget(model: FinitePOMDP, epsilon: float, trials: int, corners: torch.
         corners: Optional float64 (S,) upper bounds of V* at the corners (e.g. RelaxedBound.root_values).
         points: Optional (beliefs (K, S), values (K,)) upper bounds of V* (e.g. RelaxedBound.beliefs, .values).
         back_up_corners: Back up the corners after every trial (section 6). The cost of a sweep grows with the stored
-            points (on the level-1 fold, 1,000 trials did not finish in 11 hours with it). Without it and without
-            seeds, the trials are hsvi()'s, so a run that needs only the lower end turns it off.
+            points (on the level-1 fold, 1,000 trials did not finish in 11 hours with it in the numpy implementation).
+            Without it and without seeds, the trials are hsvi()'s, so a run that needs only the lower end turns it off.
     """
     search, trial = _run_budget(model, epsilon, trials, corners, points, back_up_corners)
-    return _bracket(search, model.initial_belief.numpy(), trial)
+    return _bracket(search, model, trial)
 
 
 def _model_digest(model: FinitePOMDP) -> str:
@@ -363,69 +251,57 @@ def _model_digest(model: FinitePOMDP) -> str:
     return digest.hexdigest()
 
 
-def _save_search(search: "_SeededHSVI", path: Path, digest: str, epsilon: float, trial: int) -> None:
+_STATE_KEYS = ("vectors", "actions", "successors", "points", "inverse", "excess", "values", "corner")
+
+
+def _save_search(search: "_core.Hsvi", path: Path, digest: str, epsilon: float, trial: int) -> None:
     """Write the search's whole mutable state after `trial` trials (section 7), replacing the file atomically."""
     temporary = path.with_suffix(path.suffix + ".tmp")
     with open(temporary, "wb") as handle:
         np.savez(handle, digest=np.array(digest), epsilon=np.float64(epsilon), trial=np.int64(trial),
-                 vectors=search.vectors.rows, actions=np.asarray(search.actions, dtype=np.int64),
-                 successors=np.stack(search.successors), points=search.points.rows, inverse=search.inverse.rows,
-                 excess=np.asarray(search.excess, dtype=np.float64),
-                 values=np.asarray(search.values, dtype=np.float64), corner=search.corner)
+                 implementation=np.array(CHECKPOINT_IMPLEMENTATION), **search.state())
     temporary.replace(path)
 
 
-def _restore_search(search: "_SeededHSVI", path: Path, digest: str, epsilon: float) -> int:
+def _restore_search(search: "_core.Hsvi", path: Path, digest: str, epsilon: float) -> int:
     """
-    Load a checkpoint into a freshly built search of the same model and return its finished trials (section 7).
-    Lists return to Python numbers and rows to fresh row stores, so every later operation reads the values the
-    uninterrupted search would read.
+    Load a checkpoint into a freshly built search of the same model and return its finished trials (section 7). Every
+    array goes back bit for bit, so every later operation reads the values the uninterrupted search would read.
     """
-    def rows(array: np.ndarray) -> _Rows:
-        store = _Rows(search.S)
-        for row in array:
-            store.append(row)
-        return store
-
     with np.load(path) as stored:
+        if "implementation" not in stored or str(stored["implementation"]) != CHECKPOINT_IMPLEMENTATION:
+            raise ValueError(f"{path} was written by another implementation of the search (the numpy one of tag "
+                             f"python-final?); continuing it here would be neither run (section 7).")
         if str(stored["digest"]) != digest or float(stored["epsilon"]) != epsilon:
             raise ValueError(f"{path} is the checkpoint of another model or another epsilon (section 7).")
-        search.vectors, search.points, search.inverse = rows(stored["vectors"]), rows(stored["points"]), rows(
-            stored["inverse"])
-        search.actions, search.successors = stored["actions"].tolist(), list(stored["successors"])
-        search.excess, search.values = stored["excess"].tolist(), stored["values"].tolist()
-        search.corner = stored["corner"]
+        search.restore(*(np.ascontiguousarray(stored[key]) for key in _STATE_KEYS))
         return int(stored["trial"])
 
 
 def _run_budget(model: FinitePOMDP, epsilon: float, trials: int, corners, points, back_up_corners: bool,
                 checkpoint: Path | None = None, every: int = 10,
                 report: Callable[[int, float, float, int], None] | None = None):
-    search = _SeededHSVI(model, None if corners is None else corners.numpy(),
-                         None if points is None else points[0].numpy(), None if points is None else points[1].numpy())
-    span = (search.R.max() - search.R.min()) / (1 - search.gamma)
-    search.max_depth = int(np.ceil(np.log(epsilon / span) / np.log(search.gamma))) + 1
-    b0 = model.initial_belief.numpy()
-    gap = lambda: float(search.upper(b0[None])[0] - search.lower(b0[None])[0])   # noqa: E731
+    search = _search(model, epsilon, corners, points)
     digest = None if checkpoint is None else _model_digest(model)
     trial = 0
     if checkpoint is not None and checkpoint.exists():
         trial = _restore_search(search, checkpoint, digest, epsilon)
         if trial > trials:
             raise ValueError(f"{checkpoint} holds {trial} trials, more than the budget of {trials} (section 7).")
-        if gap() <= epsilon:
+        if _width(search) <= epsilon:
             # The stored search had stopped at this trial. Another trial would go beyond the uninterrupted run.
             return search, trial
     for trial in range(trial + 1, trials + 1):
-        search.explore(b0, epsilon, 0)
+        search.trial(epsilon)
         if back_up_corners:
             search.back_up_corners()
-        reached = gap() <= epsilon
+        lower, upper = search.bounds()
+        reached = upper - lower <= epsilon
         if reached or trial == trials or trial % every == 0:
             if checkpoint is not None:
                 _save_search(search, checkpoint, digest, epsilon, trial)
             if report is not None:
-                report(trial, float(search.lower(b0[None])[0]), float(search.upper(b0[None])[0]), search.vectors.size)
+                report(trial, float(lower), float(upper), int(search.num_vectors()))
         if reached:
             break
     return search, trial
@@ -452,7 +328,7 @@ def hsvi_vector_bracket(model: FinitePOMDP, epsilon: float, trials: int, checkpo
         report: Optional callback (trial, L(b0), U(b0), number of lower-bound vectors), called at the same trials.
     """
     search, trial = _run_budget(model, epsilon, trials, None, None, False, checkpoint, every, report)
-    return _bracket(search, model.initial_belief.numpy(), trial)
+    return _bracket(search, model, trial)
 
 
 @dataclass(frozen=True)
@@ -493,102 +369,14 @@ def revealed_upper_bound(model: FinitePOMDP, reveal: Callable[[int, tuple[int, .
     """
     if memory < 1:
         raise ValueError(f"memory must be >= 1, got {memory}.")
-    T, O, R = model.transition.numpy(), model.observation.numpy(), model.reward.numpy()
-    gamma, (num_a, num_s), num_o = model.discount, model.reward.shape, model.observation.shape[2]
-    starts = [model.initial_belief.numpy()] + ([] if extra_roots is None else list(extra_roots.numpy()))
-    # Histories reachable from every root's support (standard form, section 5).
-    histories: dict[tuple[int, ...], int] = {}
-    queue = []
-    for start in starts:
-        for c in np.nonzero(start > 0)[0]:
-            h = (int(c),) * (memory + 1)
-            if h not in histories:
-                histories[h] = len(histories)
-                queue.append(h)
-    successors = [np.nonzero(T[:, c].sum(axis=0) > 0)[0] for c in range(num_s)]
-    while queue:
-        h = queue.pop()
-        for c2 in successors[h[-1]]:
-            h2 = h[1:] + (int(c2),)
-            if h2 not in histories:
-                histories[h2] = len(histories)
-                queue.append(h2)
-    num_x = len(histories)
-    keys = list(histories)
-    last = np.array([h[-1] for h in keys])
-    rows, cols = zip(*[(x, histories[h[1:] + (int(c2),)]) for h, x in histories.items() for c2 in successors[h[-1]]])
-    rows, cols = np.array(rows), np.array(cols)
-    transition = [sparse.csr_matrix((T[a, last[rows], last[cols]], (rows, cols)), shape=(num_x, num_x))
-                  for a in range(num_a)]
-    observation = O[:, last, :]                                                        # (A, X, O)
-    labels = np.array([[reveal(a, h) for h in keys] for a in range(num_a)])           # (A, X)
-    masks = [[(labels[a] == y).astype(np.float64) for y in np.unique(labels[a])] for a in range(num_a)]
-
-    def augment(belief: np.ndarray) -> np.ndarray:
-        x = np.zeros(num_x)
-        for c in np.nonzero(belief > 0)[0]:
-            x[histories[(int(c),) * (memory + 1)]] = belief[c]
-        return x
-
-    # Breadth-first enumeration with merging (section 5).
-    store, index, merge = _Rows(num_x), {}, 0.0
-    edges: list[list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = [[] for _ in range(num_a)]
-
-    def insert(beliefs: np.ndarray) -> tuple[np.ndarray, list[int]]:
-        nonlocal merge
-        rounded = np.round(beliefs / rounding).astype(np.int64)
-        found, fresh = np.empty(len(beliefs), dtype=np.int64), []
-        for r in range(len(beliefs)):
-            digest = hashlib.blake2b(rounded[r].tobytes(), digest_size=16).digest()
-            j = index.get(digest)
-            if j is None:
-                j = store.size
-                index[digest] = j
-                store.append(beliefs[r])
-                fresh.append(j)
-            else:
-                if not np.array_equal(np.round(store.data[j] / rounding).astype(np.int64), rounded[r]):
-                    raise RuntimeError("belief digest collision.")
-                merge = max(merge, float(np.abs(store.data[j] - beliefs[r]).sum()))
-            found[r] = j
-        return found, fresh
-
-    roots, frontier = insert(np.stack([augment(s) for s in starts]))
-    frontier = np.array(sorted(set(frontier)), dtype=np.int64)
-    while frontier.size:
-        parents, fresh = store.data[frontier], []
-        for a in range(num_a):
-            moved = np.asarray(transition[a].T @ parents.T).T                           # (F, X): b T_a
-            for mask in masks[a]:
-                part = moved * mask
-                for o in range(num_o):
-                    joint = part * observation[a, :, o]
-                    probs = joint.sum(axis=1)
-                    live = np.nonzero(probs > 0)[0]
-                    if live.size == 0:
-                        continue
-                    children, new = insert(joint[live] / probs[live, None])
-                    fresh += new
-                    edges[a].append((frontier[live], children, probs[live]))
-        if store.size > max_beliefs:
-            raise RuntimeError(f"the relaxed belief graph exceeds {max_beliefs} beliefs.")
-        frontier = np.array(fresh, dtype=np.int64)
-    num_b = store.size
-    beliefs = store.rows
-    step = [sparse.csr_matrix((np.concatenate([e[2] for e in edges[a]]),
-                               (np.concatenate([e[0] for e in edges[a]]), np.concatenate([e[1] for e in edges[a]]))),
-                              shape=(num_b, num_b)) for a in range(num_a)]
-    reward = beliefs @ R[:, last].T                                                   # (K, A)
-    value = np.full(num_b, R.max() / (1 - gamma))
-    while True:
-        new = np.max(np.stack([reward[:, a] + gamma * (step[a] @ value) for a in range(num_a)], axis=1), axis=1)
-        change = float(np.abs(new - value).max())
-        value = new
-        if change < 1e-10:
-            break
-    span = (R.max() - R.min()) / (1 - gamma)
-    slack = span / 2 * merge / (1 - gamma)
-    marginal = sparse.csr_matrix((np.ones(num_x), (np.arange(num_x), last)), shape=(num_x, num_s))
-    bounded = torch.from_numpy(value + slack)
-    return RelaxedBound(float(bounded[roots[0]]), bounded[torch.from_numpy(roots)],
-                        torch.from_numpy(np.asarray(beliefs @ marginal)), bounded, slack)
+    starts = model.initial_belief.reshape(1, -1)
+    if extra_roots is not None:
+        starts = torch.cat([starts, extra_roots.reshape(-1, model.num_states)])
+    starts = _host(starts, torch.float64)
+    histories = _core.relaxation_histories(model.native, starts, memory)              # (X, memory + 1)
+    keys = [tuple(row) for row in histories.tolist()]
+    labels = np.array([[reveal(a, h) for h in keys] for a in range(model.num_actions)], dtype=np.int64)   # (A, X)
+    bound = _core.revealed_upper_bound(model.native, histories, labels, starts, rounding, max_beliefs)
+    return RelaxedBound(float(bound["upper"]), torch.from_numpy(bound["root_values"]),
+                        torch.from_numpy(bound["beliefs"]), torch.from_numpy(bound["values"]),
+                        float(bound["merge_slack"]))
