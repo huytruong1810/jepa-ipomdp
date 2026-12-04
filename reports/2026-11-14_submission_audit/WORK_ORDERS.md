@@ -353,6 +353,22 @@
 - **Migration** (user, 2026-12-02; plan approved the same day): the belief-tree search, the exact domains, solvers, bounds, the exact Wumpus planner and BA-POMCP move to Rust (`rust/`, module `ipomdp._core`); the networks stay in PyTorch. The user accepts fresh, deterministic numbers instead of bit-identity with the stored runs; the headline set is rerun (Tiger JEPA and decoder, the Wumpus held-out recipe with its references and baseline, E1's four arms, BA-POMCP C-r). The failed-remedy screens (C-a to C-n) stay recorded as run on the Python code. The user also said the work may not go to IJCAI 2027.
 - **Machine (user, 2026-12-02):** the GPU now belongs to the self-improving-agent project and the CPU and memory to ipomcp; jepa asks the user before any GPU use. The reruns therefore wait for the user's word.
 
+**Addendum 2026-12-04 14:30: migration phase 4 is in (`ab24e11`): the exact solver, its LPs, HSVI, the information relaxation, the policy graphs and the I-Tiger folds run in Rust, and the I-Tiger benchmark files are rebuilt beside the old ones. For the audit session: the old level-1 file's upper end lies 1.04e-5 below its proven bound; no printed number changes.**
+- **The folds** are the old ones bit for bit (digests 957782ffdac6d103 and 040365f4b6004495). The LPs now return a primal-dual certificate; HiGHS's answers held to 1e-7.
+- **Rebuilt files**, by the same recipe (`runs/benchmarks/rust/itiger_level{1,2}.pt`; `reports/2026-12-02_rust_migration/README.md`, phase 4, with the logs beside it):
+
+  | Level | Old file | Rebuilt file |
+  |---|---|---|
+  | 1 | [16.550986, 19.6692], 49,909 vectors | [16.552576, 19.66921038], 50,898 vectors |
+  | 2 | [13.26268325, 14.2574], 67,241 vectors | [13.26268325, 14.25737529], the old 67,241 vectors within 5.7e-13 |
+
+- **For you: the old upper ends were 4-decimal prints.** The old files stored the delay-2 relaxation bound as its 4-decimal print.
+  - Level 1: 19.6692 is 1.04e-5 below the proven 19.66921038, so strictly that upper end is not a proof.
+  - Level 2: 14.2574 is 2.5e-5 above the proven 14.25737529, which is valid.
+  - Every number E1's readouts print is unchanged at its precision (width 3.118). The new files store the full values, and the reruns use them.
+- **Speed on the CPU:** the level-1 file took 32 min in all (about 15.5 h before); level 2 took 21 min (about 7.1 h).
+- **One registered differential check failed, and its cause is found.** The unseeded level-1 HSVI searches of the two implementations part at an exact left-right tie at the fourth decision of trial 1 (margin 7.1e-15), and both are valid searches. The trajectories are identical on tie-free random POMDPs and on the level-2 fold over 1,000 trials (`compare_bounds.log`, `compare_hsvi.log`).
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).

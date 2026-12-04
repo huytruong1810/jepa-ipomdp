@@ -134,4 +134,27 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   - Rust unit tests: 39 passed, 21 of them phase 4's, including thread-count invariance of the HSVI kernels.
   - Fast suite: 356 passed, 2 skipped (CUDA only).
   - The slow CPU tests of the solver and the I-Tiger bounds: 4 passed in 20 s. The exact-model planner: 2 passed in 9.9 s.
-- **The I-Tiger benchmark files, rebuilt** (`rebuild_itiger_benchmarks.sh`, beside the files of 2026-11-23): this rebuild runs next. Its results will be added here.
+- **The I-Tiger benchmark files, rebuilt** (2026-12-04, on `ab24e11`).
+  - Script `rebuild_itiger_benchmarks.sh`; logs `itiger_level{1,2}_benchmark.log` and `itiger_level{1,2}_artifact.log`; files in `runs/benchmarks/rust/`, beside the files of 2026-11-23.
+  - The check is `check_itiger_benchmarks.py`, log `check_itiger_benchmarks.log`.
+  - The recipe is the old one: the relaxation at delays 0, 1 and 2, a seeded HSVI, then 1,000 unseeded HSVI trials whose vectors form the file, with the delay-2 bound as the upper end.
+  - The rebuild ran as one CPU unit: nice 19, 4 rayon threads, 54 min of wall time and 3.0 h of CPU time. ipomcp's 16-worker CPU queue ran throughout.
+
+  | | Level 1, 2026-11-23 | Level 1, Rust | Level 2, 2026-11-23 | Level 2, Rust |
+  |---|---|---|---|---|
+  | fold digest | 957782ffdac6d103 | equal | 040365f4b6004495 | equal |
+  | relaxation, delay 2: U(b0) | 19.6692 (4-decimal print) | 19.66921037717995 | 14.2574 (4-decimal print) | 14.257375293123703 |
+  | relaxation, delay 2: beliefs, time | 373,458, 1,803 s | 373,458, 55 s | 303,970, 1,002 s | 303,970, 50 s |
+  | seeded HSVI (40 and 60 trials): L, U, time | 16.2677, 19.9619, 1,180 s | the same to 4 decimals, 57 s | 13.2220, 14.4251, 740 s | the same to 4 decimals, 37 s |
+  | unseeded HSVI, 1,000 trials: L(b0), vectors | 16.550986, 49,909 | 16.552576, 50,898 | 13.2626832451401, 67,241 | the same to the last digit, 67,241 |
+  | unseeded HSVI, 1,000 trials: time | about 14.6 h (three launches) | 29 min | 6.6 h | 19 min |
+  | the file's bracket | [16.5510, 19.6692] | [16.5526, 19.66921] | [13.2627, 14.2574] | [13.2627, 14.25738] |
+
+  - **Level 2 reproduces the old search.** The two searches never part: the bounds and vector counts equal the old run's at every report. All 67,241 vectors agree within 5.7e-13, and their actions are equal.
+  - **Level 1 parts at the tie of trial 1.** Its lower end comes out higher by 0.0016. The two brackets overlap, as two proofs about one fold must.
+  - **The old files' upper ends were 4-decimal prints.** At level 1 the print, 19.6692, is 1.04e-5 below the proven bound 19.66921038. Strictly, that upper end is not a proof, though the gap is far below every printed number (the width stays 3.118). At level 2 the print, 14.2574, is 2.5e-5 above the proven 14.25737529, which is valid. The new files store the full values.
+  - **The reference agents of the old and new files** (the exact filter and the best lower-bound vector's action) play 512 development episodes (seed 12345, 100 steps).
+    - Level 1: both score 16.496 +- 1.302, and their returns differ in 1 episode.
+    - Level 2: both score 12.263 +- 1.220, and their returns are identical.
+  - **Memory.** The rebuild unit peaked at 2.2 GB of cgroup memory, page cache included; python-final's delay-2 relaxation took 4.5 to 5.8 GB. The HSVI runs held 0.63 to 0.67 GB, against 0.76 to 0.77 GB before.
+  - The reruns will use the new files.

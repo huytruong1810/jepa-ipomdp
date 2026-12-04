@@ -24,16 +24,18 @@
 #    - A bracket of 0.5 or less makes it the benchmark.
 #    - Otherwise the bracket is reported as it is, E1 claims "within the certified bracket", and the audit session
 #      decides how it enters the paper.
-# 5. Usage (CPU only, about 1 GB, nice 10):
+# 5. Usage (CPU only, under 2.2 GB, nice 19):
 #      uv run reports/2026-11-16_code_audit/itiger_benchmark.py --delays 0,1,2 --seed-delay 1 --trials 60
 #    - The defaults are conf/env/itiger.yaml's: j's controller extracted at 0.5 and certified at 0.05
-#      (interactive.py, section 6), which gives the 26-state fold. Delay 2 needs about 4.5 GB and 30 min, and its
-#      368,396 points are too many to seed the sawtooth, so HSVI is seeded with --seed-delay.
+#      (interactive.py, section 6), which gives the 26-state fold. Delay 2 takes about a minute on the Rust core
+#      (30 min and 4.5 GB with the numpy code of tag python-final), and its 373,458 points are too many to seed the
+#      sawtooth cheaply, so HSVI is seeded with --seed-delay. The whole run takes about 3 minutes (56 min before).
 #    - --lower-only skips the relaxation and runs unseeded HSVI for --trials trials, without corner backups (hsvi()'s
 #      trials). Its lower end tightens with the number of trials: a seeded run of 40 trials reached L = 16.27, and an
 #      earlier untracked run of about 1,000 trials reached 16.54.
 # 6. E1's Benchmark File (--artifact, with --lower-only):
-#    - E1 must not recompute the bracket per seed, because the delay-2 relaxation takes 30 min and 5.8 GB. The file
+#    - E1 must not recompute the bracket per seed: the two runs take about half an hour on the Rust core (about 15 h
+#      with the numpy code of tag python-final, whose delay-2 relaxation alone took 30 min and 5.8 GB). The file
 #      holds L, U, the lower-bound vectors and their actions, and the fold's digest
 #      (experiments/interactive_analysis.py). The analysis plays the reference agent (the best vector's action at the
 #      exact belief, value >= L) and checks the digest against the run's fold.
@@ -42,7 +44,8 @@
 #      value rounded to 4 decimals can lie up to 5e-5 below the proven bound (the files of 2026-11-23 took the rounded
 #      prints 19.6692 and 14.2574; reports/2026-12-02_rust_migration/README.md, phase 4, states how far they were).
 # 7. Checkpoint and Progress (--checkpoint, with --lower-only):
-#    - The 1,000 trials take most of a day (about 17 h on a busy machine), because a trial's cost grows with the stored
+#    - The 1,000 trials take 29 min at level 1 and 19 min at level 2 on the Rust core, on 4 threads of a busy machine.
+#      With the numpy code of tag python-final they took about 14.6 h and 6.6 h. A trial's cost grows with the stored
 #      vectors and points. --checkpoint names a file that holds the search after every --checkpoint-every trials
 #      (bounds.py, section 7). Running the same command again continues from it, and the result equals the
 #      uninterrupted run's, so append to the log (>>) when relaunching.

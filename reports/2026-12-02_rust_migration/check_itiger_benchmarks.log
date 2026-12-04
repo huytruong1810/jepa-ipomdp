@@ -1,0 +1,23 @@
+commit ab24e11; development simulator seed 12345, 512 episodes of 100 steps
+
+level 1: fold of 26 states, digest 957782ffdac6d103
+  old: runs/benchmarks/itiger_level1.pt: [16.55098553458817, 19.6692], width 3.118214, 49909 vectors; digest and L(b0) reproduced
+      source: lower: unseeded HSVI, 1000 trials, epsilon 0.5, commit 04be051; upper: information relaxation, delay 2 (itiger_benchmark.log, b083a8c)
+  new: runs/benchmarks/rust/itiger_level1.pt: [16.552576057309388, 19.66921037717995], width 3.116634, 50898 vectors; digest and L(b0) reproduced
+      source: lower: unseeded HSVI, 1000 trials, epsilon 0.5, commit ab24e11; upper: information relaxation, delay 2 (reports/2026-12-02_rust_migration/itiger_level1_benchmark.log, ab24e11)
+  b. overlap [16.552576, 19.669200]: yes; old U - new U -1.04e-05; new L - old L +0.001591
+  c. reference agent (old file): 16.496 +- 1.302 (its L(b0) 16.5510)
+  c. reference agent (new file): 16.496 +- 1.302 (its L(b0) 16.5526)
+     paired difference new - old: +0.001 +- 0.001; the returns differ in 1 of 512 episodes
+
+level 2: fold of 14 states, digest 040365f4b6004495
+  old: runs/benchmarks/itiger_level2.pt: [13.2626832451401, 14.2574], width 0.994717, 67241 vectors; digest and L(b0) reproduced
+      source: lower: unseeded HSVI, 1000 trials, epsilon 0.5, commit eebcf77; upper: information relaxation, delay 2 (itiger_level2_benchmark.log, 720c12d)
+  new: runs/benchmarks/rust/itiger_level2.pt: [13.2626832451401, 14.257375293123703], width 0.994692, 67241 vectors; digest and L(b0) reproduced
+      source: lower: unseeded HSVI, 1000 trials, epsilon 0.5, commit ab24e11; upper: information relaxation, delay 2 (reports/2026-12-02_rust_migration/itiger_level2_benchmark.log, ab24e11)
+  b. overlap [13.262683, 14.257375]: yes; old U - new U +2.47e-05; new L - old L +0.000000
+     the same number of vectors: largest difference 5.7e-13, actions equal
+  c. reference agent (old file): 12.263 +- 1.220 (its L(b0) 13.2627)
+  c. reference agent (new file): 12.263 +- 1.220 (its L(b0) 13.2627)
+     paired difference new - old: +0.000 +- 0.000; the returns differ in 0 of 512 episodes
+exit 0

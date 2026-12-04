@@ -1,0 +1,16 @@
+[13:52:21] commit ab24e11; args {'level': 2, 'bracket_epsilon': 0.05, 'controller_epsilon': 0.5, 'seed_delay': 1, 'delays': '0,1,2', 'trials': 60, 'epsilon': 0.5, 'max_beliefs': 1000000, 'lower_only': False, 'artifact': None, 'upper': None, 'upper_source': None, 'checkpoint': None, 'checkpoint_every': 10}
+[13:52:25] level 0 (i): bracket [8.2380, 8.2879], controller 17 nodes, exact value 8.2378
+[13:52:25] level 1 (j): the best declared controller is t2.restart_from_growl, 5 nodes, exact value 15.3567
+[13:52:25] level-2 fold: 14 states, 6 observations, digest 040365f4b6004495 (4s)
+[13:52:25] fast informed bound U(b0) = 92.2926
+[13:52:27] relaxation, delay 0: U(b0) = 15.0473 (full value 15.04734986202488; merge slack 1.0e-05), 16640 beliefs, corners [22.47, 24.29] (2s)
+[13:52:32] relaxation, delay 1: U(b0) = 14.5153 (full value 14.51526339818221; merge slack 1.0e-05), 43270 beliefs, corners [21.76, 23.79] (5s)
+[13:53:22] relaxation, delay 2: U(b0) = 14.2574 (full value 14.257375293123703; merge slack 1.9e-05), 303970 beliefs, corners [21.46, 23.54] (50s)
+[13:53:59] HSVI seeded with the delay-1 relaxation: L(b0) = 13.2220, U(b0) = 14.4251 after 60 trials (37s)
+[13:53:59] CERTIFIED BRACKET of V*(b0): [13.2220, 14.2574] (full values [13.222015586694187, 14.257375293123703]), width 1.0354; decision rule: report the bracket (width > 0.5)
+[13:54:17] estimate, threshold policy theta = 0.9: 12.202 +- 0.213 (Monte Carlo, not a bound)
+[13:54:17] estimate, threshold policy theta = 0.93: 12.440 +- 0.206 (Monte Carlo, not a bound)
+[13:54:17] estimate, threshold policy theta = 0.95: 12.978 +- 0.200 (Monte Carlo, not a bound)
+[13:54:17] estimate, threshold policy theta = 0.96: 13.003 +- 0.197 (Monte Carlo, not a bound)
+[13:54:17] estimate, threshold policy theta = 0.97: 6.174 +- 0.115 (Monte Carlo, not a bound)
+[13:54:17] total 116s
