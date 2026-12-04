@@ -60,22 +60,38 @@
 #      (the episodic Tiger of many BA-POMDP studies) would not have this bias. The EXPECTED_MDP rollout values every
 #      continuation by a policy that opens the right door, which removes it; the comparison reports both.
 #    - Removing that bias does not make the search exact. With the TRUE model (point-mass prior) and the EXPECTED_MDP
-#      rollout, the root decision is optimal at each of the six beliefs the optimal policy reaches (tests), yet over
-#      whole episodes the agent loses 6.22 +- 3.27 per episode to the optimal agent at 1,000 simulations (256 paired
-#      episodes of seed 11; a wrong door in 7% of them; reports/2026-10-19_eval_protocol/ba_pomcp_point_mass_check.log).
-#      The Monte Carlo averages of a search whose UCB constant explores almost uniformly are noisy enough that a door is
-#      sometimes opened on the wrong side, at a cost of about 110.
+#      rollout at 1,000 simulations, the root decision is the optimal action in most searches at each of the six
+#      beliefs the optimal policy reaches, not in all: at P(tiger left) 0.85 and 0.15 a door is opened in 5-8% of the
+#      searches, at 0.97 and 0.03 the agent listens in 3-6% (200 searches per belief and implementation;
+#      reports/2026-12-02_rust_migration/compare_ba_pomcp.log, check A; tests). Over whole episodes it loses
+#      6.22 +- 3.27 per episode to the optimal agent (256 paired episodes of seed 11, a wrong door in 7% of them;
+#      reports/2026-10-19_eval_protocol/ba_pomcp_point_mass_check.log, numpy implementation of tag python-final) and
+#      6.58 +- 1.66 on the Rust core's episodes of the same seed (compare_ba_pomcp.log, check E). The Monte Carlo
+#      averages of a search whose UCB constant explores almost uniformly are noisy enough that a door is sometimes
+#      opened on the wrong side, at a cost of about 110.
 #
 # 5. The Planning Horizon Is an Argument:
 #    - The paper's Tiger horizon is 20 steps. The protocol that compares this baseline with our agent fixes H; a
 #      search never plans past the steps left in the episode window (act's steps_left).
 #
 # 6. Reproducibility and Precision:
-#    - One seeded numpy Generator per agent draws every random number (particle draws, simulations, rollouts and the
-#      belief update). Counts and probabilities are float64.
+#    - One seeded random stream per agent draws every random number (particle draws, simulations, rollouts and the
+#      belief update): a keyed xoshiro256++ stream of the Rust core since 2026-12-04, a numpy Generator before (tag
+#      python-final). reseed() gives a copy of an agent its own stream. Counts and probabilities are float64.
+#
+# 7. The Rust Core (migration phase 5, 2026-12-04):
+#    - The agent, its particles, the search and the belief update run in rust/ipomdp-core/src/ba_pomcp.rs, statement
+#      for statement the numpy implementation of tag python-final; this module validates, converts and documents. A
+#      simulation reads its particle's counts plus its own increments instead of copying them (ba_pomcp.rs, section
+#      3), the rejection cap is counted per attempt instead of per batch of 4 K attempts (section 5), and the
+#      EXPECTED_MDP value iteration runs to MDP_TOLERANCE = 1e-10 in the sup norm with sums in index order (section 6).
+#    - Errors of the core (an impossible observation, a malformed state) raise ValueError.
+#    - BAPOMCPBatch acts and updates its agents on parallel threads (RAYON_NUM_THREADS); each agent owns its stream,
+#      so the results do not depend on the thread count.
+#    - The two implementations draw different random numbers, so they are compared in distribution
+#      (reports/2026-12-02_rust_migration/compare_ba_pomcp.py).
 # ==============================================================================
 
-import math
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -83,10 +99,8 @@ import numpy as np
 import torch
 from torch import Tensor
 
+from .. import _core
 from ..domain import FinitePOMDP
-
-# Value iteration of the EXPECTED_MDP rollout policy (section 4b) stops when the sup-norm change is below this.
-MDP_TOLERANCE = 1e-10
 
 
 class Rollout(StrEnum):
@@ -138,50 +152,19 @@ class DirichletPrior:
         return DirichletPrior(transition, self.observation.copy())
 
 
-class _Node:
-    """A history node of the search tree: visit counts, action values and children keyed by (action, observation)."""
-
-    __slots__ = ("visits", "action_visits", "values", "children")
-
-    def __init__(self, num_actions: int):
-        self.visits = 0
-        self.action_visits = [0] * num_actions
-        self.values = [0.0] * num_actions
-        self.children: dict[tuple[int, int], "_Node"] = {}
-
-
-def _draw(row: np.ndarray, u: float) -> int:
+def draw(row: np.ndarray, u: float) -> int:
     """
-    Index i of a count row with probability row[i] / sum(row), by inversion at u in [0, 1). The total and the running
-    sum are accumulated in the same order, so the running sum reaches the total exactly at the last positive entry and
-    a structural zero is never returned.
+    Index i of a count row with probability row[i] / sum(row), by inversion at u in [0, 1) (ba_pomcp.rs, section 4):
+    the running sum reaches the total exactly at the last positive entry, so a structural zero is never returned.
     """
-    values = row.tolist()
-    total, last_positive = 0.0, -1
-    for i, v in enumerate(values):
-        total += v
-        if v > 0.0:
-            last_positive = i
-    if last_positive < 0:
-        raise ValueError("a count row with a zero sum was sampled (section 2: every row has a positive sum).")
-    target, acc = u * total, 0.0
-    for i, v in enumerate(values):
-        acc += v
-        if target < acc:
-            return i
-    return last_positive          # u * total rounded up to the total itself: the top of the last positive interval
+    return _core.ba_pomcp_draw(np.ascontiguousarray(row, dtype=np.float64), float(u))
 
 
-def _draw_rows(rows: np.ndarray, u: np.ndarray) -> np.ndarray:
-    """_draw for a batch of count rows (n, k) at u (n,): the first index whose running sum exceeds u * total."""
-    cumulative = rows.cumsum(-1)
-    above = cumulative > u[:, None] * cumulative[:, -1:]
-    index = above.argmax(-1)
-    rounded = ~above.any(-1)                                   # u * total rounded up to the total (see _draw)
-    if rounded.any():
-        positive = rows[rounded] > 0.0
-        index[rounded] = rows.shape[-1] - 1 - positive[:, ::-1].argmax(-1)
-    return index
+def _host(array, dtype=np.float64) -> np.ndarray:
+    """A contiguous host array (a torch tensor or numpy array) for the Rust core."""
+    if isinstance(array, Tensor):
+        array = array.detach().cpu().numpy()
+    return np.ascontiguousarray(array, dtype=dtype)
 
 
 class BAPOMCPAgent:
@@ -197,161 +180,95 @@ class BAPOMCPAgent:
             num_simulations: Simulations per decision.
             horizon: Planning horizon H (section 5); c = H (max R - min R).
             rollout: The rollout policy (section 4b).
-            seed: Seed of the agent's generator (section 6).
+            seed: Seed of the agent's random stream (section 6).
             rejection_cap: Attempts per kept particle before the belief update raises (section 3).
         """
         num_a, num_s = model.reward.shape
         if prior.transition.shape != (num_a, num_s, num_s) or prior.observation.shape != (num_a, num_s,
                                                                                          model.num_observations):
             raise ValueError("the prior's shapes do not match the model's state, action and observation spaces.")
-        if num_particles < 1 or num_simulations < 1 or horizon < 1 or rejection_cap < 1:
-            raise ValueError("particles, simulations, horizon and rejection cap must be >= 1.")
-        self.num_actions, self.num_states, self.num_observations = num_a, num_s, model.num_observations
-        self.reward = model.reward.numpy().tolist()                      # R[a][s], known (section 2)
-        self.initial_belief = model.initial_belief.numpy()
-        self.discount = model.discount
-        self.num_particles, self.num_simulations, self.horizon = num_particles, num_simulations, horizon
-        self.exploration = horizon * float(model.reward.max() - model.reward.min())
-        self.rollout, self.rejection_cap = Rollout(rollout), rejection_cap
-        self._reward_table = model.reward.numpy()                       # (A, S), for the rollout MDP (section 4b)
-        self._rollout_policy: list[int] | None = None
-        self.rng = np.random.default_rng(seed)
-        self.transition_counts = np.broadcast_to(prior.transition, (num_particles, *prior.transition.shape)).copy()
-        self.observation_counts = np.broadcast_to(prior.observation, (num_particles, *prior.observation.shape)).copy()
-        self.states = self.rng.choice(num_s, size=num_particles, p=self.initial_belief)
-        self.root_values: list[float] | None = None                      # Q(root, a) of the last search
+        self._native = _core.BaPomcpAgent(_host(model.reward), _host(model.initial_belief), float(model.discount),
+                                          _host(prior.transition), _host(prior.observation), num_particles,
+                                          num_simulations, horizon, Rollout(rollout).value, seed, rejection_cap)
+
+    # -- what the agent holds ------------------------------------------------------------------------------------------
+    num_actions = property(lambda self: self._native.num_actions)
+    num_states = property(lambda self: self._native.num_states)
+    num_observations = property(lambda self: self._native.num_observations)
+    num_particles = property(lambda self: self._native.num_particles)
+    num_simulations = property(lambda self: self._native.num_simulations)
+    horizon = property(lambda self: self._native.horizon)
+    discount = property(lambda self: self._native.discount)
+    exploration = property(lambda self: self._native.exploration)
+    rejection_cap = property(lambda self: self._native.rejection_cap)
+    rollout = property(lambda self: Rollout(self._native.rollout))
+
+    @property
+    def states(self) -> np.ndarray:
+        """The particles' hidden states, int64 (K,) (a copy)."""
+        return self._native.states
+
+    @property
+    def transition_counts(self) -> np.ndarray:
+        """The particles' transition counts, float64 (K, A, S, S) (a copy)."""
+        return self._native.transition_counts
+
+    @property
+    def observation_counts(self) -> np.ndarray:
+        """The particles' observation counts, float64 (K, A, S, Z) (a copy)."""
+        return self._native.observation_counts
+
+    @property
+    def root_values(self) -> list[float] | None:
+        """Q(root, a) of the last search, None before the first."""
+        return self._native.root_values
+
+    def reseed(self, seed: int) -> None:
+        """A fresh random stream (section 6): every evaluation copy of one learned agent gets its own."""
+        self._native.reseed(seed)
 
     # -- episodes and beliefs (section 3) --------------------------------------------------------------------------
     def redraw_states(self, belief: np.ndarray) -> None:
         """Redraws every particle's hidden state from `belief` (S,), keeping its counts: b0 at an episode start."""
-        self.states = self.rng.choice(self.num_states, size=self.num_particles, p=belief)
+        self._native.redraw_states(_host(belief))
 
     def begin_episode(self) -> None:
         """A new game: counts carry over, hidden states restart from b0 (section 3)."""
-        self.redraw_states(self.initial_belief)
+        self._native.begin_episode()
 
     def update(self, action: int, observation: int) -> None:
         """Rejection-sampling update of the particles after the real step (action, observation) (section 3)."""
-        kept = 0
-        states = np.empty(self.num_particles, dtype=np.int64)
-        transition = np.empty_like(self.transition_counts)
-        observation_counts = np.empty_like(self.observation_counts)
-        attempts, limit, batch = 0, self.rejection_cap * self.num_particles, 4 * self.num_particles
-        while kept < self.num_particles:
-            if attempts >= limit:
-                raise RuntimeError(f"rejection sampling kept {kept} of {self.num_particles} particles in {attempts} "
-                                   f"attempts: the particles' counts make observation {observation} near impossible.")
-            parents = self.rng.integers(self.num_particles, size=batch)
-            source = self.states[parents]
-            successor = _draw_rows(self.transition_counts[parents, action, source], self.rng.random(batch))
-            emitted = _draw_rows(self.observation_counts[parents, action, successor], self.rng.random(batch))
-            attempts += batch
-            match = np.flatnonzero(emitted == observation)[:self.num_particles - kept]
-            if match.size == 0:
-                continue
-            index = np.arange(kept, kept + match.size)
-            states[index] = successor[match]
-            transition[index] = self.transition_counts[parents[match]]
-            observation_counts[index] = self.observation_counts[parents[match]]
-            transition[index, action, source[match], successor[match]] += 1.0
-            observation_counts[index, action, successor[match], observation] += 1.0
-            kept += match.size
-        self.states, self.transition_counts, self.observation_counts = states, transition, observation_counts
+        self._native.update(int(action), int(observation))
 
     def expected_dynamics(self) -> tuple[np.ndarray, np.ndarray]:
         """The particle average of the expected dynamics (paper, Eq. 1): T (A, S, S) and O (A, S, Z)."""
-        transition = self.transition_counts / self.transition_counts.sum(-1, keepdims=True)
-        observation = self.observation_counts / self.observation_counts.sum(-1, keepdims=True)
-        return transition.mean(0), observation.mean(0)
+        return self._native.expected_dynamics()
 
     # -- search (section 4) ------------------------------------------------------------------------------------------
     def act(self, steps_left: int) -> int:
         """Plans from the current particles with num_simulations simulations and returns argmax_a Q(root, a)."""
-        if steps_left < 1:
-            raise ValueError(f"act() needs at least one step left, got {steps_left}.")
-        depth_limit = min(self.horizon, steps_left)
-        if self.rollout is Rollout.EXPECTED_MDP:
-            self._rollout_policy = self.expected_mdp_policy()
-        root = _Node(self.num_actions)
-        for _ in range(self.num_simulations):
-            i = int(self.rng.integers(self.num_particles))
-            self._simulate(int(self.states[i]), self.transition_counts[i].copy(), self.observation_counts[i].copy(),
-                           root, 0, depth_limit)
-        self.root_values = list(root.values)
-        best, best_value = 0, -math.inf
-        for a in range(self.num_actions):
-            if root.action_visits[a] > 0 and root.values[a] > best_value:
-                best, best_value = a, root.values[a]
-        return best
-
-    def _select(self, node: _Node) -> int:
-        for a in range(self.num_actions):
-            if node.action_visits[a] == 0:
-                return a
-        log_visits = math.log(node.visits + 1)
-        best, best_score = 0, -math.inf
-        for a in range(self.num_actions):
-            score = node.values[a] + self.exploration * math.sqrt(log_visits / node.action_visits[a])
-            if score > best_score:
-                best, best_score = a, score
-        return best
-
-    def _step(self, state: int, action: int, transition: np.ndarray, observation: np.ndarray) -> tuple[int, int]:
-        """One BA-POMDP step on the given counts, which it increments (section 2)."""
-        successor = _draw(transition[action, state], self.rng.random())
-        emitted = _draw(observation[action, successor], self.rng.random())
-        transition[action, state, successor] += 1.0
-        observation[action, successor, emitted] += 1.0
-        return successor, emitted
-
-    def _simulate(self, state: int, transition: np.ndarray, observation: np.ndarray, node: _Node, depth: int,
-                  depth_limit: int) -> float:
-        if depth >= depth_limit:
-            return 0.0
-        action = self._select(node)
-        reward = self.reward[action][state]
-        successor, emitted = self._step(state, action, transition, observation)
-        child = node.children.get((action, emitted))
-        if child is None:
-            node.children[(action, emitted)] = _Node(self.num_actions)
-            future = self._rollout(successor, transition, observation, depth + 1, depth_limit)
-        else:
-            future = self._simulate(successor, transition, observation, child, depth + 1, depth_limit)
-        total = reward + self.discount * future
-        node.visits += 1
-        node.action_visits[action] += 1
-        node.values[action] += (total - node.values[action]) / node.action_visits[action]
-        return total
+        return self._native.act(int(steps_left))
 
     def expected_mdp_policy(self) -> list[int]:
-        """
-        The optimal policy of the MDP of the posterior-mean dynamics with the known reward (section 4b), by value
-        iteration to MDP_TOLERANCE in the sup norm; the first maximising action per state.
-        """
-        transition, _ = self.expected_dynamics()                                       # (A, S, S)
-        value = np.zeros(self.num_states)
-        while True:
-            q = self._reward_table + self.discount * transition @ value                # (A, S)
-            nxt = q.max(axis=0)
-            if np.abs(nxt - value).max() < MDP_TOLERANCE:
-                return q.argmax(axis=0).tolist()
-            value = nxt
+        """The optimal policy of the posterior-mean MDP with the known reward (section 4b), first maximiser per state."""
+        return self._native.expected_mdp_policy()
 
-    def _rollout(self, state: int, transition: np.ndarray, observation: np.ndarray, depth: int, depth_limit: int) -> float:
-        total, weight = 0.0, 1.0
-        policy = self._rollout_policy if self.rollout is Rollout.EXPECTED_MDP else None
-        for _ in range(depth, depth_limit):
-            action = int(self.rng.integers(self.num_actions)) if policy is None else policy[state]
-            total += weight * self.reward[action][state]
-            state, _ = self._step(state, action, transition, observation)
-            weight *= self.discount
-        return total
+    # -- checkpoints (pickle and copy.deepcopy go through these) ----------------------------------------------------
+    def __getstate__(self) -> dict:
+        return {"native": self._native.state()}
+
+    def __setstate__(self, state: dict) -> None:
+        if "native" not in state:
+            raise ValueError("this pickle holds an agent of the numpy implementation of tag python-final, which the "
+                             "Rust core does not continue (section 7): rerun the campaign that stored it.")
+        self._native = _core.BaPomcpAgent.from_state(state["native"])
 
 
 class BAPOMCPBatch:
     """
     B independent BA-POMCP learners behind the batched Agent protocol (training/rollout.py), one per row of a
-    BatchedPOMDPEnv. Each row's learner keeps its own particles, counts and generator.
+    BatchedPOMDPEnv. Each row's learner keeps its own particles, counts and stream; the rows act and update on
+    parallel threads (section 7).
     """
 
     def __init__(self, agents: list[BAPOMCPAgent], episode_length: int):
@@ -369,9 +286,9 @@ class BAPOMCPBatch:
 
     def act(self) -> Tensor:
         steps_left = self.episode_length - self.step
-        return torch.tensor([agent.act(steps_left) for agent in self.agents], dtype=torch.int64)
+        return torch.tensor(_core.ba_pomcp_act_all([agent._native for agent in self.agents], steps_left),
+                            dtype=torch.int64)
 
     def update(self, action: Tensor, observation: Tensor) -> None:
-        for agent, a, o in zip(self.agents, action.tolist(), observation.tolist()):
-            agent.update(a, o)
+        _core.ba_pomcp_update_all([agent._native for agent in self.agents], action.tolist(), observation.tolist())
         self.step += 1

@@ -21,7 +21,8 @@
 #             the vectors active at the two beliefs; section 5 of that module);
 #      C-s.6  wall-clock and peak memory per seed.
 #    `compare` reads C-s.5: the per-seed difference of two arms on the same training seeds and the same episodes.
-#    C-s.2 (BA-POMCP on its 256 paired episodes) is read by itiger_paired_episodes.py readout.
+#    C-s.2 (BA-POMCP on its 256 paired episodes) is read by paired_episodes.py readout (itiger_paired_episodes.py on
+#    the numpy tree of tag python-final, which read the first campaign's arms).
 #
 # 2. The Reference Agent Is Not the Optimum:
 #    - The fold has no exact solution. The reference agent plays the action of the best lower-bound vector at the
@@ -43,9 +44,12 @@
 #
 # 5. Usage (CPU only, from the repository root; each arm is read ONCE, after its ten seeds):
 #      uv run python reports/2026-10-19_eval_protocol/e1_readout.py arm runs/sweeps/itiger_l1_jepa \
-#          --benchmark runs/benchmarks/itiger_level1.pt > runs/itiger/e1/itiger_l1_jepa/readout.log
+#          --benchmark runs/benchmarks/rust/itiger_level1.pt > runs/itiger/e1/itiger_l1_jepa/readout.log
 #      uv run python reports/2026-10-19_eval_protocol/e1_readout.py compare runs/sweeps/itiger_l1_decoder \
-#          runs/sweeps/itiger_l1_jepa --benchmark runs/benchmarks/itiger_level1.pt
+#          runs/sweeps/itiger_l1_jepa --benchmark runs/benchmarks/rust/itiger_level1.pt
+#    - The benchmark files of runs/benchmarks/rust/ were rebuilt on the Rust core (migration phase 4); the first
+#      campaign's arms were analysed and read against runs/benchmarks/itiger_level<l>.pt. A report analysed against one
+#      file is refused with the other (section 4).
 #    - `arm` also writes every printed statistic to <sweep>/e1_readout.json, for the ledger's ids.
 # ==============================================================================
 

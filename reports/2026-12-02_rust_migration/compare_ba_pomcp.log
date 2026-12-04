@@ -1,0 +1,38 @@
+commit cb45ec9 (plus the working tree); seeds A 200, B 200, C 100, D 100 per implementation
+== probe: this tree
+   9 s
+== probe: python-final
+   136 s
+== python-final (/tmp/tmpkmx4p2n6/src/ipomdp/__init__.py) against this tree (/home/andyj1810/projects/jepa_ipomdp/src/ipomdp/__init__.py)
+  PASS A. Tiger, point mass, P(left) 0.5: action shares 1.000/0.000/0.000 (python-final) vs 1.000/0.000/0.000 (Rust); mean root Q 20.42/-20.94/-21.55 vs 20.23/-21.46/-21.41; largest |z| 1.06
+  PASS A. Tiger, point mass, P(left) 0.85: action shares 0.920/0.000/0.080 (python-final) vs 0.940/0.000/0.060 (Rust); mean root Q 20.39/-55.36/14.60 vs 20.37/-55.64/13.67; largest |z| 2.57
+  PASS A. Tiger, point mass, P(left) 0.15: action shares 0.920/0.080/0.000 (python-final) vs 0.950/0.050/0.000 (Rust); mean root Q 20.24/14.22/-56.14 vs 20.37/14.58/-56.00; largest |z| 1.22
+  PASS A. Tiger, point mass, P(left) 0.97: action shares 0.040/0.000/0.960 (python-final) vs 0.030/0.000/0.970 (Rust); mean root Q 19.47/-67.30/25.94 vs 19.74/-67.73/26.43; largest |z| 1.68
+  PASS A. Tiger, point mass, P(left) 0.03: action shares 0.060/0.940/0.000 (python-final) vs 0.055/0.945/0.000 (Rust); mean root Q 20.10/26.30/-67.42 vs 20.09/26.61/-67.09; largest |z| 1.04
+  PASS A. Tiger, point mass, P(left) 0.9999: action shares 0.000/0.000/1.000 (python-final) vs 0.000/0.000/1.000 (Rust); mean root Q 19.69/-70.46/29.94 vs 19.45/-70.30/29.37; largest |z| 2.00
+  PASS B. Tiger, paper prior, b0, expected_mdp: action shares 1.000/0.000/0.000 (python-final) vs 1.000/0.000/0.000 (Rust); mean root Q 18.27/-22.06/-22.59 vs 18.38/-21.90/-22.35; largest |z| 0.52
+  PASS B. Tiger, paper prior, b0, uniform: action shares 1.000/0.000/0.000 (python-final) vs 1.000/0.000/0.000 (Rust); mean root Q -354.11/-398.33/-398.99 vs -352.86/-399.08/-399.22; largest |z| 1.92
+  PASS C. Tiger, three (LISTEN, GROWL_LEFT) updates: share on TIGER_LEFT 0.7760 vs 0.7766 (z -0.24; the exact posterior is 7/9 = 0.7778)
+  PASS C. I-Tiger, main prior, one (LISTEN, GROWL_LEFT|SILENCE) update: the share of particles on each of the 26 states reached; largest |z| 2.83
+  PASS D. I-Tiger level 1, main prior, b0: action shares 1.000/0.000/0.000 (python-final) vs 1.000/0.000/0.000 (Rust); mean root Q 56.20/15.93/16.04 vs 56.02/16.17/15.42; largest |z| 1.02
+  PASS D. I-Tiger level 1, known_t prior, b0: action shares 1.000/0.000/0.000 (python-final) vs 1.000/0.000/0.000 (Rust); mean root Q 55.89/15.22/15.81 vs 56.46/16.27/16.33; largest |z| 1.87
+  PASS E. point-mass episodes, 256 x 100 steps at 1,000 simulations: gap (BA-POMCP - optimal) -6.58 +- 1.66 (Rust; 20 episodes lose more than 50) against the logged -6.22 +- 3.27 (python-final, other episodes); z -0.10
+     F. the 256 agents' play took 22 s on RAYON_NUM_THREADS=4 (0.87 ms per decision)
+     F. seconds per call (python-final / Rust, one agent):
+        tiger decision, point mass, p 0.5: 0.0615 / 0.0025 (x25)
+        tiger decision, point mass, p 0.85: 0.0601 / 0.0024 (x25)
+        tiger decision, point mass, p 0.15: 0.0552 / 0.0026 (x21)
+        tiger decision, point mass, p 0.97: 0.0585 / 0.0026 (x22)
+        tiger decision, point mass, p 0.03: 0.0597 / 0.0028 (x22)
+        tiger decision, point mass, p 0.9999: 0.0592 / 0.0027 (x22)
+        tiger decision, paper prior, expected_mdp: 0.0632 / 0.0029 (x22)
+        tiger decision, paper prior, uniform: 0.0751 / 0.0030 (x25)
+        tiger update, 2000 particles: 0.0013 / 0.0002 (x7)
+        I-Tiger update, 1000 particles: 0.0150 / 0.0033 (x5)
+        I-Tiger decision, main prior: 0.1137 / 0.0076 (x15)
+        I-Tiger decision, known_t prior: 0.1096 / 0.0076 (x14)
+
+ALL PASS
+exit 0
+
+[exited with code 0]

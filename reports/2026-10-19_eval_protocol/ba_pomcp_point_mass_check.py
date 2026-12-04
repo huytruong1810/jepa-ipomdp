@@ -25,6 +25,13 @@
 #      CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 nice -n 19 uv run python reports/2026-10-19_eval_protocol/ba_pomcp_point_mass_check.py 4 \
 #          > reports/2026-10-19_eval_protocol/ba_pomcp_point_mass_check.log
 #    - The argument is the number of worker processes (at most 8).
+#
+# 4. The Log Is of the Numpy Implementation:
+#    - ba_pomcp_point_mass_check.log was written by the numpy BA-POMCP and the torch simulator of tag python-final; run
+#      the script on that tag to reproduce it. On this tree (the Rust core since migration phase 5) the simulator and
+#      the agents draw other numbers from the same seeds, so a run gives new numbers. The Rust core's point-mass
+#      episodes were checked against this log in distribution (reports/2026-12-02_rust_migration/compare_ba_pomcp.py,
+#      check E: -6.58 +- 1.66 against the logged -6.22 +- 3.27).
 # ==============================================================================
 
 import math

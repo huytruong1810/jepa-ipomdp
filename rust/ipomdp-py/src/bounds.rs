@@ -20,7 +20,7 @@ use ipomdp_core::policy_graph::{self as pg, PolicyGraph};
 use ipomdp_core::relaxation;
 use ipomdp_core::solver::{self, AlphaSet, SeedBeliefs};
 use numpy::ndarray::{Array2, Array4};
-use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray4, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArrayDyn,
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArrayDyn,
             PyUntypedArrayMethods};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};

@@ -19,9 +19,10 @@
 // 6. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
 //    the shared machine the queue stages set it (runs/week/STAGE_TEMPLATE.sh).
 // 7. The solver, HSVI, the information relaxation, the policy graphs and the two-agent folds are bound in bounds.rs
-//    (migration phase 4).
+//    (migration phase 4); Bayes-adaptive POMCP in ba_pomcp.rs (phase 5).
 // ==============================================================================
 
+mod ba_pomcp;
 mod bounds;
 
 use ipomdp_core::env::BatchedEnv;
@@ -558,5 +559,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(wumpus_step, m)?)?;
     m.add_function(wrap_pyfunction!(wumpus_full_information_values, m)?)?;
     bounds::register(m)?;
+    ba_pomcp::register(m)?;
     Ok(())
 }

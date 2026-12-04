@@ -182,3 +182,50 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   | 180.5 | 112 | 30.8 | 16.4 |
 
   The I-Tiger analysis makes two calls per seed, so the span bounds take about 33 s per seed, against about 3.7 min with the per-set calls before the tiles. (The 112 s figure is one timing of the same inputs' shapes on the parent commit, `3ec7d4f`.)
+
+### BA-POMCP
+
+- **What changed.**
+  - `rust/ipomdp-core/src/ba_pomcp.rs` holds the agent: its particles, the search (UCB1, one node per simulation, the UNIFORM or EXPECTED_MDP rollout), the rejection-sampling belief update and the expected-model value iteration. It follows the numpy implementation of python-final statement for statement. `baselines/ba_pomcp.py` now only validates, converts and documents.
+  - Three deliberate differences (module header, section 7):
+    - A simulation reads its particle's counts plus its own increments, in the order it made them, instead of copying 2,496 numbers per step on the level-1 fold. The sums are the same floating-point sums.
+    - The rejection cap is counted per attempt (rejection_cap x K attempts) instead of before each batch of 4 K. It is a fail-loud guard that no campaign reached.
+    - The EXPECTED_MDP value iteration sums in index order (same tolerance, 1e-10), so a rollout policy can differ from python-final's only at an exact tie.
+  - `BAPOMCPBatch` acts and updates its agents on rayon threads. Each agent owns a keyed stream, so the results do not depend on the thread count (tested with 1 and 3 threads).
+  - Agents pickle and deep-copy through the Rust state, random stream included, and continue exactly. A python-final pickle is refused.
+- **Against python-final, in distribution** (`compare_ba_pomcp.py`, log `compare_ba_pomcp.log`). The two implementations draw different random numbers, so the check runs independent agents in each and compares every statistic by a z score (tolerance 5).
+
+  | Check | Agents per implementation | Statistics | Largest \|z\| |
+  |---|---|---|---|
+  | A. Tiger, point-mass prior, root decision at six beliefs | 200 per belief | action shares, mean root Q | 2.57 |
+  | B. Tiger, the paper's prior, root decision at b0, both rollouts | 200 per rollout | action shares, mean root Q | 1.92 |
+  | C. Tiger, three left growls, 2,000 particles: share on TIGER_LEFT | 100 | 0.7760 / 0.7766 (exact posterior 7/9 = 0.7778) | 0.24 |
+  | C. Level-1 I-Tiger, C-r's main prior, one update: share on each of the 26 states | 100 | 26 shares | 2.83 |
+  | D. Level-1 I-Tiger, main and known_t priors, root decision at b0 | 100 per prior | action shares, mean root Q | 1.87 |
+  | E. 256 point-mass episodes of 100 steps, gap to the optimal agent (this tree only) | 256 | -6.58 +- 1.66 against python-final's logged -6.22 +- 3.27 | 0.10 |
+
+  - **The point-mass search is noisy in both implementations.** At 1,000 simulations a door is opened in 5-8% of the searches at P(tiger left) 0.85 and 0.15, and the agent listens in 3-6% at 0.97 and 0.03. The unit test asserted the optimal action for three seeds per belief: python-final's streams passed it, and one seed of the Rust streams failed it. It now asserts a significant majority over 60 agents (the share less 5 standard errors above 1/2).
+- **Seconds per call, one agent** (CPU; python-final on one numpy thread, Rust on one thread):
+
+  | Call | python-final | Rust | Speed-up |
+  |---|---|---|---|
+  | Tiger decision, 1,000 simulations, 1,000 particles (six beliefs, two priors) | 0.055 to 0.075 | 0.0024 to 0.0030 | x21 to x25 |
+  | Tiger update, 2,000 particles | 0.0013 | 0.0002 | x7 |
+  | Level-1 I-Tiger decision, main / known_t prior | 0.114 / 0.110 | 0.0076 / 0.0076 | x15 / x14 |
+  | Level-1 I-Tiger update, 1,000 particles | 0.0150 | 0.0033 | x5 |
+
+  A batch of 256 point-mass agents on 4 threads took 22 s for 25,600 decisions and updates (0.87 ms per decision).
+
+### The C-r campaign and the paired episodes, ported
+
+- **`ba_pomcp_baseline.py` (C-r)** keeps its method, arms, seed streams and quantities. It now writes to `runs/baselines/ba_pomcp_rust/` and reads the rebuilt benchmark file `runs/benchmarks/rust/itiger_level1.pt`; the first campaign's files in `runs/baselines/ba_pomcp/` stay the record of the numpy implementation (its pickled agents are refused). An evaluation copy is a deep copy of the learned agent with its own stream; a chunk's 32 agents act on parallel threads; every worker of `parallel` runs on one rayon thread, at most 4 workers.
+- **`paired_episodes.py`** replaces `itiger_paired_episodes.py` (C-s.2) and serves both domains: it plays a sweep's greedy learned planner on C-r's 256 episodes against the exact optimal agent (Tiger) or a benchmark file's reference agent (I-Tiger). Its readout computes BA-POMCP minus ours from the campaign's own evaluation files, so the Tiger comparison no longer reads C-q.3's log of the numpy tree.
+- **Smoke runs** (one thread, nice 19):
+
+  | Step | Measured | Before |
+  |---|---|---|
+  | C-r, seconds per decision from b0 (100 decisions per arm; the simulator step and the update included) | Tiger 0.000 to 0.003; I-Tiger 0.012 to 0.013 | I-Tiger learning about 0.31 (6,135 to 6,322 s per run) |
+  | C-r, the smoke's projection per arm (10 runs x 456 episodes) | Tiger 0.0 to 0.4 CPU-hours; I-Tiger 1.5 to 1.6 | the I-Tiger campaign took about 41 h on 4 workers |
+  | Paired episodes, one Tiger seed (256 x 100 steps at N = 50, model build included; development seed 12345 on copies of two stored runs) | 61 s, 0.8 GB | not timed on Tiger (C-q.3 played these episodes in its budget sweep) |
+
+  The projection of the whole C-r campaign is about 4 CPU-hours, about an hour on 4 workers; the campaign itself will measure it.

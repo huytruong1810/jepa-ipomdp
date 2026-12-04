@@ -43,23 +43,43 @@
 #      exists, so an interrupted campaign continues where it stopped (`parallel`).
 #    - Seeds (training/seeding.py, stream_seed of the domain's base): the learning simulator of run r is stream 100 + r
 #      and its agent stream 200 + r, the same for every arm (the arms of run r learn on the same episodes); the copy
-#      playing evaluation row i is stream 10,000 + 1,000 r + i.
+#      playing evaluation row i is reseeded with stream 10,000 + 1,000 r + i.
 #
 # 6. Readout (`readout`, once per domain after every job; PROTOCOL.md, C-r):
 #    - Tiger: per arm the per-run paired gap to the exact optimal agent (argmax Q* of the certified solution) on the 256
 #      episodes, Student-t 95% over the 10 runs, per-run values beside it; BA-POMCP minus ours by Welch's two-sample t on
-#      the per-run against the per-seed gaps, ours being the C-q.3 per-seed gaps at N = 50 (the same episodes and the same
-#      optimal agent; reports/2026-11-16_code_audit/learned_planner_budget.log). Learning curves against environment
-#      steps beside ours (the greedy evaluations in runs/sweeps/polyak/seed*/main.log, 6,400 steps per collection).
-#    - Interactive Tiger: per arm the per-run paired gap to the reference agent of runs/benchmarks/itiger_level1.pt
+#      the per-run against the per-seed gaps, ours being the per-seed gaps of a Tiger sweep's learned planner at its
+#      trained budget (N = 50) on the same episodes against the same optimal agent (section 8). Learning curves against
+#      environment steps beside ours (the greedy evaluations in that sweep's seed*/main.log, 6,400 steps per collection).
+#    - Interactive Tiger: per arm the per-run paired gap to the reference agent of the benchmark file
 #      (experiments/interactive_analysis.py: exact filter, best lower-bound vector's action, value >= L), Student-t over
-#      the runs, and the arm's mean return against the certified bracket [L, U].
+#      the runs, and the arm's mean return against the certified bracket [L, U]. BA-POMCP minus ours is printed by
+#      paired_episodes.py readout (C-s.2), from these runs' files.
 #
-# 7. Use (from the repository root; CPU only, at most 8 workers at nice 19):
+# 7. Use (from the repository root; CPU only, nice 19; every worker is one process on one rayon thread):
 #      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py prepare            # I-Tiger fold, once
-#      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py smoke  --domain itiger
-#      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py parallel --domain tiger --workers 8
-#      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py readout --domain tiger
+#      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py smoke  --domain itiger --decisions 20
+#      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py parallel --domain tiger --workers 4
+#      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py readout --domain tiger \
+#          --ours-sweep runs/sweeps/<tiger sweep> --ours-seeds 0,1,2,3,4,5,6,7,8,9
+#      uv run python reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py readout --domain itiger
+#
+# 8. On the Rust Core (migration phase 5, 2026-12-04; src/ipomdp/baselines/ba_pomcp.py, section 7):
+#    - The first campaign (2026-11-21 to 11-23, commit 5609947; logs ba_pomcp_{tiger,itiger}_{campaign,readout}.log)
+#      ran the numpy BA-POMCP of tag python-final. Its files in runs/baselines/ba_pomcp/ stay the record of that
+#      campaign; its pickled agents are numpy objects, which the Rust agent refuses. This script now writes to
+#      runs/baselines/ba_pomcp_rust/ and reads the I-Tiger benchmark file rebuilt on the Rust core
+#      (runs/benchmarks/rust/itiger_level1.pt). The method, the arms, the seeds' streams and the quantities are those
+#      of sections 1-6. The simulator draws other episodes from the same seeds since migration phase 2, and the agents
+#      draw from keyed streams, so the numbers are new.
+#    - An evaluation copy is copy.deepcopy of the learned agent, reseeded with its stream (section 5). The chunk's
+#      agents act and update on parallel threads within one job (BAPOMCPBatch); the other rows listen (section 4).
+#    - "Ours" on Tiger is read from the per-seed files that paired_episodes.py play writes for a Tiger sweep (the
+#      learned planner at the run's own budget with the analysis's greedy settings, the same 256 episodes and the same
+#      optimal agent; --ours-sweep names the sweep). The first campaign read C-q.3's committed log
+#      (reports/2026-11-16_code_audit/learned_planner_budget.log), a record of runs of the numpy tree.
+#    - Every worker of `parallel` runs with RAYON_NUM_THREADS=1, so k workers use k cores (the machine's sharing
+#      rules allow 4 without telling the other projects).
 # ==============================================================================
 
 import argparse
@@ -88,8 +108,8 @@ from ipomdp.experiments.interactive_analysis import (InteractiveBenchmark, fold_
 from ipomdp.training.seeding import stream_seed
 
 CPU = torch.device("cpu")
-OUT = Path("runs/baselines/ba_pomcp")
-BENCHMARK = Path("runs/benchmarks/itiger_level1.pt")
+OUT = Path("runs/baselines/ba_pomcp_rust")                                  # section 8
+BENCHMARK = Path("runs/benchmarks/rust/itiger_level1.pt")
 FOLD_CACHE = OUT / "itiger_fold.pt"
 BASE = {"tiger": 20261120, "itiger": 20261121}
 RUNS, LEARN_EPISODES, STEPS = 10, 200, 100
@@ -98,7 +118,7 @@ PARTICLES, HORIZON, REJECTION_CAP = 1000, 20, 1000
 HIGH_CONFIDENCE = 1e6                              # counts per row of a "known" table
 ORIENTED_TOTAL, ORIENTED_WEIGHT = 8.0, 5.0 / 14.0   # section 2
 LISTEN = int(TigerAction.LISTEN)
-OURS_LOG = Path("reports/2026-11-16_code_audit/learned_planner_budget.log")
+PAIRED = f"paired_seed{EVAL_SEED}.npz"                                      # paired_episodes.py play, per seed
 
 
 @dataclass(frozen=True)
@@ -189,17 +209,25 @@ def learn(domain: str, arm_name: str, run: int) -> None:
                 peak_rss_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
 
 
-class _ListenAgent:
-    """The rows outside a chunk (section 4): they listen and are not scored."""
+class _ChunkBatch:
+    """
+    The batched Agent protocol over all EVAL_EPISODES rows (section 4): the chunk's rows are BA-POMCP copies (acting
+    and updating on parallel threads), every other row listens and is not scored.
+    """
 
-    def act(self, steps_left: int) -> int:
-        return LISTEN
+    def __init__(self, agents: list[BAPOMCPAgent], rows: range):
+        self.batch, self.rows = BAPOMCPBatch(agents, STEPS), list(rows)
 
-    def begin_episode(self) -> None:
-        pass
+    def reset(self, initial_observation) -> None:
+        self.batch.reset(initial_observation)
 
-    def update(self, action: int, observation: int) -> None:
-        pass
+    def act(self) -> torch.Tensor:
+        action = torch.full((EVAL_EPISODES,), LISTEN, dtype=torch.int64)
+        action[self.rows] = self.batch.act()
+        return action
+
+    def update(self, action: torch.Tensor, observation: torch.Tensor) -> None:
+        self.batch.update(action[self.rows], observation[self.rows])
 
 
 def evaluate(domain: str, arm_name: str, run: int, chunk: int) -> None:
@@ -208,14 +236,11 @@ def evaluate(domain: str, arm_name: str, run: int, chunk: int) -> None:
         learned = pickle.load(handle)
     rows = range(chunk * CHUNK, (chunk + 1) * CHUNK)
     agents = []
-    for row in range(EVAL_EPISODES):
-        if row in rows:
-            agent = copy.deepcopy(learned)
-            agent.rng = np.random.default_rng(stream_seed(base, 10_000 + 1_000 * run + row))
-            agents.append(agent)
-        else:
-            agents.append(_ListenAgent())
-    batch = BAPOMCPBatch(agents, STEPS)
+    for row in rows:
+        agent = copy.deepcopy(learned)
+        agent.reseed(stream_seed(base, 10_000 + 1_000 * run + row))                # section 5
+        agents.append(agent)
+    batch = _ChunkBatch(agents, rows)
     env = BatchedPOMDPEnv(model, EVAL_EPISODES, STEPS, EVAL_SEED, CPU)
     env.reset()
     batch.reset(None)
@@ -248,6 +273,7 @@ def jobs(domain: str, parts: str) -> list[tuple[str, str, int, str]]:
 
 
 def parallel(domain: str, workers: int) -> None:
+    os.environ["RAYON_NUM_THREADS"] = "1"                   # section 8: inherited by the spawned workers
     with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn")) as pool:
         for parts in ("learn", "eval"):
             for line in pool.map(run_job, [j for j in jobs(domain, parts) if not job_path(*j).exists()]):
@@ -350,40 +376,44 @@ class _ExactGreedy:
         self.state = belief_update(self.model, self.state, action, observation)
 
 
-def _ours_tiger() -> np.ndarray:
-    """C-q.3's per-seed paired gaps at N = 50 (the same episodes and optimal agent), from its committed log."""
-    gaps = {}
-    for line in OURS_LOG.read_text().splitlines():
-        match = re.match(r"seed (\d+): gap \(learned - optimal\) per episode at N = \(([^)]*)\): \[([^]]*)\]", line)
-        if match:
-            budgets = [int(x) for x in match.group(2).split(",")]
-            gaps[int(match.group(1))] = float(match.group(3).split(",")[budgets.index(50)])
-    if sorted(gaps) != list(range(10)):
-        raise ValueError(f"{OURS_LOG} does not hold the ten seeds' gaps.")
-    return np.array([gaps[s] for s in range(10)])
+def _ours_tiger(sweep: Path, seeds: list[int], optimal: np.ndarray) -> np.ndarray:
+    """
+    Section 8: the per-seed paired gaps of a Tiger sweep's learned planner (paired_episodes.py play) on the same
+    episodes; each seed's file must hold exactly this readout's optimal-agent returns, or the episodes differ.
+    """
+    gaps = []
+    for seed in seeds:
+        row = np.load(sweep / f"seed{seed}" / PAIRED)                       # raises on a missing seed
+        if not np.array_equal(row["reference"], optimal):
+            raise ValueError(f"{sweep}/seed{seed}/{PAIRED} was played on other episodes or against another agent.")
+        gaps.append(float((row["learned"] - row["reference"]).mean()))
+    return np.array(gaps)
 
 
-def _ours_curve() -> dict[int, list[float]]:
-    """Greedy evaluation returns of the ten polyak runs by environment steps (64 episodes x 100 steps per collection)."""
+def _ours_curve(sweep: Path, seeds: list[int]) -> dict[int, list[float]]:
+    """Greedy evaluation returns of the sweep's runs by environment steps (64 episodes x 100 steps per collection)."""
     curve: dict[int, list[float]] = {}
-    for seed in range(10):
-        for line in Path(f"runs/sweeps/polyak/seed{seed}/main.log").read_text().splitlines():
+    for seed in seeds:
+        for line in (sweep / f"seed{seed}" / "main.log").read_text().splitlines():
             match = re.search(r"collection (\d+): greedy eval discounted return (-?[\d.]+)", line)
             if match:
                 curve.setdefault(int(match.group(1)) * 64 * STEPS, []).append(float(match.group(2)))
     return curve
 
 
-def readout(domain: str) -> None:
+def readout(domain: str, ours_sweep: Path | None, ours_seeds: list[int]) -> None:
     model = domain_model(domain)
     if domain == "tiger":
+        if ours_sweep is None:
+            raise ValueError("the Tiger readout compares with ours: give --ours-sweep (section 8).")
         certified = solve_infinite_horizon(model, tolerance=1e-3, prune_epsilon=1e-6)
         reference = _paired_returns(model, _ExactGreedy(model, certified.value_function))
         print(f"optimal agent on the {EVAL_EPISODES} paired episodes: {reference.mean():.3f} "
-              f"(C-q.3 logged 22.375; certified error {certified.error_bound:.1e})")
-        ours = _ours_tiger()
+              f"(certified error {certified.error_bound:.1e})")
+        ours = _ours_tiger(ours_sweep, ours_seeds, reference)
         mean, low, high = _t_interval(ours)
-        print(f"ours (C-q.3, N = 50): gap {mean:+.3f} [{low:+.3f}, {high:+.3f}]; per seed {np.round(ours, 3).tolist()}")
+        print(f"ours ({ours_sweep}, seeds {ours_seeds}, the learned planner at its trained budget): gap {mean:+.3f} "
+              f"[{low:+.3f}, {high:+.3f}]; per seed {np.round(ours, 3).tolist()}")
     else:
         benchmark = InteractiveBenchmark.load(BENCHMARK)
         value, _ = reference_sets(benchmark, model)
@@ -404,7 +434,7 @@ def readout(domain: str) -> None:
         blocks = learning.reshape(RUNS, LEARN_EPISODES // 20, 20).mean(axis=2).mean(axis=0)
         print("  learning curve (mean over runs, per 2,000 steps): " + ", ".join(f"{x:.2f}" for x in blocks))
     if domain == "tiger":
-        curve = _ours_curve()
+        curve = _ours_curve(ours_sweep, ours_seeds)
         print("\nours, greedy evaluation during training (mean over seeds): "
               + ", ".join(f"{steps}: {np.mean(v):.2f}" for steps, v in sorted(curve.items())))
 
@@ -420,17 +450,20 @@ def main() -> None:
             p.add_argument("--decisions", type=int, required=True)
         if name == "parallel":
             p.add_argument("--workers", type=int, required=True)
+        if name == "readout":
+            p.add_argument("--ours-sweep", type=Path, default=None, help="Tiger: the sweep of paired_episodes.py play.")
+            p.add_argument("--ours-seeds", type=lambda s: [int(k) for k in s.split(",")], default=list(range(10)))
     args = parser.parse_args()
     if args.command == "prepare":
         prepare()
     elif args.command == "smoke":
         smoke(args.domain, args.decisions)
     elif args.command == "parallel":
-        if not 1 <= args.workers <= 8:
-            raise ValueError("at most 8 workers (the machine contract).")
+        if not 1 <= args.workers <= 4:
+            raise ValueError("at most 4 workers (the machine's sharing rules; section 8).")
         parallel(args.domain, args.workers)
     else:
-        readout(args.domain)
+        readout(args.domain, args.ours_sweep, args.ours_seeds)
 
 
 if __name__ == "__main__":

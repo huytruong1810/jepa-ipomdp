@@ -40,6 +40,12 @@
 #      CUDA_VISIBLE_DEVICES= uv run python reports/2026-10-19_eval_protocol/ba_pomcp_itiger_diagnostics.py models
 #      CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 nice -n 19 uv run python \
 #          reports/2026-10-19_eval_protocol/ba_pomcp_itiger_diagnostics.py true_model 4
+#
+# 5. The Log Is of the Numpy Implementation:
+#    - ba_pomcp_itiger_diagnostics.log was written by the numpy BA-POMCP and the torch simulator of tag python-final,
+#      from the first C-r campaign's agents (runs/baselines/ba_pomcp/); run the script on that tag to reproduce it. On
+#      this tree (the Rust core since migration phase 5) `models` refuses those pickles (numpy agents;
+#      src/ipomdp/baselines/ba_pomcp.py, section 7) and `true_model` draws other numbers from the same seeds.
 # ==============================================================================
 
 import math
