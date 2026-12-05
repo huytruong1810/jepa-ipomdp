@@ -369,6 +369,23 @@
 - **Speed on the CPU:** the level-1 file took 32 min in all (about 15.5 h before); level 2 took 21 min (about 7.1 h).
 - **One registered differential check failed, and its cause is found.** The unseeded level-1 HSVI searches of the two implementations part at an exact left-right tie at the fourth decision of trial 1 (margin 7.1e-15), and both are valid searches. The trajectories are identical on tie-free random POMDPs and on the level-2 fold over 1,000 trials (`compare_bounds.log`, `compare_hsvi.log`).
 
+**Addendum 2026-12-04 20:35: migration phase 5 is in (`cb45ec9`, `1043f96`, `efc21a4`, `11b40eb`): the span bounds, BA-POMCP, the exact Wumpus belief, the reference agent and the exact search model of a finite POMDP run in Rust. For the audit session: no stored or printed number changes, but C-q.3's exact-model comparison was rerun and its fall at N = 128 is not reproduced.**
+- **C-q.3's comparison on the exact model, rerun** (`reports/2026-11-16_code_audit/planner_budget.py` on the Rust tree; log `reports/2026-12-02_rust_migration/planner_budget.log`, table in that folder's README, phase 5). The episodes differ from the old run's, because the env's draws changed in phase 2. The frontier-depth bound holds in both runs.
+  - Zero leaves, minus optimal per episode (+- 1.96 s.e.): -3.59 at N = 2, -4.29 at N = 4, -5.11 at N = 16, -0.04 at N = 32, -1.41 at N = 64, **-1.53 +- 2.54 at N = 128** (old run: -4.26 +- 2.81).
+  - V3 leaves: -3.22 at N = 4 and -0.20 at N = 128. V8 leaves: -0.07 at N = 8 and optimal from N = 32.
+  - Every budget agrees with the old run within noise; the largest |z| is 1.41, at N = 128.
+  - The oscillation stands: zero leaves lose about 5 at N = 16 and nothing at N = 32. The fall at N = 128 is not a stable feature. If the paper illustrates the horizon effect, the N = 16 against N = 32 contrast (or the oscillation in words) survives both runs.
+- **Scripts the reruns will name** (for their PROTOCOL registration):
+  - C-r is `reports/2026-10-19_eval_protocol/ba_pomcp_baseline.py`, now on the Rust BA-POMCP. Against the numpy implementation its decisions and belief updates agree in distribution (largest |z| 2.83). It writes `runs/baselines/ba_pomcp_rust/` and reads `runs/benchmarks/rust/itiger_level1.pt`. `runs/baselines/ba_pomcp/` stays the record of the numpy implementation.
+  - C-s.2's `itiger_paired_episodes.py` is replaced by `reports/2026-10-19_eval_protocol/paired_episodes.py`, which serves Tiger and I-Tiger. Its readout computes BA-POMCP minus ours from the campaign's own evaluation files.
+- **The heuristic (`reference_risk0.4`)** replays python-final's 256 games identically except at exact ties of danger (2-3 games of 256). The ledger's stored held-out numbers are unchanged. A rerun differs from them only through those ties and the new random streams.
+- **Speed (CPU):**
+  - span bounds x11 at the level-1 I-Tiger scale, about 33 s per seed;
+  - BA-POMCP decisions x14 to x25; the whole C-r campaign is projected at about 4 CPU-hours (the I-Tiger campaign took about 41 h on 4 workers);
+  - Wumpus reference play x61 to x131;
+  - exact searches x32 to x66.
+- **Next:** phase 6 (throughput) needs a GPU window; phase 7 (the reruns, each registered in PROTOCOL by you first) follows it.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
