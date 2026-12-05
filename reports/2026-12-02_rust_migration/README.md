@@ -229,3 +229,30 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   | Paired episodes, one Tiger seed (256 x 100 steps at N = 50, model build included; development seed 12345 on copies of two stored runs) | 61 s, 0.8 GB | not timed on Tiger (C-q.3 played these episodes in its budget sweep) |
 
   The projection of the whole C-r campaign is about 4 CPU-hours, about an hour on 4 workers; the campaign itself will measure it.
+
+### The exact Wumpus belief and the reference agent
+
+- **What changed.**
+  - The exact filter (`wumpus.rs`, section 7) keeps each game's belief as a 16,380-bit mask of consistent layouts and returns integer counts: consistent layouts, and per cell the layouts with a pit, the wumpus and the gold. A marginal is one division of two counts; python-final summed weights 1/n. `WumpusBeliefTracker.filter_episodes` filters whole episodes in one call (games on rayon threads) and returns the T + 1 marginals as before.
+  - The reference agent's rules a-e run in `wumpus_reference.rs`. Every probability they test is a ratio of layout counts, so the tests are exact: P = 0 is a zero count, P = 1 a count equal to the consistent layouts. python-final compared float dangers, so two frontier cells of exactly equal danger could be ordered by rounding noise, and a danger exactly at the threshold could fall on either side of it. Here equal dangers go to the nearer stepping-off node, and the gamble test is the count ratio rounded once to float64 against the threshold (module header, section 2).
+  - Four Wumpus diagnostics read the Python agent's private fields (`phantom_reward_diag.py`, `coverage_games.py`, `branch_games.py`, `counterfactual_diag.py`). Their headers now state that they run on tag `python-final`; their numbers are a record of that code.
+  - `tests/test_wumpus_agents.py` took 1 to 3 minutes and was marked slow; it now takes under a second and runs in the fast suite.
+- **Against python-final** (`compare_wumpus_belief.py`, log `compare_wumpus_belief.log`). python-final's agent played 256 games of 50 steps at each of the analysis's three thresholds, on two development seeds. This tree replayed every decision on the recorded histories, so decisions after a difference are compared too. Games run 32 per call: python-final's tracker steps every (game, layout) pair as torch tensors, and one call over 256 games grew past 8 GB (the first attempt was stopped).
+
+  | Check | Result |
+  |---|---|
+  | a. decisions, threshold 0 (2 x 12,800) | all equal |
+  | a. decisions, threshold 0.4, the paper's heuristic (2 x 12,800) | 8 and 12 differ, all at exact danger ties (2 and 3 games of 256) |
+  | a. decisions, threshold 1 (2 x 12,800) | 281 and 249 differ (17 and 18 games of 256): 16 and 21 at exact ties; 265 and 228 at a certain death (P = 1 exactly). python-final's float marginals put some of these dangers just above 1, so it idled; this agent takes the gamble that the rule allows at threshold 1 |
+  | b. filter on the threshold-0.4 games and on 256 random games: layout counts and hunter states | equal |
+  | b. pit, wumpus and gold marginals (tolerance 1e-12) | largest difference 2.9e-15 and 3.8e-15 |
+  | c. supervision targets: cell, heading, live flags; soft targets (tolerance 1e-6) | equal; largest difference 0 |
+
+  Any difference outside the two classes would have failed check a.
+- **Seconds** (CPU; python-final on one torch thread, Rust on 4 threads; both in calls of 32 games):
+
+  | Call | python-final | Rust | Speed-up |
+  |---|---|---|---|
+  | the reference agent's 256 games of 50 steps, simulator included (six arms) | 32.3 to 38.4 | 0.27 to 0.59 | x61 to x131 |
+  | `filter_episodes`, the 256 threshold-0.4 games | 30.0 | 0.17 | x174 |
+  | `filter_episodes`, 256 random games | 32.6 | 0.24 | x139 |

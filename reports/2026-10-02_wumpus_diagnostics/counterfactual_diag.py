@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads WumpusReferenceAgent's private fields
+#    (_visited, _tracker, _consistent, _own), which the Rust agent of the migration (2026-12, phase 5) does not
+#    have. Its numbers are a record of that code.
 # 1. Question (2026-10-11):
 #    - unfinished_diag.py found that the greedy planner, facing a provably safe unvisited cell, steps in
 #      only 29-42% of the time, and that its one-step learned preference for the no-op is about -15.

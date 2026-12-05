@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads WumpusReferenceAgent's private fields
+#    (_visited, _tracker, _consistent, _own), which the Rust agent of the migration (2026-12, phase 5) does not
+#    have. Its numbers are a record of that code.
 # 1. Question (2026-10-29, after every collection rule failed to reach the declined decisions; coverage_games.py 4-7):
 #    - Only data at the declined "turn towards the unvisited safe cell, then step in" decisions ever repaired the
 #      turned-latent observation model (coverage_games.py cover arm: glitter ratio +0.14 to +0.32). Those data were

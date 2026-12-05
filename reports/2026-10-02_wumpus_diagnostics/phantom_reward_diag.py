@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads WumpusReferenceAgent's private fields
+#    (_visited, _tracker, _consistent, _own), which the Rust agent of the migration (2026-12, phase 5) does not
+#    have. Its numbers are a record of that code.
 # 1. Question (2026-10-14, prompted by self_loop_diag.py's result on the oracle-latent networks):
 #    - Valuing a self-loop child at r_hat(z, a) / (1 - gamma) made the planner choose GRAB MORE often
 #      (seed 0: 39% -> 63% of live steps, 72% of chosen actions flagged as loops). Under the old values

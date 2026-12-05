@@ -10,12 +10,12 @@ cell-ahead computation:
        threshold at the moment of the decision, and never a certain one;
     2. the rule is reached (gambles happen), and on the same layouts it wins more games than risk 0, which never
        gambles and never dies.
-Gambles are rare (6 in 64 games of 50 steps at seed 7; the largest exact danger taken is 1/3, no game ends in a death, and
-risk 0.4 wins 68.8% of the games against 59.4% at risk 0), so the check needs whole games and is marked slow (one to
-three minutes on one CPU thread: the agent's search and the exact filter run per game in Python).
+Gambles are rare (4 in 64 games of 50 steps at seed 7 of the simulator; the largest exact danger taken is 1/6, no game
+ends in a death, and risk 0.4 wins 70.3% of the games against 64.1% at risk 0), so the check plays whole games. It takes
+under a second since the agent and the filter run in Rust (migration phase 5); it was marked slow while they ran per
+game in Python (one to three minutes).
 """
 
-import pytest
 import torch
 
 from ipomdp.agents import WumpusReferenceAgent
@@ -63,7 +63,6 @@ def _play(world: WumpusWorld, risk: float) -> tuple[torch.Tensor, list[float]]:
     return torch.stack(rewards, dim=1), gambles
 
 
-@pytest.mark.slow
 def test_gambles_only_within_the_threshold_and_wins_more_than_never_gambling():
     world = WumpusWorld(CPU)
     rewards, gambles = _play(world, RISK)

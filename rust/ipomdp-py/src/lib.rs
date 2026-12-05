@@ -19,11 +19,13 @@
 // 6. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
 //    the shared machine the queue stages set it (runs/week/STAGE_TEMPLATE.sh).
 // 7. The solver, HSVI, the information relaxation, the policy graphs and the two-agent folds are bound in bounds.rs
-//    (migration phase 4); Bayes-adaptive POMCP in ba_pomcp.rs (phase 5).
+//    (migration phase 4); Bayes-adaptive POMCP in ba_pomcp.rs, the exact Wumpus belief and the reference agent in
+//    wumpus_belief.rs (phase 5).
 // ==============================================================================
 
 mod ba_pomcp;
 mod bounds;
+mod wumpus_belief;
 
 use ipomdp_core::env::BatchedEnv;
 use ipomdp_core::pomdp::FinitePOMDP;
@@ -162,7 +164,7 @@ fn result_dict<'py>(py: Python<'py>, rows: usize, cols: usize, res: SearchResult
     Ok(d)
 }
 
-fn small(value: i64, bound: i64, name: &str) -> PyResult<u8> {
+pub(crate) fn small(value: i64, bound: i64, name: &str) -> PyResult<u8> {
     if (0..bound).contains(&value) { Ok(value as u8) } else {
         Err(value_error(format!("{name} {value} out of range [0, {bound})")))
     }
@@ -172,16 +174,16 @@ fn flag(value: i64, name: &str) -> PyResult<bool> {
     match value { 0 => Ok(false), 1 => Ok(true), _ => Err(value_error(format!("{name} must be 0 or 1, got {value}"))) }
 }
 
-fn hunter_from(row: &[i64]) -> PyResult<Hunter> {
+pub(crate) fn hunter_from(row: &[i64]) -> PyResult<Hunter> {
     Ok(Hunter { cell: small(row[0], 16, "cell")?, heading: small(row[1], 4, "heading")?, arrow: flag(row[2], "arrow")?,
                 alive: flag(row[3], "alive")?, done: flag(row[4], "done")? })
 }
 
-fn hunter_row(h: &Hunter) -> [i64; 5] {
+pub(crate) fn hunter_row(h: &Hunter) -> [i64; 5] {
     [h.cell as i64, h.heading as i64, h.arrow as i64, h.alive as i64, h.done as i64]
 }
 
-fn codes(array: &PyReadonlyArray1<'_, i64>, bound: i64, name: &str) -> PyResult<Vec<u8>> {
+pub(crate) fn codes(array: &PyReadonlyArray1<'_, i64>, bound: i64, name: &str) -> PyResult<Vec<u8>> {
     array.as_slice().map_err(|_| value_error(format!("{name} must be a contiguous int64 array")))?
         .iter().map(|&v| small(v, bound, name)).collect()
 }
@@ -560,5 +562,6 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(wumpus_full_information_values, m)?)?;
     bounds::register(m)?;
     ba_pomcp::register(m)?;
+    wumpus_belief::register(m)?;
     Ok(())
 }

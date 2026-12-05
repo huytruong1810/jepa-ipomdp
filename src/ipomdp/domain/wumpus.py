@@ -77,7 +77,13 @@
 #    - Wumpus life is shared by all consistent layouts (a kill is heard as SCREAM), so the
 #      tracked hunter state is exact. Marginals P(pit at c), P(wumpus at c), P(gold at c) are
 #      the probe targets (interpretability/wumpus_latents.py).
-#    - Cost: (B, L) = (512, 16380) booleans per step on the GPU; a few ms per step.
+#    - The filter runs in Rust since migration phase 5 (rust/ipomdp-core/src/wumpus.rs, section 7): a game's
+#      consistent layouts are a 16,380-bit set, the marginals are layout counts divided once into float64 (exact
+#      ratios; the torch filter of tag python-final summed float64 weights 1/n, a few ulps away;
+#      reports/2026-12-02_rust_migration/compare_wumpus_belief.py), and the games run on rayon threads.
+#      start/update/marginals keep (B, L) bool masks on the world's device for the callers that hold them;
+#      filter_episodes and supervision_targets filter whole episodes in one call. An observation that no
+#      consistent layout emits raises ValueError (simulator and filter disagree).
 #
 # 6. Exact Supervision Targets (WumpusBeliefTracker.supervision_targets; diagnostic, 2026-10-11):
 #    - Per step of whole episodes: the hunter's cell and heading (class indices), and 49 soft binary
@@ -107,6 +113,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from itertools import combinations
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import Tensor
@@ -491,68 +498,61 @@ class WumpusMarginals:
     consistent_layouts: Tensor
 
 
+def _codes(values: Tensor) -> np.ndarray:
+    """A contiguous int64 host copy of actions, observations or hunter rows (the Rust core range-checks them)."""
+    return values.detach().to("cpu", torch.int64).contiguous().numpy()
+
+
+def _ratios(counts: np.ndarray, layouts: Tensor, device: torch.device) -> Tensor:
+    """Marginals as layout counts over consistent layouts, one float64 division each, on the CPU (section 5)."""
+    return (torch.from_numpy(counts).double() / layouts.double().unsqueeze(-1)).to(device)
+
+
 class WumpusBeliefTracker:
-    """Exact Bayes filter by layout enumeration (section 5)."""
+    """Exact Bayes filter by layout enumeration (section 5), in Rust (rust/ipomdp-core/src/wumpus.rs, section 7)."""
 
     def __init__(self, world: WumpusWorld):
         self.world = world
-        self._layouts = torch.arange(world.num_layouts, device=world.device)
-        self._wumpus_onehot = torch.nn.functional.one_hot(world.wumpus, NUM_CELLS).double()
-        self._gold_onehot = torch.nn.functional.one_hot(world.gold, NUM_CELLS).double()
-        self._pit = world.pit.double()
 
     def start(self, initial_observation: Tensor) -> tuple[Tensor, WumpusState]:
         """
         Conditions the uniform prior on o_0.
 
         Returns:
-            (consistent-layout mask of shape (B, L), the hunter state as a (B,) WumpusState whose
-             layout field is meaningless (-1)).
+            (consistent-layout mask of shape (B, L) on the world's device, the hunter state as a (B,) WumpusState
+             whose layout field is meaningless (-1)).
         """
-        batch = initial_observation.shape[0]
-        hypotheses = self.world.initial_state(self._layouts.expand(batch, -1))
-        consistent = self.world.initial_observation(hypotheses) == initial_observation.unsqueeze(1)
-        return consistent, self._own_state(hypotheses)
-
-    @staticmethod
-    def _own_state(hypotheses: WumpusState) -> WumpusState:
-        """The (B,) hunter state; identical across consistent layouts (section 5), read at column 0."""
-        return WumpusState(torch.full_like(hypotheses.cell[:, 0], -1), hypotheses.cell[:, 0], hypotheses.heading[:, 0],
-                           hypotheses.arrow[:, 0], hypotheses.wumpus_alive[:, 0], hypotheses.done[:, 0])
+        masks = torch.from_numpy(_core.wumpus_initial_masks(_codes(initial_observation))).to(self.world.device)
+        unknown = torch.full((masks.shape[0],), -1, dtype=torch.int64, device=self.world.device)
+        return masks, self.world.initial_state(unknown)
 
     def update(self, consistent: Tensor, own: WumpusState, action: Tensor,
                observation: Tensor) -> tuple[Tensor, WumpusState]:
         """One exact filter step with (a_t, o_{t+1}), int64 tensors of shape (B,)."""
-        batch, num_layouts = consistent.shape
-        expand = lambda t: t.unsqueeze(1).expand(batch, num_layouts)  # noqa: E731
-        hypotheses = WumpusState(self._layouts.expand(batch, -1), expand(own.cell), expand(own.heading),
-                                 expand(own.arrow), expand(own.wumpus_alive), expand(own.done))
-        successors, predicted, _ = self.world.step_rules(hypotheses, action.unsqueeze(1))
-        consistent = consistent & (predicted == observation.unsqueeze(1))
-        if not bool(consistent.any(dim=1).all()):
-            raise RuntimeError("An observation is inconsistent with every layout: simulator and filter disagree.")
-        # Every consistent layout predicts the same hunter state; read it from one of them.
-        first = consistent.float().argmax(dim=1, keepdim=True)
-        pick = lambda t: t.gather(1, first).squeeze(1)  # noqa: E731
-        own = WumpusState(own.layout, pick(successors.cell), pick(successors.heading), pick(successors.arrow),
-                          pick(successors.wumpus_alive), pick(successors.done))
-        return consistent, own
+        hunters = torch.stack([own.cell, own.heading, own.arrow.long(), own.wumpus_alive.long(), own.done.long()], 1)
+        masks, nxt = _core.wumpus_filter_masks(consistent.detach().cpu().contiguous().numpy(), _codes(hunters),
+                                               _codes(action), _codes(observation))
+        nxt = torch.from_numpy(nxt).to(consistent.device)
+        return (torch.from_numpy(masks).to(consistent.device),
+                WumpusState(own.layout, nxt[:, 0], nxt[:, 1], nxt[:, 2].bool(), nxt[:, 3].bool(), nxt[:, 4].bool()))
 
     def marginals(self, consistent: Tensor, own: WumpusState) -> WumpusMarginals:
         """Posterior marginals of the hazards and the gold, plus the exact hunter state."""
-        weights = consistent.double()
-        weights = weights / weights.sum(dim=1, keepdim=True)
-        return WumpusMarginals(weights @ self._pit, weights @ self._wumpus_onehot, weights @ self._gold_onehot,
-                               own.cell, own.heading, own.arrow, own.wumpus_alive, own.done, consistent.sum(dim=1))
+        layouts, pit, wumpus, gold = _core.wumpus_mask_counts(consistent.detach().cpu().contiguous().numpy())
+        n, device = torch.from_numpy(layouts), consistent.device
+        return WumpusMarginals(_ratios(pit, n, device), _ratios(wumpus, n, device), _ratios(gold, n, device),
+                               own.cell, own.heading, own.arrow, own.wumpus_alive, own.done, n.to(device))
 
     def filter_episodes(self, initial_observations: Tensor, actions: Tensor, observations: Tensor) -> list[WumpusMarginals]:
         """Exact marginals after o_0, o_1, ..., o_T for whole episodes ((B,), (B, T), (B, T)); length T + 1."""
-        consistent, own = self.start(initial_observations)
-        out = [self.marginals(consistent, own)]
-        for t in range(actions.shape[1]):
-            consistent, own = self.update(consistent, own, actions[:, t], observations[:, t])
-            out.append(self.marginals(consistent, own))
-        return out
+        out = _core.wumpus_filter_episodes(_codes(initial_observations), _codes(actions), _codes(observations))
+        n, device = torch.from_numpy(out["layouts"]), self.world.device
+        pit, wumpus, gold = (_ratios(out[key], n, device) for key in ("pit", "wumpus", "gold"))
+        hunters, n = torch.from_numpy(out["hunters"]).to(device), n.to(device)
+        return [WumpusMarginals(pit[:, t].contiguous(), wumpus[:, t].contiguous(), gold[:, t].contiguous(),
+                                hunters[:, t, 0].contiguous(), hunters[:, t, 1].contiguous(), hunters[:, t, 2].bool(),
+                                hunters[:, t, 3].bool(), hunters[:, t, 4].bool(), n[:, t].contiguous())
+                for t in range(n.shape[1])]
 
     def supervision_targets(self, initial_observations: Tensor, actions: Tensor,
                             observations: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:

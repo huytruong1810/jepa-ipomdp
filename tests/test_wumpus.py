@@ -219,6 +219,49 @@ class TestExactFilter:
             assert torch.allclose(marginals.pit.sum(1), torch.full((32,), 2.0, dtype=torch.float64))
             assert torch.allclose(marginals.gold.sum(1), torch.ones(32, dtype=torch.float64))
 
+    def test_masks_equal_the_rules_applied_to_every_layout(self, world):
+        # The Rust filter (domain/wumpus.py, section 5) against the module's own rules: every layout is played through
+        # step_rules with the game's actions, and it is consistent iff it reproduced every observation so far. The
+        # marginals are the consistent layouts' shares, within float64 rounding.
+        first, actions, observations, _ = _random_play(world, 8, 25, seed=4)
+        tracker = WumpusBeliefTracker(world)
+        consistent, own = tracker.start(first)
+        hypotheses = world.initial_state(torch.arange(world.num_layouts).expand(8, -1))
+        brute = world.initial_observation(hypotheses) == first.unsqueeze(1)
+        for t in range(actions.shape[1] + 1):
+            assert torch.equal(consistent, brute), t
+            m = tracker.marginals(consistent, own)
+            weights = brute.double() / brute.sum(1, keepdim=True)
+            assert torch.equal(m.consistent_layouts, brute.sum(1))
+            for mine, theirs in ((m.pit, weights @ world.pit.double()),
+                                 (m.wumpus, weights @ torch.nn.functional.one_hot(world.wumpus, 16).double()),
+                                 (m.gold, weights @ torch.nn.functional.one_hot(world.gold, 16).double())):
+                assert torch.allclose(mine, theirs, rtol=0.0, atol=1e-12)
+            if t < actions.shape[1]:
+                hypotheses, predicted, _ = world.step_rules(hypotheses, actions[:, t].unsqueeze(1))
+                brute = brute & (predicted == observations[:, t].unsqueeze(1))
+                consistent, own = tracker.update(consistent, own, actions[:, t], observations[:, t])
+
+    def test_episode_filter_equals_the_step_by_step_filter(self, world):
+        first, actions, observations, _ = _random_play(world, 16, 30, seed=6)
+        tracker = WumpusBeliefTracker(world)
+        episodes = tracker.filter_episodes(first, actions, observations)
+        consistent, own = tracker.start(first)
+        for t, m in enumerate(episodes):
+            if t > 0:
+                consistent, own = tracker.update(consistent, own, actions[:, t - 1], observations[:, t - 1])
+            step = tracker.marginals(consistent, own)
+            for field in ("pit", "wumpus", "gold", "cell", "heading", "arrow", "wumpus_alive", "done",
+                          "consistent_layouts"):
+                assert torch.equal(getattr(m, field), getattr(step, field)), (t, field)
+
+    def test_an_inconsistent_observation_raises(self, world):
+        first, actions, observations, _ = _random_play(world, 4, 3, seed=8)
+        bad = observations.clone()
+        bad[2, 1] = Percept.BUMP | Percept.SCREAM                 # a bump and a scream cannot come from one action
+        with pytest.raises(ValueError, match="episode 2, step 1"):
+            WumpusBeliefTracker(world).filter_episodes(first, actions, bad)
+
     def test_marginals_are_calibrated(self, world):
         # E[1(hazard at c) - P(hazard at c | h_t)] = 0 for every cell and time (Bayes calibration).
         first, actions, observations, states = _random_play(world, 400, 12, seed=2)

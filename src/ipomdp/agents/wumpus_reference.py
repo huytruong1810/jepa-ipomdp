@@ -35,56 +35,50 @@
 #    - Breadth-first search over (cell, heading) with unit-cost FORWARD / TURN_LEFT /
 #      TURN_RIGHT, entering provably safe cells only. Every action costs -1 (shooting -10), so
 #      the fewest actions are the cheapest.
-#    - Search runs per game in Python on the CPU (64 nodes); the exact filter runs batched on
-#      the simulator's device. Marginals are copied to the CPU synchronously: a non_blocking
-#      copy read before the device synchronises returns stale memory.
+#    - Ties between equally near goals go to the search's discovery order (FORWARD, TURN_LEFT,
+#      TURN_RIGHT from each node); rule (d) takes the lowest danger first, then the nearest
+#      stepping-off node.
 #
 # 4. Deterministic:
-#    - The policy has no randomness (ties go to the first action in FORWARD, TURN_LEFT,
-#      TURN_RIGHT order and the lowest cell index), so it needs no seed and no checkpoint.
+#    - The policy has no randomness, so it needs no seed and no checkpoint.
+#
+# 5. The Rust Core (migration phase 5, 2026-12-04):
+#    - The exact belief and rules a-e run in rust/ipomdp-core/src/wumpus_reference.rs, on the filter
+#      of wumpus.rs (section 7); this class converts tensors. The B games act and update on rayon
+#      threads, each from its own belief, so the actions do not depend on the thread count; the agent
+#      runs on the CPU whatever the world's device, and returns its actions on that device.
+#    - Every probability the rules test is a ratio of layout counts, tested exactly: "P = 0" is a zero
+#      count, "P = 1" a count equal to the consistent layouts, and a cell's death probability is
+#      (pit count + live-wumpus count) / consistent layouts. The implementation of tag python-final
+#      tested float marginals against 1e-12, which decides the same zero and one tests, but it
+#      compared dangers as floats: two frontier cells of exactly equal danger could be ordered by
+#      rounding noise, and a danger exactly at the threshold could fall on either side. Here equal
+#      dangers go to the nearer stepping-off node, and the gamble test is the count ratio rounded once
+#      to float64 against risk_threshold.
+#    - Replayed on python-final's games (reports/2026-12-02_rust_migration/compare_wumpus_belief.py:
+#      256 games of 50 steps per threshold and development seed), every decision agrees except at
+#      those two places. Threshold 0 agrees everywhere; threshold 0.4 (the analysis's reported
+#      heuristic) differs at exact ties only, in 2-3 games of 256; threshold 1 differs in 17-18 games
+#      of 256, mostly where the lowest danger is a certain death (P = 1 exactly): python-final's summed
+#      float marginals put some of those dangers just above 1, so it idled, where this agent takes the
+#      gamble that the rule allows at threshold 1.
 # ==============================================================================
 
-from collections import deque
-
+import numpy as np
 import torch
 from torch import Tensor
 
-from ..domain.wumpus import GRID, NUM_CELLS, WumpusAction, WumpusBeliefTracker, WumpusState, WumpusWorld
-
-_DELTA = ((1, 0), (0, 1), (-1, 0), (0, -1))          # E, N, W, S (domain/wumpus.py, Heading)
-_ZERO = 1e-12                                          # exact-zero test for enumerated probabilities
+from .. import _core
+from ..domain.wumpus import WumpusWorld
 
 
-def _ahead(cell: int, heading: int) -> int | None:
-    """The cell in front of the hunter, or None at a wall."""
-    x, y = cell % GRID + _DELTA[heading][0], cell // GRID + _DELTA[heading][1]
-    return x + GRID * y if 0 <= x < GRID and 0 <= y < GRID else None
-
-
-def _first_actions(cell: int, heading: int, passable: list[bool]) -> dict[tuple[int, int], WumpusAction]:
-    """BFS over (cell, heading) through passable cells: the first action of a shortest path to each node."""
-    start = (cell, heading)
-    first: dict[tuple[int, int], WumpusAction] = {}
-    queue = deque([start])
-    seen = {start}
-    while queue:
-        node = queue.popleft()
-        c, h = node
-        ahead = _ahead(c, h)
-        moves = ((WumpusAction.FORWARD, (ahead, h) if ahead is not None and passable[ahead] else None),
-                 (WumpusAction.TURN_LEFT, (c, (h + 1) % 4)),
-                 (WumpusAction.TURN_RIGHT, (c, (h + 3) % 4)))
-        for action, nxt in moves:
-            if nxt is None or nxt in seen:
-                continue
-            seen.add(nxt)
-            first[nxt] = first.get(node, action)
-            queue.append(nxt)
-    return first
+def _codes(values: Tensor) -> np.ndarray:
+    """A contiguous int64 host copy of actions or observations (the Rust core range-checks them)."""
+    return values.detach().to("cpu", torch.int64).contiguous().numpy()
 
 
 class WumpusReferenceAgent:
-    """Section 2's policy on the exact enumeration belief; implements the rollout Agent protocol."""
+    """Section 2's policy on the exact enumeration belief (section 5); implements the rollout Agent protocol."""
 
     def __init__(self, world: WumpusWorld, batch_size: int, risk_threshold: float):
         if not 0.0 <= risk_threshold <= 1.0:
@@ -92,77 +86,15 @@ class WumpusReferenceAgent:
         self.world = world
         self.batch_size = batch_size
         self.risk_threshold = risk_threshold
-        self._tracker = WumpusBeliefTracker(world)
-        self._consistent: Tensor | None = None
-        self._own: WumpusState | None = None
-        self._visited: list[list[bool]] = []
+        self._games = _core.WumpusReferenceAgents(batch_size, risk_threshold)
 
     def reset(self, initial_observation: Tensor | None) -> None:
         if initial_observation is None:
             raise ValueError("Wumpus World emits the start-cell percept o_0.")
-        self._consistent, self._own = self._tracker.start(initial_observation)
-        self._visited = [[c == 0 for c in range(NUM_CELLS)] for _ in range(self.batch_size)]
+        self._games.reset(_codes(initial_observation))
 
     def update(self, action: Tensor, observation: Tensor) -> None:
-        self._consistent, self._own = self._tracker.update(self._consistent, self._own, action, observation)
-        for row, cell in enumerate(self._own.cell.tolist()):
-            self._visited[row][cell] = True
+        self._games.update(_codes(action), _codes(observation))
 
     def act(self) -> Tensor:
-        m = self._tracker.marginals(self._consistent, self._own)
-        pit, wumpus, gold = m.pit.cpu().tolist(), m.wumpus.cpu().tolist(), m.gold.cpu().tolist()
-        cells, headings = m.cell.tolist(), m.heading.tolist()
-        arrows, alive, done = m.arrow.tolist(), m.wumpus_alive.tolist(), m.done.tolist()
-        actions = []
-        for b in range(self.batch_size):
-            if done[b]:
-                actions.append(WumpusAction.TURN_LEFT)          # absorbing: every action pays 0
-                continue
-            danger = [pit[b][c] + (wumpus[b][c] if alive[b] else 0.0) for c in range(NUM_CELLS)]
-            actions.append(self._decide(cells[b], headings[b], arrows[b], alive[b], danger, wumpus[b], gold[b],
-                                        self._visited[b]))
-        return torch.tensor([int(a) for a in actions], dtype=torch.int64, device=self.world.device)
-
-    def _decide(self, cell: int, heading: int, arrow: bool, alive: bool, danger: list[float],
-                wumpus: list[float], gold: list[float], visited: list[bool]) -> WumpusAction:
-        """Section 2, rules a-e, for one game."""
-        if gold[cell] > 1.0 - _ZERO:
-            return WumpusAction.GRAB                                                                # (a)
-        safe = [danger[c] < _ZERO for c in range(NUM_CELLS)]
-        first = _first_actions(cell, heading, safe)
-        reachable = {c for c, _ in first} | {cell}
-
-        known_gold = [c for c in range(NUM_CELLS) if gold[c] > 1.0 - _ZERO and c in reachable]
-        targets = known_gold or [c for c in range(NUM_CELLS) if safe[c] and not visited[c] and c in reachable]
-        if targets:                                                                                 # (b)
-            return self._towards(first, lambda c, h: c in targets)
-
-        if arrow and alive:                                                                         # (c)
-            def shooting_spot(c: int, h: int) -> bool:
-                target = _ahead(c, h)
-                return target is not None and not visited[target] and wumpus[target] > _ZERO \
-                    and danger[target] - wumpus[target] < _ZERO
-            if shooting_spot(cell, heading):
-                return WumpusAction.SHOOT
-            if any(shooting_spot(c, h) for c, h in first):
-                return self._towards(first, shooting_spot)
-
-        # (d) Lowest risk first, then the nearest stepping-off node (BFS order; the current node is nearest).
-        nodes = [(cell, heading), *first]
-        frontier = [(danger[t], distance, c, h) for distance, (c, h) in enumerate(nodes)
-                    if (t := _ahead(c, h)) is not None and not visited[t] and not safe[t]]
-        if frontier:
-            risk, _, c, h = min(frontier)
-            if risk <= self.risk_threshold:
-                if (c, h) == (cell, heading):
-                    return WumpusAction.FORWARD
-                return self._towards(first, lambda cc, hh: (cc, hh) == (c, h))
-        return WumpusAction.TURN_LEFT                                                              # (e)
-
-    @staticmethod
-    def _towards(first: dict[tuple[int, int], WumpusAction], goal) -> WumpusAction:
-        """First action of a shortest path to the nearest node satisfying goal(cell, heading); BFS order is distance order."""
-        for node, action in first.items():
-            if goal(*node):
-                return action
-        raise RuntimeError("_towards called without a reachable goal node.")
+        return torch.from_numpy(self._games.act()).to(self.world.device)

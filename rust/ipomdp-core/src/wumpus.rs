@@ -48,6 +48,14 @@
 //    uniformly from the keyed stream (seed, r, i), so the games depend on the seed only: never on the device,
 //    the thread count or the batch's other rows (domain/wumpus.py's torch simulator drew them from its device's
 //    generator, so a CPU and a GPU analysis of one seed saw different games).
+// 7. Belief counts and batched filtering (migration phase 5; domain/wumpus.py, WumpusBeliefTracker, and the
+//    reference agent of wumpus_reference.rs). A belief's marginals are counts over its consistent layouts (Counts:
+//    how many layouts there are, and how many put a pit, the wumpus and the gold on each cell), so P(pit at c) =
+//    pit[c] / layouts is an exact rational that the caller divides once into the nearest float64. The torch tracker
+//    of tag python-final summed float64 weights 1/n over the layouts instead, which differs by a few ulps
+//    (reports/2026-12-02_rust_migration/compare_wumpus_belief.py). `filter_episodes` filters recorded episodes row
+//    by row on rayon threads; the rows are independent, so the result does not depend on the thread count. Masks
+//    cross to Python as (B, L) bool rows (Mask::from_bools and Mask::write_bools).
 // ==============================================================================
 
 use crate::rng::Rng;
@@ -95,6 +103,32 @@ impl Hunter {
         Hunter { cell: (h / 16) as u8, heading: ((h / 4) % 4) as u8, arrow: (h / 2) % 2 == 1, alive: h % 2 == 1,
                  done: false }
     }
+}
+
+/// The cell in front of a hunter at `cell` facing `heading`, or None at a wall.
+#[inline]
+pub fn cell_ahead(cell: u8, heading: u8) -> Option<u8> {
+    let (dx, dy) = DELTA[heading as usize];
+    let (x, y) = ((cell % 4) as i32 + dx, (cell / 4) as i32 + dy);
+    ((0..GRID).contains(&x) && (0..GRID).contains(&y)).then(|| (x + GRID * y) as u8)
+}
+
+/// Layout counts of a belief (section 7): the consistent layouts, and how many of them put a pit, the wumpus and
+/// the gold on each cell. A marginal is a count divided by `layouts`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counts {
+    pub layouts: u32,
+    pub pit: [u32; NUM_CELLS],
+    pub wumpus: [u32; NUM_CELLS],
+    pub gold: [u32; NUM_CELLS],
+}
+
+/// Exact beliefs along B recorded episodes of T steps (section 7): counts and hunter states after o_0, ..., o_T,
+/// row-major (B, T + 1).
+pub struct EpisodeBeliefs {
+    pub steps: usize,
+    pub counts: Vec<Counts>,
+    pub hunters: Vec<Hunter>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -227,6 +261,77 @@ impl WumpusWorld {
         }
     }
 
+    /// The initial masks of B games (section 7), on rayon threads.
+    pub fn initial_masks(&self, observations: &[u8]) -> Result<Vec<Mask>, String> {
+        observations.par_iter().enumerate()
+            .map(|(i, &o)| self.initial_mask(o).map_err(|e| format!("game {i}: {e}")))
+            .collect()
+    }
+
+    /// One exact filter step of B games (section 7), on rayon threads; an error names its game.
+    pub fn filter_all(&self, masks: &[Mask], hunters: &[Hunter], actions: &[u8], observations: &[u8])
+                      -> Result<(Vec<Mask>, Vec<Hunter>), String> {
+        let batch = masks.len();
+        if hunters.len() != batch || actions.len() != batch || observations.len() != batch {
+            return Err(format!("need {batch} hunters, actions and observations, got {}, {} and {}", hunters.len(),
+                               actions.len(), observations.len()));
+        }
+        let next: Vec<(Mask, Hunter)> = (0..batch).into_par_iter()
+            .map(|i| self.filter(&masks[i], hunters[i], actions[i], observations[i])
+                .map_err(|e| format!("game {i}: {e}")))
+            .collect::<Result<_, String>>()?;
+        Ok(next.into_iter().unzip())
+    }
+
+    /// The layout counts of B beliefs (section 7), on rayon threads.
+    pub fn counts_all(&self, masks: &[Mask]) -> Vec<Counts> {
+        masks.par_iter().map(|m| self.counts(m)).collect()
+    }
+
+    /// The layout counts of a belief (section 7).
+    pub fn counts(&self, mask: &Mask) -> Counts {
+        let mut c = Counts { layouts: 0, pit: [0; NUM_CELLS], wumpus: [0; NUM_CELLS], gold: [0; NUM_CELLS] };
+        for l in mask.iter() {
+            let x = &self.layouts[l];
+            c.layouts += 1;
+            let mut pits = x.pit;
+            while pits != 0 {
+                c.pit[pits.trailing_zeros() as usize] += 1;
+                pits &= pits - 1;
+            }
+            c.wumpus[x.wumpus as usize] += 1;
+            c.gold[x.gold as usize] += 1;
+        }
+        c
+    }
+
+    /// Exact beliefs along recorded episodes (section 7): initial observations (B,), actions and observations
+    /// (B, T) row-major. Rows are filtered on rayon threads; an inconsistent observation is an error naming its row
+    /// and step.
+    pub fn filter_episodes(&self, initial: &[u8], actions: &[u8], observations: &[u8], steps: usize)
+                           -> Result<EpisodeBeliefs, String> {
+        let batch = initial.len();
+        if actions.len() != batch * steps || observations.len() != batch * steps {
+            return Err(format!("need actions and observations of {batch} x {steps}, got {} and {}", actions.len(),
+                               observations.len()));
+        }
+        let rows: Vec<Vec<(Counts, Hunter)>> = (0..batch).into_par_iter().map(|i| {
+            let mut mask = self.initial_mask(initial[i]).map_err(|e| format!("episode {i}: {e}"))?;
+            let mut hunter = Hunter::START;
+            let mut out = Vec::with_capacity(steps + 1);
+            out.push((self.counts(&mask), hunter));
+            for t in 0..steps {
+                let (next, h) = self.filter(&mask, hunter, actions[i * steps + t], observations[i * steps + t])
+                    .map_err(|e| format!("episode {i}, step {t}: {e}"))?;
+                (mask, hunter) = (next, h);
+                out.push((self.counts(&mask), hunter));
+            }
+            Ok(out)
+        }).collect::<Result<_, String>>()?;
+        let (counts, hunters) = rows.into_iter().flatten().unzip();
+        Ok(EpisodeBeliefs { steps: steps + 1, counts, hunters })
+    }
+
     /// The outcome of every (running hunter state h, action a, layout l), section 5.
     pub fn outcomes(&self) -> Outcomes {
         let num_l = self.num_layouts();
@@ -343,6 +448,40 @@ impl Mask {
     pub fn get(&self, l: usize) -> bool { (self.0[l >> 6] >> (l & 63)) & 1 == 1 }
     pub fn count(&self) -> u32 { self.0.iter().map(|w| w.count_ones()).sum() }
     pub fn is_empty(&self) -> bool { self.0.iter().all(|&w| w == 0) }
+    /// The mask of a (L,) bool row (section 7); a row longer than the mask's capacity is an error.
+    pub fn from_bools(row: &[bool]) -> Result<Mask, String> {
+        if row.len() > MASK_WORDS * 64 {
+            return Err(format!("a mask row holds at most {} layouts, got {}", MASK_WORDS * 64, row.len()));
+        }
+        let mut m = Mask::empty();
+        for (w, chunk) in row.chunks(64).enumerate() {
+            m.0[w] = chunk.iter().enumerate().fold(0u64, |word, (b, &set)| word | (set as u64) << b);
+        }
+        Ok(m)
+    }
+
+    /// Writes the mask into a (L,) bool row (section 7).
+    pub fn write_bools(&self, row: &mut [bool]) {
+        for (l, out) in row.iter_mut().enumerate() { *out = self.get(l); }
+    }
+
+    /// Masks of B bool rows of `num_layouts` entries, row-major (section 7), on rayon threads.
+    pub fn from_bool_rows(flat: &[bool], num_layouts: usize) -> Result<Vec<Mask>, String> {
+        if num_layouts == 0 || flat.len() % num_layouts != 0 {
+            return Err(format!("{} entries are not whole rows of {num_layouts} layouts", flat.len()));
+        }
+        flat.par_chunks(num_layouts).map(Mask::from_bools).collect()
+    }
+
+    /// B bool rows of `num_layouts` entries, row-major (section 7), on rayon threads.
+    pub fn to_bool_rows(masks: &[Mask], num_layouts: usize) -> Vec<bool> {
+        let mut flat = vec![false; masks.len() * num_layouts];
+        if num_layouts > 0 {
+            flat.par_chunks_mut(num_layouts).zip(masks.par_iter()).for_each(|(row, m)| m.write_bools(row));
+        }
+        flat
+    }
+
     /// Indices of the set layouts in increasing order.
     pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
         self.0.iter().enumerate().flat_map(|(i, &word)| {
@@ -765,5 +904,69 @@ mod tests {
                 h = n;
             }
         }
+    }
+
+    #[test]
+    fn counts_are_the_layout_tallies() {
+        let world = WumpusWorld::new(0.99).unwrap();
+        let mut all = Mask::empty();
+        for l in 0..world.num_layouts() { all.set(l); }
+        let c = world.counts(&all);
+        assert_eq!(c.layouts, 16_380);
+        assert_eq!((c.pit[0], c.wumpus[0], c.gold[0]), (0, 0, 0));       // nothing on the start cell
+        // By symmetry every other cell holds a pit in 2/15, the wumpus and the gold in 1/15 of the layouts.
+        for cell in 1..NUM_CELLS {
+            assert_eq!((c.pit[cell], c.wumpus[cell], c.gold[cell]), (2_184, 1_092, 1_092));
+        }
+        let quiet = world.initial_mask(0).unwrap();
+        let q = world.counts(&quiet);
+        assert_eq!(q.layouts, quiet.count());
+        assert_eq!((q.pit[1], q.pit[4], q.wumpus[1], q.wumpus[4]), (0, 0, 0, 0));   // no breeze, no stench at c = 0
+    }
+
+    #[test]
+    fn bool_rows_round_trip() {
+        let mut m = Mask::empty();
+        for l in [0, 5, 63, 64, 127, 8_000, 16_379] { m.set(l); }
+        let mut row = vec![false; 16_380];
+        m.write_bools(&mut row);
+        assert_eq!(row.iter().filter(|&&b| b).count(), 7);
+        assert!(Mask::from_bools(&row).unwrap() == m);
+        assert!(Mask::from_bools(&vec![false; MASK_WORDS * 64 + 1]).is_err());
+    }
+
+    #[test]
+    fn episode_filter_equals_the_step_by_step_filter() {
+        let world = WumpusWorld::new(0.99).unwrap();
+        let (batch, steps) = (12, 25);
+        let mut rng = Rng::from_key(&[5]);
+        let (mut initial, mut actions, mut observations, mut expected) = (vec![], vec![], vec![], vec![]);
+        for _ in 0..batch {
+            let truth = rng.below(16_380) as usize;
+            let o0 = world.initial_observation(truth);
+            initial.push(o0);
+            let mut mask = world.initial_mask(o0).unwrap();
+            let mut h = Hunter::START;
+            expected.push((world.counts(&mask), h));
+            for _ in 0..steps {
+                let a = rng.below(5) as u8;
+                let (n, o, _) = world.step(truth, h, a);
+                actions.push(a);
+                observations.push(o);
+                let (m, hn) = world.filter(&mask, h, a, o).unwrap();
+                (mask, h) = (m, hn);
+                expected.push((world.counts(&mask), h));
+                assert_eq!(h, n);
+            }
+        }
+        let got = world.filter_episodes(&initial, &actions, &observations, steps).unwrap();
+        assert_eq!(got.steps, steps + 1);
+        assert_eq!(got.counts, expected.iter().map(|e| e.0).collect::<Vec<_>>());
+        assert_eq!(got.hunters, expected.iter().map(|e| e.1).collect::<Vec<_>>());
+        // An observation no layout emits names its row and step.
+        let mut bad = observations.clone();
+        bad[3 * steps + 2] = GAME_OVER - 1;
+        let err = world.filter_episodes(&initial, &actions, &bad, steps).err().unwrap();
+        assert!(err.starts_with("episode 3, step 2"), "{err}");
     }
 }

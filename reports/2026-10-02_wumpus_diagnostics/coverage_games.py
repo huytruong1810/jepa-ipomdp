@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads WumpusReferenceAgent's private fields
+#    (_visited, _tracker, _consistent, _own), which the Rust agent of the migration (2026-12, phase 5) does not
+#    have. Its numbers are a record of that code.
 # 1. Question (2026-10-19, after feature_localise.py read MIXED / mostly SHIFT):
 #    - On 5 of 5 seeds P(gold ahead) and "cell ahead unvisited" decode on ordinary buffer states but not at the
 #      turned latents of the declined states (gold under-rated ~2x), and the composition is not the failure.
