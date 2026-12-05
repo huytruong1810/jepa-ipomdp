@@ -42,13 +42,18 @@
 //      repeat [select() -> the caller expands the returned leaf handles in ONE batched network call ->
 //      submit(expansion)] -> finish(). This keeps the contract of mcts.py: one batched expand per simulation
 //      step over all roots, so the GPU sees the same batch sizes as before while the tree costs microseconds.
-//    - Native (exact models in Rust; the first is the exact-belief Wumpus model of wumpus.rs): a NativeModel
-//      expands a node itself and the driver (search_native_root) runs every simulation of a root without
-//      returning to Python. The model owns its nodes in a Vec indexed by the handle (the root is 0, kept children
-//      are pushed in handle order), so it can complete a lazy node from its parent before expanding it. Each root
-//      runs on its own rayon thread with two keyed streams: (seed, search, root) for the tree and
-//      (seed, search, root, 1) for the model (rollouts), so results do not depend on the thread count.
-//      RootSummary + combine() turn the roots' trees into the same SearchResult as finish().
+//    - Native (exact models in Rust: the exact-belief Wumpus model of wumpus.rs and, since phase 5, the exact
+//      model of a finite POMDP, exact_model.rs): a NativeModel expands a node itself and the driver (run_native)
+//      runs every simulation of a root without returning to Python. The model owns its nodes in a Vec indexed by
+//      the handle (the root is 0, kept children are pushed in handle order), so it can complete a lazy node from its
+//      parent before expanding it. Each root runs on its own rayon thread with two keyed streams: (seed, search,
+//      root) for the tree and (seed, search, root, 1) for the model (rollouts), so results do not depend on the
+//      thread count.
+//    - Two entry points: search_native (the Wumpus planner) keeps one RootSummary per root and drops the trees
+//      (memory stays at one tree per thread); combine() turns the summaries into the SearchResult of finish().
+//      BatchSearch::search_native (the TreeSearch of planning/mcts.py with an exact finite-POMDP model) keys its
+//      roots exactly as begin() does and keeps the trees, so finish(), export_root() and check_invariants() work
+//      as after a stepwise search: with the same expansions the two drivers build the same trees, bit for bit.
 // 5. Fail loudly: non-finite rewards, values or probabilities, negative probabilities, an edge whose kept
 //    probability mass is zero and every shape mismatch are errors (never sanitised, never skipped).
 // ==============================================================================
@@ -564,13 +569,12 @@ pub trait NativeModel: Sync {
               out: &mut NativeExpansion<Self::Node>) -> Result<(), String>;
 }
 
-/// Searches one root entirely in Rust: the root expansion, then num_simulations simulations, each expanding its
-/// leaf through the model. Returns the root's summary; the tree and its nodes are dropped (memory stays at one
-/// tree per thread).
-pub fn search_native_root<M: NativeModel>(cfg: &TreeConfig, model: &M, root: M::Node, key: [u64; 3])
-                                          -> Result<RootSummary, String> {
+/// Runs one root's whole search in Rust (section 4): the root expansion, then num_simulations simulations, each
+/// expanding its leaf through the model. `tree` is a fresh RootTree whose root has handle 0; the model draws from
+/// the root's stream keyed (key, 1). The nodes are dropped at the end; the tree stays with the caller.
+fn run_native<M: NativeModel>(cfg: &TreeConfig, model: &M, tree: &mut RootTree, root: M::Node, key: [u64; 3])
+                              -> Result<(), String> {
     let c_uniform = vec![cfg.c_puct / cfg.num_actions as f64; cfg.num_actions];
-    let mut tree = RootTree::new(cfg, Rng::from_key(&key), 0)?;
     let mut model_rng = Rng::from_key(&[key[0], key[1], key[2], 1]);
     let mut nodes = vec![root];
     let mut out = NativeExpansion::default();
@@ -593,6 +597,15 @@ pub fn search_native_root<M: NativeModel>(cfg: &TreeConfig, model: &M, root: M::
         if step == cfg.num_simulations { break; }
         handle = tree.select(&c_uniform) as usize;
     }
+    Ok(())
+}
+
+/// Searches one root entirely in Rust (run_native) and returns its summary; the tree and its nodes are dropped
+/// (memory stays at one tree per thread).
+pub fn search_native_root<M: NativeModel>(cfg: &TreeConfig, model: &M, root: M::Node, key: [u64; 3])
+                                          -> Result<RootSummary, String> {
+    let mut tree = RootTree::new(cfg, Rng::from_key(&key), 0)?;
+    run_native(cfg, model, &mut tree, root, key)?;
     Ok(tree.summary(cfg.num_actions))
 }
 
@@ -727,6 +740,37 @@ impl BatchSearch {
         let finished = done == self.cfg.num_simulations;
         self.phase = if finished { Phase::Idle } else { Phase::ReadyToSelect { done } };
         Ok((first_handle, flat, finished))
+    }
+
+    /// A whole search through a native model (section 4): the roots are keyed as begin() keys them, (seed, search,
+    /// root), and run on rayon's pool when the search is large enough (PARALLEL_MIN_BRANCHES; results never depend
+    /// on it). The trees stay for finish(), export_root() and check_invariants(); a failed search leaves none, so
+    /// finish() cannot return an earlier search's results.
+    pub fn search_native<M: NativeModel>(&mut self, model: &M, roots: Vec<M::Node>) -> Result<(), String> {
+        if !matches!(self.phase, Phase::Idle) {
+            return Err(format!("search_native() during a stepwise search (phase {:?})", self.phase));
+        }
+        if roots.is_empty() {
+            return Err("a search needs at least one root".into());
+        }
+        self.roots.clear();
+        let search = self.searches;
+        self.searches += 1;
+        let (cfg, seed) = (&self.cfg, self.seed);
+        let work = |(i, root): (usize, M::Node)| -> Result<RootTree, String> {
+            let key = [seed, search, i as u64];
+            let mut tree = RootTree::new(cfg, Rng::from_key(&key), 0)?;
+            run_native(cfg, model, &mut tree, root, key)?;
+            Ok(tree)
+        };
+        let branches = roots.len() * (cfg.num_simulations + 1) * cfg.num_actions * cfg.num_observations;
+        self.roots = if branches >= PARALLEL_MIN_BRANCHES {
+            roots.into_par_iter().enumerate().map(work).collect::<Result<_, _>>()?
+        } else {
+            roots.into_iter().enumerate().map(work).collect::<Result<_, _>>()?
+        };
+        self.next_handle = 0;
+        Ok(())
     }
 
     /// Root results of the finished search (section 1, output).
@@ -873,6 +917,37 @@ mod tests {
         assert_eq!(e0.observations, vec![0, 1]);
         assert!((e0.probabilities[0] - 0.6 / 0.95).abs() < 1e-15);
         assert!((search.roots[0].max_pruned_mass - 0.05).abs() < 1e-12);
+    }
+
+    /// A native model that fails at its `fail_at`-th expansion (counted over all roots).
+    struct Failing { fail_at: usize, calls: std::sync::atomic::AtomicUsize }
+
+    impl NativeModel for Failing {
+        type Node = ();
+        fn expand(&self, _: &mut Vec<()>, _: usize, _: &mut Rng, out: &mut NativeExpansion<()>) -> Result<(), String> {
+            if self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1 == self.fail_at {
+                return Err("planned failure".into());
+            }
+            out.rewards = vec![-1.0, 0.0, 1.0];
+            out.probs = vec![0.5; 6];
+            out.values = vec![0.0; 6];
+            out.children = (0..6).map(|_| Some(())).collect();
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_failed_native_search_leaves_no_trees() {
+        let mut search = BatchSearch::new(cfg(5, 0.0), 0).unwrap();
+        let ok = Failing { fail_at: usize::MAX, calls: Default::default() };
+        search.search_native(&ok, vec![(), ()]).unwrap();
+        assert!(search.finish(0.0).is_ok() && search.export_root(1, 2).is_ok());
+        let failing = Failing { fail_at: 4, calls: Default::default() };
+        assert_eq!(search.search_native(&failing, vec![(), ()]).unwrap_err(), "planned failure");
+        assert!(search.finish(0.0).is_err() && search.export_root(0, 1).is_err());
+        assert_eq!(search.rng_state(), (0, 2));      // the failed search still counts (its streams were used)
+        search.begin(1).unwrap();
+        assert!(search.search_native(&ok, vec![()]).unwrap_err().contains("stepwise"));
     }
 
     #[test]

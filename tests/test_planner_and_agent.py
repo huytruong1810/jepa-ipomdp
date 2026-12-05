@@ -98,6 +98,24 @@ def _edge_depth(edge):
     return min(1 + _frontier_depth(child) for p, child in zip(edge["probabilities"], edge["children"]) if p > 0)
 
 
+class _Stepwise:
+    """An ExactSearchModel seen through a pass-through wrapper: not an ExactSearchModel, so the planner drives it step
+    by step from Python (planning/mcts.py, section 4) with the same Rust expansions."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.num_actions, self.num_observations, self.discount = inner.num_actions, inner.num_observations, inner.discount
+
+    def initial_states(self, batch_size, initial_observations):
+        return self.inner.initial_states(batch_size, initial_observations)
+
+    def update(self, states, actions, observations):
+        return self.inner.update(states, actions, observations)
+
+    def expand(self, states):
+        return self.inner.expand(states)
+
+
 class TestExactSearchModel:
 
     def test_expansion_matches_exact_filter(self, tiger, value_functions):
@@ -126,6 +144,26 @@ class TestExactSearchModel:
         assert expansion.observation_probs[0, TigerAction.LISTEN, 1] == 0.0
         assert torch.allclose(expansion.next_states.sum(-1), torch.ones(1, 3, 2, dtype=torch.float64))
         assert torch.equal(expansion.next_values, torch.zeros(1, 3, 2, dtype=torch.float64))
+
+    def test_children_are_the_filter_posteriors_bit_for_bit(self, tiger, value_functions):
+        # search_model.py, section 11: the expansion uses the exact filter's arithmetic and AlphaVectorSet's evaluation.
+        model = ExactSearchModel(tiger, value_functions[4], CPU)
+        beliefs = _beliefs(0.5, 0.85, 0.03, 0.6)
+        expansion = model.expand(beliefs)
+        for a in range(tiger.num_actions):
+            action = torch.full((4,), a)
+            assert torch.equal(expansion.observation_probs[:, a], observation_distribution(tiger, beliefs, action))
+            for o in range(tiger.num_observations):
+                posterior = belief_update(tiger, beliefs, action, torch.full((4,), o))
+                assert torch.equal(expansion.next_states[:, a, o], posterior)
+                assert torch.equal(expansion.next_values[:, a, o], value_functions[4].value(posterior))
+
+    def test_beliefs_that_are_not_float64_distributions_raise(self, tiger):
+        model = ExactSearchModel(tiger, None, CPU)
+        with pytest.raises(ValueError, match="float64"):
+            model.expand(_beliefs(0.5).float())
+        with pytest.raises(ValueError, match="sum to 1"):
+            model.expand(torch.tensor([[0.5, 0.6]], dtype=torch.float64))
 
 
 class TestBeliefTreeSearch:
@@ -186,6 +224,27 @@ class TestBeliefTreeSearch:
             planner.search(_beliefs(0.5, 0.7), temperature=1.0)
             return planner.statistics.visit_counts
         assert np.array_equal(run(3), run(3))
+
+    @pytest.mark.parametrize("sims, noise, prune, temperature", [
+        (1, 0.0, 0.0, 0.0), (50, 0.25, 0.0, 1.0), (300, 0.25, 0.2, 1.0), (64, 0.0, 0.2, 0.0)])
+    def test_the_native_search_equals_the_python_driven_search(self, tiger, value_functions, sims, noise, prune,
+                                                               temperature):
+        # planning/mcts.py, section 4: an ExactSearchModel is searched inside Rust. Driven step by step from Python
+        # through the same expansions (_Stepwise), the search must build the same trees, bit for bit, search after search.
+        beliefs = _beliefs(0.5, 0.85, 0.97, 0.03, 0.6)
+        for leaf in (None, value_functions[3]):
+            native = BeliefTreeSearch(ExactSearchModel(tiger, leaf, CPU), sims, 1.25, 0.3, noise, seed=5,
+                                      observation_prune=prune)
+            stepwise = BeliefTreeSearch(_Stepwise(ExactSearchModel(tiger, leaf, CPU)), sims, 1.25, 0.3, noise, seed=5,
+                                        observation_prune=prune)
+            for _ in range(2):
+                assert torch.equal(native.search(beliefs, temperature), stepwise.search(beliefs, temperature))
+                a, b = native.statistics, stepwise.statistics
+                assert np.array_equal(a.visit_counts, b.visit_counts) and np.array_equal(a.q_values, b.q_values)
+                assert (a.mean_depth, a.max_depth, a.max_pruned_mass) == (b.mean_depth, b.max_depth, b.max_pruned_mass)
+                assert _roots(native) == _roots(stepwise)
+                native._tree.check_invariants()
+            assert native.state_dict() == stepwise.state_dict() == {"seed": 5, "searches": 2}
 
     def test_rejects_zero_simulations(self, tiger):
         with pytest.raises(ValueError):

@@ -49,6 +49,11 @@
 #    - The state store holds a reference to every expansion's next_states block and maps the handles of the kept
 #      branches back to its rows; a step gathers its leaves as views and stacks them once. Nothing is copied until a
 #      leaf is expanded (the same memory as the Python tree, which kept the blocks alive through its edges).
+#    - The exact model of a finite POMDP (ExactSearchModel) never leaves Rust (migration phase 5): its expansions are
+#      the Rust model's own (search_model.py, section 11), so the Rust tree runs the whole search itself
+#      (TreeSearch.search_exact; tree.rs, section 4), keyed exactly as the stepwise search. The two drivers build
+#      the same trees bit for bit (tests/test_planner_and_agent.py), so statistics, export_root and the invariant
+#      check read the same tree either way. A wrapper of the exact model is driven step by step like any model.
 #
 # 5. Reproducibility:
 #    - Random draws (Dirichlet noise, branch sampling) come from one keyed stream per (seed, search index, root)
@@ -81,7 +86,10 @@
 #      compared on subtrees of different depths, and with biased leaves the comparison can flip as N grows (the
 #      horizon effect of best-first search). Measured on the Python tree (commit 309817b): on the exact canonical
 #      Tiger with zero leaves the greedy agent plays optimally at N = 1, loses 5.4 per episode at N = 2 and 5.9 at
-#      N = 4, comes back to -0.6 at N = 64 and falls again to -4.3 at N = 128.
+#      N = 4, comes back to -0.6 at N = 64 and falls again to -4.3 at N = 128. Rerun on the Rust tree (2026-12-04;
+#      other episodes and random streams; reports/2026-12-02_rust_migration/planner_budget.log): losses of 3.6 at
+#      N = 2, 4.3 at N = 4 and 5.1 at N = 16, 0.04 at N = 32, then 1.4 and 1.5 at N = 64 and 128 (each +- 1.5 to
+#      3.2 at 1.96 standard errors); the bound above held in every case of both runs.
 #    - Consequence: at practical budgets the leaf value and the model set the decision quality, not the number of
 #      simulations, and with a learned model more search converges to the optimal policy of the MODEL (the
 #      optimizer's curse).
@@ -94,7 +102,7 @@ import torch
 from torch import Tensor
 
 from .._core import TreeSearch
-from .search_model import Expansion, SearchModel
+from .search_model import ExactSearchModel, Expansion, SearchModel
 
 
 @dataclass
@@ -212,16 +220,19 @@ class BeliefTreeSearch:
             Action distributions of shape (B, |A|), float32 on the states' device.
         """
         tree = self._tree
-        tree.begin(root_states.shape[0])
-        store = _StateStore(root_states)
-        states = root_states
-        while True:
-            expansion = self.model.expand(states)
-            first_handle, kept, finished = tree.submit(*self._host(expansion))
-            store.append(first_handle, expansion.next_states, kept)
-            if finished:
-                break
-            states = store.gather(tree.select())
+        if isinstance(self.model, ExactSearchModel):
+            tree.search_exact(self.model.native, self.model.host_beliefs(root_states))
+        else:
+            tree.begin(root_states.shape[0])
+            store = _StateStore(root_states)
+            states = root_states
+            while True:
+                expansion = self.model.expand(states)
+                first_handle, kept, finished = tree.submit(*self._host(expansion))
+                store.append(first_handle, expansion.next_states, kept)
+                if finished:
+                    break
+                states = store.gather(tree.select())
         result = tree.finish(float(temperature))
         self.statistics = SearchStatistics(
             visit_counts=result["visit_counts"],

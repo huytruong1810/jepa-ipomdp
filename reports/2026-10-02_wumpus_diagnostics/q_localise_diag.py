@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads the Python tree's root objects
+#    (planner.planner.roots), which the Rust tree of the migration (2026-12, phase 1) replaced by export_root. Its
+#    numbers are a record of that code.
 # 1. Question (2026-10-17, after macro_reach_diag.py read VOID):
 #    - macro_reach_diag.py showed that at the planner's declined near-turn states (the exact-belief heuristic
 #      turns towards a provably safe unvisited cell, or known gold, 2 actions away) the search already holds

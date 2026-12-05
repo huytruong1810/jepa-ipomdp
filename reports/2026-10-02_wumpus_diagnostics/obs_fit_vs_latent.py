@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads the Python tree's root objects
+#    (planner.planner.roots), which the Rust tree of the migration (2026-12, phase 1) replaced by export_root. Its
+#    numbers are a record of that code.
 # 1. Question (2026-10-18):
 #    - q_localise_diag.py read MODEL on 5 of 5 seeds (C9): at the planner's declined distance-2 near-turn
 #      states, the learned observation head's P(o' | turned latent, FORWARD) is far from the exact one (TV

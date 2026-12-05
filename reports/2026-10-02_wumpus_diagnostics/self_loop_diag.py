@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): FrozenLoopSearch subclasses the Python tree and edits its
+#    node and edge objects in _expand, which the Rust tree of the migration (2026-12, phase 1) does not expose. Its
+#    numbers are a record of that code.
 # 1. Question (2026-10-13, after q_head_screen.py):
 #    - After the last new cell, 50-90% of the greedy agent's actions are GRAB without gold or SHOOT
 #      without the arrow (unfinished_diag.py, all 8 current and oracle-latent runs). Both are exact

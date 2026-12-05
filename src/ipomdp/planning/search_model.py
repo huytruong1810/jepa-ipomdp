@@ -132,16 +132,30 @@
 #    - Verdict: not adopted (PROTOCOL.md, C-j, arm TR: -487.6 / -408.1 / -425.0 per game against the control, deaths
 #      54-56%; FAIL on both rules). The history filter learns a weaker latent in the recipe's 6400 updates, without
 #      tuning of its own; the token-state search itself reproduces the filter's unroll to 1e-6.
+#
+# 11. The Exact Model in Rust (migration 2026-12, phase 5; rust/ipomdp-core/src/exact_model.rs):
+#    - ExactSearchModel.expand is one call of the Rust model: rewards b . R(., a), the predicted distribution, the
+#      observation probabilities as the normalisers of the posteriors (the exact filter's arithmetic, so every child
+#      equals belief_update's posterior bit for bit), the child of a zero-probability observation set to the
+#      predicted distribution (so every child is a valid belief), and leaf values bit-equal to AlphaVectorSet.value.
+#      It replaced a torch einsum implementation of the same formulas.
+#    - The planner searches an ExactSearchModel without returning to Python (planning/mcts.py, section 4): the
+#      Rust tree expands the same Rust model itself, keyed like the stepwise search, so the two drivers build the
+#      same trees bit for bit (tests/test_planner_and_agent.py). A wrapper of the exact model (PrunedModel,
+#      RiskMarginModel, ...) changes expansions in Python and is driven step by step, as every other model.
+#    - Beliefs are float64 (ground truth); anything else raises instead of being cast.
 # ==============================================================================
 
 from dataclasses import dataclass, replace
 from typing import Protocol
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import Tensor
 
-from ..domain import AlphaVectorSet, FinitePOMDP, belief_update, initial_beliefs, observation_distribution
+from .. import _core
+from ..domain import AlphaVectorSet, FinitePOMDP, belief_update, initial_beliefs
 from ..models.distributions import TwoHotSymlog
 from ..models.heads import HorizonValueHead, ObservationHead, ObservationRewardHead, RewardHead, ValueHead, ValuePair
 from ..models.world_model import BeliefFilter
@@ -180,7 +194,7 @@ class SearchModel(Protocol):
 
 
 class ExactSearchModel:
-    """Exact beliefs over a FinitePOMDP; leaf values from an optional alpha-vector set."""
+    """Exact beliefs over a FinitePOMDP; leaf values from an optional alpha-vector set (section 11: in Rust)."""
 
     def __init__(self, model: FinitePOMDP, leaf_values: AlphaVectorSet | None, device: torch.device):
         """
@@ -195,9 +209,16 @@ class ExactSearchModel:
         self.num_actions = model.num_actions
         self.num_observations = model.num_observations
         self.discount = model.discount
-        self._reward = model.reward.to(device)
-        self._observation = model.observation.to(device)
-        self._transition = model.transition.to(device)
+        vectors = None if leaf_values is None else np.ascontiguousarray(
+            leaf_values.vectors.detach().to("cpu", torch.float64).numpy())
+        self.native = _core.ExactBeliefModel(model.native, vectors)
+
+    @staticmethod
+    def host_beliefs(beliefs: Tensor) -> np.ndarray:
+        """Beliefs (N, S) as a contiguous float64 host array for the Rust model (section 11); float64 only."""
+        if beliefs.dtype != torch.float64:
+            raise ValueError(f"exact beliefs are float64 (ground truth), got {beliefs.dtype}.")
+        return np.ascontiguousarray(beliefs.detach().cpu().numpy())
 
     def initial_states(self, batch_size: int, initial_observations: Tensor | None) -> Tensor:
         if initial_observations is not None:
@@ -207,23 +228,12 @@ class ExactSearchModel:
     def update(self, states: Tensor, actions: Tensor, observations: Tensor) -> Tensor:
         return belief_update(self.model, states, actions, observations)
 
-    def _values(self, beliefs: Tensor) -> Tensor:
-        if self.leaf_values is None:
-            return torch.zeros(beliefs.shape[:-1], dtype=torch.float64, device=self.device)
-        return self.leaf_values.value(beliefs.reshape(-1, beliefs.shape[-1])).view(beliefs.shape[:-1])
-
     def expand(self, states: Tensor) -> Expansion:
-        num_o = self.num_observations
-        rewards = states @ self._reward.T                                              # (N, A)
-        predicted = torch.einsum("ns,ast->nat", states, self._transition)              # (N, A, S')
-        joint = predicted.unsqueeze(2) * self._observation.transpose(1, 2).unsqueeze(0)  # (N, A, O, S')
-        observation_probs = joint.sum(-1)                                              # (N, A, O)
-        # Zero-probability observations have weight 0 in every expectation; their successor
-        # is set to the predicted state distribution so that every child is a valid belief.
-        evidence = observation_probs.unsqueeze(-1)
-        next_states = torch.where(evidence > 0, joint / evidence.clamp(min=torch.finfo(joint.dtype).tiny),
-                                  predicted.unsqueeze(2).expand(-1, -1, num_o, -1))
-        return Expansion(rewards, observation_probs, next_states, self._values(next_states))
+        # Zero-probability observations have weight 0 in every expectation; their successor is the predicted state
+        # distribution, so that every child is a valid belief (rust/ipomdp-core/src/exact_model.rs, section 1).
+        rewards, probs, children, values = self.native.expand(self.host_beliefs(states))
+        put = lambda array: torch.from_numpy(array).to(self.device)  # noqa: E731
+        return Expansion(put(rewards), put(probs), put(children), put(values))
 
 
 @dataclass(frozen=True)

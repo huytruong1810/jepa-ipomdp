@@ -1,0 +1,28 @@
+commit efc21a4 (plus the working tree); RAYON_NUM_THREADS=4
+== probe: python-final
+   python-final: tiger_v3: expand 3.6 ms, search 368.5 ms
+   python-final: itiger1_zero: expand 34.9 ms, search 426.9 ms
+   python-final: play 59.3 s
+== this tree
+  PASS a. tiger_v3: 24 configurations x 3 searches of 5 roots, native and Python-driven identical
+  PASS a. tiger_zero: 24 configurations x 3 searches of 5 roots, native and Python-driven identical
+  PASS a. tiger_exact_listen: 24 configurations x 3 searches of 5 roots, native and Python-driven identical
+  PASS a. itiger1_zero: 24 configurations x 3 searches of 5 roots, native and Python-driven identical
+  PASS a. itiger1_random40: 24 configurations x 3 searches of 5 roots, native and Python-driven identical
+  PASS a. itiger2_zero: 24 configurations x 3 searches of 5 roots, native and Python-driven identical
+  PASS a. itiger2_random40: 24 configurations x 3 searches of 5 roots, native and Python-driven identical
+  PASS b. tiger_v3: largest differences rewards 0.0e+00, probabilities 0.0e+00, children 0.0e+00, leaf values 1.8e-15 (tolerance 1e-12); 0 zero-probability branches
+  PASS b. tiger_zero: largest differences rewards 0.0e+00, probabilities 0.0e+00, children 0.0e+00, leaf values 0.0e+00 (tolerance 1e-12); 0 zero-probability branches
+  PASS b. tiger_exact_listen: largest differences rewards 0.0e+00, probabilities 0.0e+00, children 0.0e+00, leaf values 0.0e+00 (tolerance 1e-12); 70 zero-probability branches
+  PASS b. itiger1_zero: largest differences rewards 4.3e-14, probabilities 3.3e-16, children 4.4e-16, leaf values 0.0e+00 (tolerance 1e-12); 0 zero-probability branches
+  PASS b. itiger1_random40: largest differences rewards 4.3e-14, probabilities 3.3e-16, children 4.4e-16, leaf values 5.0e-14 (tolerance 1e-12); 0 zero-probability branches
+  PASS b. itiger2_zero: largest differences rewards 4.3e-14, probabilities 3.3e-16, children 3.3e-16, leaf values 0.0e+00 (tolerance 1e-12); 0 zero-probability branches
+  PASS b. itiger2_random40: largest differences rewards 2.8e-14, probabilities 2.2e-16, children 3.3e-16, leaf values 5.7e-14 (tolerance 1e-12); 0 zero-probability branches
+  PASS c. greedy agent, V_3 leaves, N = 128, 64 Tiger episodes: mean discounted return python-final 17.91 +- 3.43, native 19.44 +- 3.21 (z +0.32, tolerance 5)
+     d. seconds (python-final on one torch thread / this tree driven from Python / native):
+        tiger_v3: expand of 4096 beliefs 3.62 / 1.15 ms (x3); search of 64 roots x 100 simulations 368.5 / 73.2 / 5.58 ms (x66 against python-final, x13 against the Python-driven tree)
+        itiger1_zero: expand of 4096 beliefs 34.94 / 8.75 ms (x4); search of 64 roots x 100 simulations 426.9 / 73.4 / 13.31 ms (x32 against python-final, x6 against the Python-driven tree)
+        play of check c: 59.3 / 11.8 / 0.62 s (x96 against python-final)
+
+ALL PASS
+exit 0

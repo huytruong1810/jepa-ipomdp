@@ -29,6 +29,10 @@
 #      both implementations, so the difference is the tree's own cost.
 # 3. Usage (CPU, a few minutes, < 2 GB):
 #      CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 uv run python reports/2026-12-02_rust_migration/compare_trees.py
+# 4. Since phase 5 the new tree searches an ExactSearchModel without returning to Python (TreeSearch.search_exact,
+#    rust/ipomdp-core/src/exact_model.rs). It builds the Python-driven search's trees bit for bit
+#    (compare_exact_search.py), so cases A and B test the same distribution; the exact-Tiger timing of a rerun
+#    measures the native search, while compare_trees.log (2026-12-03) records the Python-driven one.
 # ==============================================================================
 
 import importlib.util

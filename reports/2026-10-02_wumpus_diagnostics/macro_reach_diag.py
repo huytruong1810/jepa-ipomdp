@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads the Python tree's root objects
+#    (planner.planner.roots), which the Rust tree of the migration (2026-12, phase 1) replaced by export_root. Its
+#    numbers are a record of that code.
 # 1. Question (2026-10-17, chosen "macro actions"):
 #    - On the retrain + double recipe (runs/sweeps/wumpus_retrain, 200 +- 44) about 67% of games end
 #      unfinished. The exact-belief `near` override (override_diag.py) is worth +224 of the +300

@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads the Python tree's root objects
+#    (planner.planner.roots), which the Rust tree of the migration (2026-12, phase 1) replaced by export_root. Its
+#    numbers are a record of that code.
 # 1. Question (2026-10-28, after the decision-aware objectives 2i / 2o / 2p all failed):
 #    - Only data at the declined turn-then-step pairs ever repaired the turned-latent model (coverage_games.py cover
 #      arm, glitter ratio +0.14 to +0.32 on 4 of 5), but that arm was privileged and safety-filtered (deaths +28

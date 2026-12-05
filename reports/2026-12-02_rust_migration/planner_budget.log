@@ -1,0 +1,114 @@
+V*: 196 iterations, certified error 9.81e-04, 9 vectors, V*(b0) = 19.3705 (1 s)
+eps = ||leaf - V*||_inf + delta: zero 28.403, V1 23.574, V3 20.255, V8 14.193, V12 11.434
+Q*(b, a) [LISTEN, OPEN_LEFT, OPEN_RIGHT] at P(left) = 0.5: [19.371, -26.598, -26.598]; 0.85: [21.443, -65.098, 11.902]; 0.9: [22.573, -70.598, 17.402]; 0.95: [23.788, -76.098, 22.902]; 0.97: [24.384, -78.298, 25.102]; 0.99: [25.122, -80.498, 27.302]
+
+PART A: root Q against Q* (exact model; no root noise; seed 0)
+
+leaves zero (eps 28.403)
+  N=    1  max|Q-Q*|  26.1219  max bound   26.984  d_a 1..1  non-optimal at P(left) = [0.9, 0.95]
+  N=    2  max|Q-Q*|  24.9642  max bound   26.984  d_a 1..1  non-optimal at P(left) = [0.95, 0.97]
+  N=    4  max|Q-Q*|  24.4464  max bound   26.984  d_a 1..2  non-optimal at P(left) = [0.95, 0.97]
+  N=    8  max|Q-Q*|  19.8032  max bound   26.984  d_a 1..2  non-optimal at P(left) = []
+  N=   16  max|Q-Q*|  20.0288  max bound   26.984  d_a 1..2  non-optimal at P(left) = []
+  N=   32  max|Q-Q*|  19.8032  max bound   26.984  d_a 1..2  non-optimal at P(left) = []
+  N=   64  max|Q-Q*|  20.0288  max bound   26.984  d_a 1..2  non-optimal at P(left) = []
+  N=  128  max|Q-Q*|  20.0288  max bound   26.984  d_a 1..3  non-optimal at P(left) = [0.97]
+  N=  256  max|Q-Q*|  20.2544  max bound   25.635  d_a 2..3  non-optimal at P(left) = []
+  N=  512  max|Q-Q*|  20.3091  max bound   25.635  d_a 2..3  non-optimal at P(left) = []
+  N= 1024  max|Q-Q*|  19.2974  max bound   25.635  d_a 2..3  non-optimal at P(left) = [0.95]
+  N= 2048  max|Q-Q*|  18.3069  max bound   25.635  d_a 2..3  non-optimal at P(left) = []
+  N= 4096  max|Q-Q*|  17.3922  max bound   25.635  d_a 2..3  non-optimal at P(left) = []
+  decisions over the budgets where they change (0 LISTEN, 1 OPEN_LEFT, 2 OPEN_RIGHT): {0.9: [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0.95: [2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0], 0.97: [2, 0, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2]}
+
+leaves V1 (eps 23.574)
+  N=    1  max|Q-Q*|  19.8032  max bound   22.396  d_a 1..1  non-optimal at P(left) = [0.97]
+  N=    2  max|Q-Q*|  19.8032  max bound   22.396  d_a 1..1  non-optimal at P(left) = [0.97]
+  N=    4  max|Q-Q*|  20.2544  max bound   22.396  d_a 1..2  non-optimal at P(left) = [0.97]
+  N=    8  max|Q-Q*|  19.8032  max bound   22.396  d_a 1..2  non-optimal at P(left) = [0.97]
+  N=   16  max|Q-Q*|  20.2544  max bound   22.396  d_a 1..2  non-optimal at P(left) = []
+  N=   32  max|Q-Q*|  20.2544  max bound   22.396  d_a 1..2  non-optimal at P(left) = [0.95]
+  N=   64  max|Q-Q*|  19.2427  max bound   22.396  d_a 1..3  non-optimal at P(left) = [0.97]
+  N=  128  max|Q-Q*|  19.2947  max bound   21.276  d_a 2..3  non-optimal at P(left) = [0.97]
+  N=  256  max|Q-Q*|  18.2830  max bound   21.276  d_a 2..3  non-optimal at P(left) = []
+  N=  512  max|Q-Q*|  18.3532  max bound   21.276  d_a 2..3  non-optimal at P(left) = []
+  N= 1024  max|Q-Q*|  17.4819  max bound   21.276  d_a 2..3  non-optimal at P(left) = []
+  N= 2048  max|Q-Q*|  16.9119  max bound   21.276  d_a 2..3  non-optimal at P(left) = []
+  N= 4096  max|Q-Q*|  16.9512  max bound   21.276  d_a 2..3  non-optimal at P(left) = []
+  decisions over the budgets where they change (0 LISTEN, 1 OPEN_LEFT, 2 OPEN_RIGHT): {0.95: [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0], 0.97: [0, 0, 0, 0, 2, 2, 0, 0, 2, 2, 2, 2, 2]}
+
+leaves V3 (eps 20.255)
+  N=    1  max|Q-Q*|  18.9585  max bound   19.244  d_a 1..1  non-optimal at P(left) = [0.95]
+  N=    2  max|Q-Q*|  18.6854  max bound   19.244  d_a 1..1  non-optimal at P(left) = [0.95]
+  N=    4  max|Q-Q*|  18.5495  max bound   19.244  d_a 1..2  non-optimal at P(left) = [0.95, 0.97]
+  N=    8  max|Q-Q*|  16.4664  max bound   19.244  d_a 1..2  non-optimal at P(left) = []
+  N=   16  max|Q-Q*|  16.6962  max bound   19.244  d_a 1..2  non-optimal at P(left) = []
+  N=   32  max|Q-Q*|  16.6962  max bound   19.244  d_a 1..2  non-optimal at P(left) = []
+  N=   64  max|Q-Q*|  16.4664  max bound   19.244  d_a 1..2  non-optimal at P(left) = []
+  N=  128  max|Q-Q*|  16.4945  max bound   19.244  d_a 1..3  non-optimal at P(left) = []
+  N=  256  max|Q-Q*|  16.4945  max bound   18.281  d_a 2..3  non-optimal at P(left) = []
+  N=  512  max|Q-Q*|  16.0349  max bound   18.281  d_a 2..3  non-optimal at P(left) = []
+  N= 1024  max|Q-Q*|  15.4174  max bound   18.281  d_a 2..3  non-optimal at P(left) = []
+  N= 2048  max|Q-Q*|  14.6122  max bound   18.281  d_a 2..3  non-optimal at P(left) = []
+  N= 4096  max|Q-Q*|  14.6155  max bound   18.281  d_a 2..3  non-optimal at P(left) = []
+  decisions over the budgets where they change (0 LISTEN, 1 OPEN_LEFT, 2 OPEN_RIGHT): {0.95: [2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0.97: [2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]}
+
+leaves V8 (eps 14.193)
+  N=    1  max|Q-Q*|  13.3441  max bound   13.485  d_a 1..1  non-optimal at P(left) = []
+  N=    2  max|Q-Q*|  13.3441  max bound   13.485  d_a 1..1  non-optimal at P(left) = []
+  N=    4  max|Q-Q*|  13.3441  max bound   13.485  d_a 1..2  non-optimal at P(left) = []
+  N=    8  max|Q-Q*|  13.3441  max bound   13.485  d_a 1..2  non-optimal at P(left) = []
+  N=   16  max|Q-Q*|  12.8218  max bound   13.485  d_a 1..2  non-optimal at P(left) = []
+  N=   32  max|Q-Q*|  12.7577  max bound   13.485  d_a 1..2  non-optimal at P(left) = []
+  N=   64  max|Q-Q*|  12.6976  max bound   13.485  d_a 1..2  non-optimal at P(left) = []
+  N=  128  max|Q-Q*|  12.6976  max bound   13.485  d_a 1..3  non-optimal at P(left) = []
+  N=  256  max|Q-Q*|  12.1113  max bound   12.810  d_a 2..3  non-optimal at P(left) = []
+  N=  512  max|Q-Q*|  12.0472  max bound   12.810  d_a 2..3  non-optimal at P(left) = []
+  N= 1024  max|Q-Q*|  11.8516  max bound   12.810  d_a 2..3  non-optimal at P(left) = []
+  N= 2048  max|Q-Q*|  11.6198  max bound   12.810  d_a 2..3  non-optimal at P(left) = []
+  N= 4096  max|Q-Q*|  11.4508  max bound   12.810  d_a 2..3  non-optimal at P(left) = []
+  decisions over the budgets where they change (0 LISTEN, 1 OPEN_LEFT, 2 OPEN_RIGHT): {}
+
+leaves V12 (eps 11.434)
+  N=    1  max|Q-Q*|  10.7977  max bound   10.863  d_a 1..1  non-optimal at P(left) = []
+  N=    2  max|Q-Q*|  10.6897  max bound   10.863  d_a 1..1  non-optimal at P(left) = []
+  N=    4  max|Q-Q*|  10.6277  max bound   10.863  d_a 1..2  non-optimal at P(left) = []
+  N=    8  max|Q-Q*|  10.6277  max bound   10.863  d_a 1..2  non-optimal at P(left) = []
+  N=   16  max|Q-Q*|  10.4666  max bound   10.863  d_a 1..2  non-optimal at P(left) = []
+  N=   32  max|Q-Q*|  10.3147  max bound   10.863  d_a 1..2  non-optimal at P(left) = []
+  N=   64  max|Q-Q*|  10.1629  max bound   10.863  d_a 1..3  non-optimal at P(left) = []
+  N=  128  max|Q-Q*|  10.1350  max bound   10.320  d_a 2..3  non-optimal at P(left) = []
+  N=  256  max|Q-Q*|   9.9832  max bound   10.320  d_a 2..3  non-optimal at P(left) = []
+  N=  512  max|Q-Q*|   9.8672  max bound   10.320  d_a 2..3  non-optimal at P(left) = []
+  N= 1024  max|Q-Q*|   9.5994  max bound   10.320  d_a 2..3  non-optimal at P(left) = []
+  N= 2048  max|Q-Q*|   9.3130  max bound   10.320  d_a 2..3  non-optimal at P(left) = []
+  N= 4096  max|Q-Q*|   9.2698  max bound   10.320  d_a 2..3  non-optimal at P(left) = []
+  decisions over the budgets where they change (0 LISTEN, 1 OPEN_LEFT, 2 OPEN_RIGHT): {}
+
+largest (error - bound) over every case: -1.49e-02 (the bound holds if <= 0)
+
+PART B: discounted return, 256 episodes x 100 steps, simulator seed 11, paired per episode with the optimal agent
+optimal agent (V* leaves, 1 simulation): 20.071 +- 3.585
+  leaves zero N=   1: return   20.071   minus optimal   +0.000 +- 0.000   (0 s)
+  leaves zero N=   2: return   16.486   minus optimal   -3.585 +- 3.226   (0 s)
+  leaves zero N=   4: return   15.784   minus optimal   -4.287 +- 3.178   (0 s)
+  leaves zero N=   8: return   15.534   minus optimal   -4.537 +- 3.107   (0 s)
+  leaves zero N=  16: return   14.965   minus optimal   -5.106 +- 3.083   (1 s)
+  leaves zero N=  32: return   20.031   minus optimal   -0.040 +- 2.078   (1 s)
+  leaves zero N=  64: return   18.661   minus optimal   -1.410 +- 1.484   (1 s)
+  leaves zero N= 128: return   18.543   minus optimal   -1.528 +- 2.535   (2 s)
+  leaves V3   N=   1: return   20.071   minus optimal   +0.000 +- 0.000   (0 s)
+  leaves V3   N=   2: return   20.071   minus optimal   +0.000 +- 0.000   (0 s)
+  leaves V3   N=   4: return   16.854   minus optimal   -3.217 +- 2.833   (0 s)
+  leaves V3   N=   8: return   18.792   minus optimal   -1.279 +- 1.702   (0 s)
+  leaves V3   N=  16: return   19.045   minus optimal   -1.026 +- 0.962   (1 s)
+  leaves V3   N=  32: return   19.487   minus optimal   -0.584 +- 1.003   (1 s)
+  leaves V3   N=  64: return   19.780   minus optimal   -0.291 +- 0.566   (1 s)
+  leaves V3   N= 128: return   19.868   minus optimal   -0.203 +- 0.831   (2 s)
+  leaves V8   N=   1: return   20.071   minus optimal   +0.000 +- 0.000   (0 s)
+  leaves V8   N=   2: return   20.071   minus optimal   +0.000 +- 0.000   (0 s)
+  leaves V8   N=   4: return   20.071   minus optimal   +0.000 +- 0.000   (0 s)
+  leaves V8   N=   8: return   20.005   minus optimal   -0.066 +- 0.657   (0 s)
+  leaves V8   N=  16: return   20.136   minus optimal   +0.065 +- 0.492   (1 s)
+  leaves V8   N=  32: return   20.071   minus optimal   +0.000 +- 0.000   (1 s)
+  leaves V8   N=  64: return   20.071   minus optimal   +0.000 +- 0.000   (1 s)
+  leaves V8   N= 128: return   20.071   minus optimal   +0.000 +- 0.000   (2 s)

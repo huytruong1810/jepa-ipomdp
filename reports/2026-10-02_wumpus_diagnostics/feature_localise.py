@@ -4,6 +4,9 @@
 # ==============================================================================
 #
 # DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
+# 0. Runs on tag python-final (git checkout python-final): it reads the Python tree's root objects
+#    (planner.planner.roots), which the Rust tree of the migration (2026-12, phase 1) replaced by export_root. Its
+#    numbers are a record of that code.
 # 1. Question (2026-10-19):
 #    - Step A (obs_fit_vs_latent.py) read LATENT: at the planner's declined distance-2 near-turn states no head on
 #      the frozen acting latent recovers the exact P(o' | turned latent, FORWARD) (glitter ratio ~0.5, TV ~0.3).

@@ -159,7 +159,7 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   - **Memory.** The rebuild unit peaked at 2.2 GB of cgroup memory, page cache included; python-final's delay-2 relaxation took 4.5 to 5.8 GB. The HSVI runs held 0.63 to 0.67 GB, against 0.76 to 0.77 GB before.
   - The reruns will use the new files.
 
-## Phase 5: agents, BA-POMCP and the span bounds (2026-12-04, in progress)
+## Phase 5: agents, BA-POMCP and the span bounds (2026-12-04)
 
 ### Vector sets in tiles, several sets per pass
 
@@ -256,3 +256,51 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   | the reference agent's 256 games of 50 steps, simulator included (six arms) | 32.3 to 38.4 | 0.27 to 0.59 | x61 to x131 |
   | `filter_episodes`, the 256 threshold-0.4 games | 30.0 | 0.17 | x174 |
   | `filter_episodes`, 256 random games | 32.6 | 0.24 | x139 |
+
+### The exact search model of a finite POMDP, searched natively
+
+- **What changed.**
+  - `exact_model.rs` expands beliefs of any finite POMDP: the rewards b . R(., a), the predicted distribution, the observation probabilities as the normalisers of the posteriors, the children and their leaf values (the best vector of a set, or 0). A zero-probability observation gets the predicted distribution as its child, as before. The arithmetic is the exact filter's, so every child equals `belief_update`'s posterior bit for bit, and the leaf values equal `AlphaVectorSet.value` bit for bit. `ExactSearchModel.expand` is one call of it; the torch einsum implementation is gone.
+  - `BeliefTreeSearch.search` runs the whole search of an `ExactSearchModel` inside Rust (`TreeSearch.search_exact`, `BatchSearch::search_native`). The roots are keyed exactly as in the stepwise search and the trees are kept, so the statistics, `export_root` and the invariant check read the same trees as before. A wrapper of the exact model (`PrunedModel`, `RiskMarginModel`, ...) changes the expansions in Python and is still driven step by step.
+  - `planner_budget.py` read the Python tree's root objects; it now reads `export_root` and was rerun (below). Five Wumpus diagnostics read the same objects (`q_localise_diag.py`, `obs_fit_vs_latent.py`, `target_rule_smoke.py`, `macro_reach_diag.py`, `feature_localise.py`), and a sixth, `self_loop_diag.py`, subclasses the Python tree and edits its nodes; phase 1 missed them, and their headers now state that they run on tag `python-final`.
+- **Checks** (`compare_exact_search.py`, log `compare_exact_search.log`). The models: Tiger with V_3 leaves and with zero leaves; Tiger with an exact LISTEN, whose certain beliefs meet zero-probability observations; the level-1 and level-2 I-Tiger folds (26 and 14 states) with zero leaves and with 40 random leaf vectors.
+
+  | Check | Result |
+  |---|---|
+  | a. native against Python-driven search: 7 models x 24 configurations (budgets 1, 16 and 200; root noise 0 and 0.25; pruning off and on; temperatures 0 and 1) x 3 searches in a row | identical everywhere: policies, root statistics, random states and every node of the exported trees |
+  | b. expansions of 512 beliefs per model against python-final's torch model (tolerance 1e-12) | largest differences: rewards 4.3e-14, probabilities 3.3e-16, children 4.4e-16, leaf values 5.7e-14; the exact-LISTEN Tiger's 70 zero-probability branches agree too |
+  | c. greedy agent with V_3 leaves at N = 128 on 64 Tiger episodes (independent episodes and streams) | mean discounted return python-final 17.91 +- 3.43, native 19.44 +- 3.21 (z +0.32, tolerance 5) |
+
+  The Rust unit tests add the same equality against the core's own stepwise driver, invariance to the thread count (1 and 4 threads), and that a failed native search leaves no trees for `finish()` to read.
+- **Seconds** (CPU; python-final on one torch thread, Rust on 4 threads; medians of 5):
+
+  | Search | python-final | this tree, driven from Python | native | Speed-up against python-final |
+  |---|---|---|---|---|
+  | 64 Tiger roots x 100 simulations, V_3 leaves | 0.369 | 0.073 | 0.0056 | x66 |
+  | 64 level-1 fold roots x 100 simulations | 0.427 | 0.073 | 0.0133 | x32 |
+  | greedy agent, 64 Tiger episodes of 100 steps at N = 128 | 59.3 | 11.8 | 0.62 | x96 |
+
+  One expand of 4,096 beliefs: Tiger 3.6 against 1.2 ms (x3), the level-1 fold 34.9 against 8.8 ms (x4).
+
+- **The budget curve, rerun** (`reports/2026-11-16_code_audit/planner_budget.py`, log `planner_budget.log` in this folder; the Python tree's log stays in `2026-11-16_code_audit/`). The whole script took 24 s; on the Python tree it took about an hour (the certified V* solve alone 413 s, now 1 s). Part A's guarantee holds in both runs: the largest (error - bound) is -1.49e-02. The root decision flips over the budgets at the same beliefs in both runs, P(left) 0.95 and 0.97 with zero, V_1 and V_3 leaves (the Python tree also at 0.99 with V_1 leaves, the Rust tree at 0.9 with zero leaves, at N = 1), and never with V_8 or V_12 leaves; at which budgets it flips moves with the random streams. Part B, the greedy agent's discounted return minus the optimal agent's on 256 paired episodes (+- 1.96 standard errors; the two runs play different episodes, as the env's draws changed in phase 2):
+
+  | Leaves, budget | Python tree | Rust, native |
+  |---|---|---|
+  | zero, N = 2 | -5.44 +- 2.88 | -3.59 +- 3.23 |
+  | zero, N = 4 | -5.93 +- 3.06 | -4.29 +- 3.18 |
+  | zero, N = 16 | -2.89 +- 2.79 | -5.11 +- 3.08 |
+  | zero, N = 32 | -1.06 +- 1.99 | -0.04 +- 2.08 |
+  | zero, N = 64 | -0.65 +- 1.62 | -1.41 +- 1.48 |
+  | zero, N = 128 | -4.26 +- 2.81 | -1.53 +- 2.54 |
+  | V_3, N = 4 | -4.13 +- 2.88 | -3.22 +- 2.83 |
+  | V_3, N = 128 | -0.23 +- 0.46 | -0.20 +- 0.83 |
+  | V_8, N = 8 | -0.75 +- 1.10 | -0.07 +- 0.66 |
+  | V_8, N = 32 to 128 | 0 | 0 |
+
+  Every pair agrees within its noise (the largest |z| is 1.41, zero leaves at N = 128). The finding stands: with biased leaves the return is not monotone in the budget (zero leaves lose about 5 at N = 16 and nothing at N = 32), and better leaves remove the losses. The fall to -4.3 at N = 128 that the Python tree's run showed is not significant in the rerun (-1.5 +- 2.5).
+
+- **Tests** (on this part's commit):
+  - Rust unit tests: 59 passed, 6 of them this part's.
+  - Fast suite: 370 passed, 2 skipped (CUDA only).
+  - Golden CPU fingerprints: unchanged (27 cases and the 24 option checks).
+  - Slow CPU tests: 6 passed in 44 s. The exact-model planner's two take about 2 s; they took 9.9 s in phase 4.

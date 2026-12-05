@@ -15,7 +15,11 @@
 //    layouts as indices into the table of domain/wumpus.py (same order), actions and observations as int64; every
 //    value is range-checked here, so a wrong index raises instead of wrapping.
 // 5. Finite POMDPs: the tables cross as contiguous float64 arrays of the shapes of domain/pomdp.py ((A, S, S),
-//    (A, S, O), (A, S), (S,)); beliefs as (B, S) float64, actions and observations as int64 (B,).
+//    (A, S, O), (A, S), (S,)); beliefs as (B, S) float64, actions and observations as int64 (B,). Since phase 5
+//    the exact search model (ExactBeliefModel, ipomdp-core/src/exact_model.rs) expands beliefs for
+//    planning/search_model.py's ExactSearchModel, and TreeSearch.search_exact searches it without returning to
+//    Python (tree.rs, section 4). Beliefs are copied before the GIL is released, so no other Python thread can
+//    change them under the search.
 // 6. Thread count: the tree's rayon pool takes RAYON_NUM_THREADS from the environment (default: every core). On
 //    the shared machine the queue stages set it (runs/week/STAGE_TEMPLATE.sh).
 // 7. The solver, HSVI, the information relaxation, the policy graphs and the two-agent folds are bound in bounds.rs
@@ -28,14 +32,15 @@ mod bounds;
 mod wumpus_belief;
 
 use ipomdp_core::env::BatchedEnv;
+use ipomdp_core::exact_model::ExactBeliefModel;
 use ipomdp_core::pomdp::FinitePOMDP;
 use ipomdp_core::rng::Rng;
 use ipomdp_core::tiger::build_tiger;
 use ipomdp_core::tree::{BatchSearch, NodeExport, SearchResult, TreeConfig};
 use ipomdp_core::wumpus::{self, ExactWumpusModel, ExactWumpusPlanner, Hunter, Leaf, Mask, WumpusWorld};
-use numpy::ndarray::{Array2, Array3};
-use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArrayDyn,
-            PyUntypedArrayMethods};
+use numpy::ndarray::{Array2, Array3, Array4};
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyArray4, PyReadonlyArray1, PyReadonlyArray2,
+            PyReadonlyArrayDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -131,6 +136,29 @@ impl TreeSearch {
     fn finish<'py>(&self, py: Python<'py>, temperature: f64) -> PyResult<Bound<'py, PyDict>> {
         let res = self.inner.finish(temperature).map_err(value_error)?;
         result_dict(py, self.inner.num_roots(), self.inner.cfg.num_actions, res)
+    }
+
+    /// A whole search through the exact model of a finite POMDP without returning to Python (tree.rs, section 4;
+    /// exact_model.rs): roots (R, S) float64 beliefs, keyed as begin() keys them. finish(), export_root() and
+    /// check_invariants() then read its trees, as after a stepwise search.
+    fn search_exact(&mut self, py: Python<'_>, model: PyRef<'_, PyExactBeliefModel>, roots: PyReadonlyArray2<'_, f64>)
+                    -> PyResult<()> {
+        let m = &model.inner;
+        let (p, cfg) = (&m.pomdp, &self.inner.cfg);
+        if (cfg.num_actions, cfg.num_observations) != (p.num_actions, p.num_observations) || cfg.discount != p.discount {
+            return Err(value_error(format!(
+                "the tree is set up for |A| = {}, |O| = {}, gamma = {}; the model has {}, {}, {}", cfg.num_actions,
+                cfg.num_observations, cfg.discount, p.num_actions, p.num_observations, p.discount)));
+        }
+        let s = p.num_states;
+        if roots.shape()[1] != s {
+            return Err(value_error(format!("roots must have shape (R, {s}), got {:?}", roots.shape())));
+        }
+        let data = roots.as_slice().map_err(|_| value_error("roots must be a C-contiguous float64 array".into()))?;
+        let nodes: Vec<Vec<f64>> = data.chunks_exact(s).map(|b| b.to_vec()).collect();
+        for b in &nodes { m.check_belief(b).map_err(value_error)?; }
+        let inner = &mut self.inner;
+        py.detach(|| inner.search_native(m, nodes)).map_err(value_error)
     }
 
     /// Nested dict of root i's subtree to `depth` decision levels (telemetry/visualizers.py).
@@ -402,6 +430,57 @@ fn indices(array: &PyReadonlyArray1<'_, i64>, bound: usize, name: &str) -> PyRes
         }).collect()
 }
 
+/// The exact search model of a finite POMDP (ipomdp-core/src/exact_model.rs): planning/search_model.py's
+/// ExactSearchModel expands through it, and TreeSearch.search_exact searches it natively.
+#[pyclass(module = "ipomdp._core", name = "ExactBeliefModel")]
+pub(crate) struct PyExactBeliefModel {
+    inner: ExactBeliefModel,
+}
+
+/// Rewards (N, A), probabilities (N, A, O), children (N, A, O, S) and values (N, A, O) of an expansion.
+type ExpansionArrays<'py> = (Bound<'py, PyArray2<f64>>, Bound<'py, PyArray3<f64>>, Bound<'py, PyArray4<f64>>,
+                             Bound<'py, PyArray3<f64>>);
+
+#[pymethods]
+impl PyExactBeliefModel {
+    /// The model of a FinitePOMDP with leaf vectors (K, S) float64, or None for leaf values 0.
+    #[new]
+    #[pyo3(signature = (model, leaf_vectors))]
+    fn new(model: PyRef<'_, PyPOMDP>, leaf_vectors: Option<PyReadonlyArray2<'_, f64>>) -> PyResult<Self> {
+        let s = model.inner.num_states;
+        let leaf = match &leaf_vectors {
+            None => None,
+            Some(v) => {
+                if v.shape()[1] != s {
+                    return Err(value_error(format!("leaf_vectors must have shape (K, {s}), got {:?}", v.shape())));
+                }
+                Some(v.as_slice().map_err(|_| value_error("leaf_vectors must be a C-contiguous float64 array".into()))?
+                    .to_vec())
+            }
+        };
+        Ok(PyExactBeliefModel { inner: ExactBeliefModel::new(model.inner.clone(), leaf).map_err(value_error)? })
+    }
+
+    /// The expansion of beliefs (N, S) float64 (planning/search_model.py, section 2): rewards (N, A), probabilities
+    /// (N, A, O), children (N, A, O, S) and leaf values (N, A, O), float64.
+    fn expand<'py>(&self, py: Python<'py>, beliefs: PyReadonlyArray2<'py, f64>) -> PyResult<ExpansionArrays<'py>> {
+        let p = &self.inner.pomdp;
+        let (n, s, na, no) = (beliefs.shape()[0], p.num_states, p.num_actions, p.num_observations);
+        if beliefs.shape()[1] != s {
+            return Err(value_error(format!("beliefs must have shape (N, {s}), got {:?}", beliefs.shape())));
+        }
+        let b = beliefs.as_slice().map_err(|_| value_error("beliefs must be a C-contiguous float64 array".into()))?
+            .to_vec();
+        let inner = &self.inner;
+        let e = py.detach(|| inner.expand_batch(&b)).map_err(value_error)?;
+        let shape_error = |e: numpy::ndarray::ShapeError| value_error(format!("internal shape error: {e}"));
+        Ok((matrix(py, n, na, e.rewards)?,
+            Array3::from_shape_vec((n, na, no), e.probs).map_err(shape_error)?.into_pyarray(py),
+            Array4::from_shape_vec((n, na, no, s), e.children).map_err(shape_error)?.into_pyarray(py),
+            Array3::from_shape_vec((n, na, no), e.values).map_err(shape_error)?.into_pyarray(py)))
+    }
+}
+
 /// A validated finite POMDP and its exact Bayes filter (ipomdp-core/src/pomdp.rs).
 #[pyclass(module = "ipomdp._core", name = "FinitePOMDP")]
 pub(crate) struct PyPOMDP {
@@ -555,6 +634,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<WumpusExactPlanner>()?;
     m.add_class::<WumpusSim>()?;
     m.add_class::<PyPOMDP>()?;
+    m.add_class::<PyExactBeliefModel>()?;
     m.add_class::<PyEnv>()?;
     m.add_function(wrap_pyfunction!(tiger_tables, m)?)?;
     m.add_function(wrap_pyfunction!(wumpus_layouts, m)?)?;

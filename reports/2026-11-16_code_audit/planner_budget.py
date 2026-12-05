@@ -41,10 +41,14 @@
 #      on one set of episodes, not a training-seed interval.
 #
 # 5. Use:
-#      CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 nice -n 19 uv run python reports/2026-11-16_code_audit/planner_budget.py \
-#          > reports/2026-11-16_code_audit/planner_budget.log
-#    - Runs on one CPU thread in about one hour (the certified solve and the budget-128 plays dominate). Results are
-#      recorded in reports/2026-11-16_code_audit/REVIEW.md (Phase 4).
+#      CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 RAYON_NUM_THREADS=4 nice -n 19 uv run python \
+#          reports/2026-11-16_code_audit/planner_budget.py > reports/2026-12-02_rust_migration/planner_budget.log
+#    - planner_budget.log in this folder is the record of the Python tree (about one hour on one CPU thread, the
+#      certified solve and the budget-128 plays dominating); its results are in reports/2026-11-16_code_audit/REVIEW.md
+#      (Phase 4).
+#    - The Rust migration reads the trees through BeliefTreeSearch.export_root (the Python tree's root objects are
+#      gone) and searches the exact model natively; the rerun on that code (other episodes and random streams) took
+#      24 s: reports/2026-12-02_rust_migration/planner_budget.log, compared in that folder's README (phase 5).
 # ==============================================================================
 
 import math
@@ -80,15 +84,16 @@ def exact_q(tiger, leaf, beliefs):
 
 
 def frontier_depth(node):
-    """Shallowest frontier depth below `node` through positive-probability branches (0 if unexpanded)."""
-    if node is None or node.edges is None:
+    """Shallowest frontier depth below `node` (a dict of BeliefTreeSearch.export_root) through positive-probability
+    branches (0 if unexpanded)."""
+    if node["edges"] is None:
         return 0
-    return min(1 + frontier_depth(child) for edge in node.edges
-               for p, child in zip(edge._probs, edge._children) if p > 0)
+    return min(1 + frontier_depth(child) for edge in node["edges"]
+               for p, child in zip(edge["probabilities"], edge["children"]) if p > 0)
 
 
 def edge_depth(edge):
-    return min(1 + frontier_depth(child) for p, child in zip(edge._probs, edge._children) if p > 0)
+    return min(1 + frontier_depth(child) for p, child in zip(edge["probabilities"], edge["children"]) if p > 0)
 
 
 def play(tiger, leaf, sims):
@@ -137,7 +142,8 @@ def main():
             planner = BeliefTreeSearch(ExactSearchModel(tiger, leaf, CPU), sims, 1.25, 0.3, 0.0, seed=0)
             planner.search(beliefs, temperature=0.0)
             q = planner.statistics.q_values
-            depths = np.array([[edge_depth(edge) for edge in root.edges] for root in planner.roots])
+            roots = [planner.export_root(i, 1_000_000) for i in range(len(BELIEFS))]
+            depths = np.array([[edge_depth(edge) for edge in root["edges"]] for root in roots])
             if previous is not None and not (depths >= previous).all():
                 raise AssertionError(f"a frontier depth decreased at N = {sims}")
             previous = depths
