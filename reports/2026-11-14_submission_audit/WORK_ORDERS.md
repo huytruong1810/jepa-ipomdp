@@ -386,6 +386,16 @@
   - exact searches x32 to x66.
 - **Next:** phase 6 (throughput) needs a GPU window; phase 7 (the reruns, each registered in PROTOCOL by you first) follows it.
 
+**Addendum 2026-12-05 23:15: migration phase 6 (throughput on the GPU) is measured (`f89acab`). For the audit session: nothing printed changes; the reruns' launch setting and seed concurrency change no bit; one decision about the queue is with the user.**
+- **Measured** (`reports/2026-12-02_rust_migration/README.md`, phase 6; logs `throughput.log`, `gpu_checks.log`). Minutes of training per seed:
+  - with the queue's blocking kernel launches, one seed at a time: Tiger 50, Interactive Tiger level 1 53, the Wumpus recipe 154;
+  - with asynchronous launches and two seeds at a time: 24, 28 and 170 for each seed, so 5.0, 4.2 and 0.71 seeds per hour.
+  - The headline reruns (20 Tiger, 40 Interactive Tiger and 10 Wumpus seeds) need about 78 hours of training at the present setting and about 28 with the faster one.
+- **No result depends on the setting.** Fingerprint cases and a real-size Tiger run end in byte-equal states under blocking launches, asynchronous launches and two runs at once. A registration therefore need not fix the launch setting or the number of concurrent seeds; `sweep.py --parallel k` is not part of a sweep's recorded condition.
+- **The GPU acceptance test passes** on the migrated code (5 passed).
+- **With the user:** whether the queue drops `CUDA_LAUNCH_BLOCKING=1`, the workaround for the WSL driver fault of 2026-11-14. The queue already reruns a seed that hits the fault.
+- **Machine:** since 2026-12-05 the GPU is jepa's (sia is paused). ipomcp holds two quiet timing windows from 12-06 about midday to about 12-08, during which jepa runs nothing; the reruns follow, each registered by you first.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
