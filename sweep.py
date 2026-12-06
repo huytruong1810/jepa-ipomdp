@@ -13,8 +13,8 @@
 #    are aggregated into runs/sweeps/<name>/aggregate.json with Student-t 95% intervals
 #    (ipomdp/experiments/aggregate.py explains why the seed is the unit of replication).
 #
-# 2. Sequential, One Process per Training Run:
-#    - The single GPU is the bottleneck (search is Python-bound), so seeds run one after another. Each training run is its own main.py
+# 2. One Process per Training Run, Sequential by Default:
+#    - Seeds run one after another unless --parallel says otherwise (section 8). Each training run is its own main.py
 #      process, so it is launched exactly as a hand-started run would be (same Hydra config
 #      composition, same run-directory contents) and its GPU memory is released before the
 #      next seed.
@@ -88,6 +88,26 @@
 #    - The aggregate carries the bracket beside the statistics: every gap of this domain is a gap to the reference
 #      agent, and the bracket's width bounds what that agent may lose to the optimum (experiments/aggregate.py,
 #      section 8).
+#
+# 8. Concurrent Training Runs (--parallel k; reports/2026-12-02_rust_migration/README.md, phase 6):
+#    - Since the tree search runs in Rust, a training run keeps one core busy and the GPU only partly, so several
+#      runs share the GPU. Measured: two runs give 1.5 to 1.7 times the seeds per hour of one, four give no more,
+#      and with CUDA_LAUNCH_BLOCKING=1 two runs are slower than one, so use it with asynchronous launches only.
+#      --parallel k trains up to k seeds at a time. Each is still its own main.py process with its own seed and
+#      run directory, so its bits are those of a run alone (the report's check: a run alone and two runs side by
+#      side end in byte-equal states).
+#    - With k > 1 every missing seed is trained first; the analyses then run one by one in this process, as in
+#      section 2. No analysis depends on another seed, so the order changes no result.
+#    - Each run's console output goes to runs/sweeps/<name>/seed<k>.train.log (k progress bars on one terminal are
+#      unreadable). Like main.log it carries the seed's training evaluations: do not read it where results are read
+#      once.
+#    - When a run fails, no further run starts, the running ones finish (they are valid runs and get their trained
+#      marker), and the sweep raises with the failed seeds and their exit codes. A failed seed's directory has no
+#      trained marker, which section 3 treats as an interrupted run.
+#    - main.py's VRAM guardrail reads the device-wide memory (telemetry/guardrails.py), so it sees all k runs:
+#      choose k such that k runs stay under guardrail.vram_trip_mb.
+#    - k is not part of the recorded condition: it changes no result, and an interrupted sweep may continue with
+#      another k.
 # ==============================================================================
 
 import argparse
@@ -111,15 +131,66 @@ from ipomdp.experiments.interactive_analysis import (InteractiveAnalysisSettings
 
 REPO = Path(__file__).resolve().parent
 TRAINED_MARKER = "TRAINED"
+POLL_SECONDS = 1.0            # section 8: how often the concurrent trainer looks for a finished run
 Settings = AnalysisSettings | WumpusAnalysisSettings | InteractiveAnalysisSettings
 
 
+def training_command(seed_dir: Path, seed: int, overrides: list[str]) -> list[str]:
+    """The main.py process of one seed (section 2)."""
+    return [sys.executable, str(REPO / "main.py"), f"seed={seed}", f"hydra.run.dir={seed_dir}", *overrides]
+
+
 def train(seed_dir: Path, seed: int, overrides: list[str]) -> None:
-    command = [sys.executable, str(REPO / "main.py"), f"seed={seed}", f"hydra.run.dir={seed_dir}", *overrides]
+    command = training_command(seed_dir, seed, overrides)
     print(f"[sweep] training: {' '.join(command[1:])}", flush=True)
     start = time.monotonic()
     subprocess.run(command, cwd=REPO, check=True)
     (seed_dir / TRAINED_MARKER).write_text(f"{time.monotonic() - start:.0f} s\n")
+
+
+def train_concurrently(sweep_dir: Path, seeds: list[int], overrides: list[str], parallel: int) -> None:
+    """
+    Section 8: trains `seeds` with up to `parallel` main.py processes at a time, each writing its console output to
+    <sweep_dir>/seed<k>.train.log. After a failure no further run starts; the running ones finish, then it raises.
+    """
+    pending, running, failed = list(seeds), {}, []
+    try:
+        while running or (pending and not failed):
+            while pending and len(running) < parallel and not failed:
+                seed = pending.pop(0)
+                command = training_command(sweep_dir / f"seed{seed}", seed, overrides)
+                output = sweep_dir / f"seed{seed}.train.log"
+                print(f"[sweep] training: {' '.join(command[1:])} (output: {output})", flush=True)
+                log = open(output, "w")
+                process = subprocess.Popen(command, cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
+                running[seed] = (process, log, time.monotonic())
+            time.sleep(POLL_SECONDS)
+            for seed, (process, log, start) in list(running.items()):
+                status = process.poll()
+                if status is None:
+                    continue
+                del running[seed]
+                log.close()
+                if status == 0:
+                    (sweep_dir / f"seed{seed}" / TRAINED_MARKER).write_text(f"{time.monotonic() - start:.0f} s\n")
+                    print(f"[sweep] seed {seed} trained", flush=True)
+                else:
+                    failed.append((seed, status))
+                    print(f"[sweep] seed {seed} FAILED with exit status {status}; no further run starts", flush=True)
+    finally:
+        # An interrupt reaches the runs too (same process group): main.py then saves latest.pt and exits 130.
+        for process, log, _ in running.values():
+            process.wait()
+            log.close()
+    if failed:
+        raise RuntimeError("training failed for " + ", ".join(f"seed {seed} (exit status {status})" for seed, status in failed)
+                           + f"; their output is in {sweep_dir}/seed<k>.train.log (section 8).")
+
+
+def check_not_interrupted(seed_dir: Path, output: str) -> None:
+    """Section 3: a seed directory without a report and without the trained marker is an interrupted run."""
+    if seed_dir.exists() and not (seed_dir / output / "report.json").exists() and not (seed_dir / TRAINED_MARKER).exists():
+        raise RuntimeError(f"{seed_dir} holds an interrupted training run (module header, section 3).")
 
 
 def domain_of(overrides: list[str]) -> str:
@@ -199,6 +270,8 @@ def main() -> None:
                         help="Wumpus only: runs/baselines/<name>, read seed<k>/<analysis output>/games.npz (section 5).")
     parser.add_argument("--benchmark", type=Path, default=None,
                         help="Interactive Tiger only, required there: the fold's benchmark file (section 7).")
+    parser.add_argument("--parallel", type=int, default=1,
+                        help="Training runs at a time (section 8; default 1). Changes no result.")
     parser.add_argument("overrides", nargs="*", help="Hydra overrides passed to every main.py run.")
     args = parser.parse_intermixed_args()
     for override in args.overrides:
@@ -206,6 +279,8 @@ def main() -> None:
             raise ValueError(f"{override!r} is set by the sweep itself.")
     if len(set(args.seeds)) != len(args.seeds):
         raise ValueError(f"Duplicate seeds in {args.seeds}.")
+    if args.parallel < 1:
+        raise ValueError(f"--parallel must be at least 1, got {args.parallel}.")
 
     domain = domain_of(args.overrides)
     wumpus_only = (args.analysis_output is not None or args.checkpoint is not None or args.exact_planner_games is not None
@@ -243,13 +318,18 @@ def main() -> None:
     record_condition(sweep_dir, args.overrides, settings, benchmark)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+    if args.parallel > 1:                                                          # section 8
+        for seed in args.seeds:
+            check_not_interrupted(sweep_dir / f"seed{seed}", output)
+        missing = [seed for seed in args.seeds if not (sweep_dir / f"seed{seed}").exists()]
+        train_concurrently(sweep_dir, missing, args.overrides, args.parallel)
+
     reports = []
     for seed in args.seeds:
         seed_dir = sweep_dir / f"seed{seed}"
         report_path = seed_dir / output / "report.json"
         if not report_path.exists():
-            if seed_dir.exists() and not (seed_dir / TRAINED_MARKER).exists():
-                raise RuntimeError(f"{seed_dir} holds an interrupted training run (module header, section 3).")
+            check_not_interrupted(seed_dir, output)
             if not seed_dir.exists():
                 train(seed_dir, seed, args.overrides)
             print(f"[sweep] analysing seed {seed}", flush=True)

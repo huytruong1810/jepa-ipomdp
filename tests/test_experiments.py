@@ -334,6 +334,50 @@ class TestSweepCondition:
             sweep.record_condition(tmp_path / "s", ["env=wumpus", "seed_x=1"], WumpusAnalysisSettings())
         assert sweep.domain_of([]) == "tiger" and sweep.domain_of(["env=wumpus"]) == "wumpus"
 
+    def test_concurrent_training_runs_k_at_a_time_and_starts_none_after_a_failure(self, tmp_path, monkeypatch):
+        """
+        sweep.py, section 8, with a stand-in for main.py: a process that creates its seed directory, records how many
+        stand-ins are alive, waits and exits (the failing seed at once, with status 3).
+        """
+        import sys
+        sweep = self._sweep()
+        monkeypatch.setattr(sweep, "POLL_SECONDS", 0.02)
+        script = ("import pathlib, sys, time\n"
+                  "seed_dir, seed, fail = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]\n"
+                  "seed_dir.mkdir()\n"
+                  "alive = seed_dir.parent / 'alive'\n"
+                  "(alive / seed).touch()\n"
+                  "(seed_dir / 'alive_at_start').write_text(str(len(list(alive.iterdir()))))\n"
+                  "print('stand-in for seed', seed)\n"
+                  "time.sleep(0.0 if seed == fail else 0.5)\n"
+                  "(alive / seed).unlink()\n"
+                  "sys.exit(3 if seed == fail else 0)\n")
+
+        def stand_in(fail):
+            return lambda seed_dir, seed, overrides: [sys.executable, "-c", script, str(seed_dir), str(seed), str(fail)]
+
+        good = tmp_path / "good"
+        (good / "alive").mkdir(parents=True)
+        monkeypatch.setattr(sweep, "training_command", stand_in(-1))
+        sweep.train_concurrently(good, [0, 1, 2, 3, 4], [], 2)
+        alive = [int((good / f"seed{k}" / "alive_at_start").read_text()) for k in range(5)]
+        assert max(alive) == 2                                     # two at a time, never three
+        assert all((good / f"seed{k}" / sweep.TRAINED_MARKER).exists() for k in range(5))
+        assert (good / "seed3.train.log").read_text() == "stand-in for seed 3\n"
+
+        bad = tmp_path / "bad"
+        (bad / "alive").mkdir(parents=True)
+        monkeypatch.setattr(sweep, "training_command", stand_in(1))
+        with pytest.raises(RuntimeError, match=r"seed 1 \(exit status 3\)"):
+            sweep.train_concurrently(bad, [0, 1, 2, 3], [], 2)
+        assert (bad / "seed0" / sweep.TRAINED_MARKER).exists()     # the run beside the failure finished and is valid
+        assert not (bad / "seed1" / sweep.TRAINED_MARKER).exists()
+        assert not (bad / "seed2").exists() and not (bad / "seed3").exists()
+        with pytest.raises(RuntimeError, match="interrupted"):     # section 3: the failed seed's directory
+            sweep.check_not_interrupted(bad / "seed1", "analysis")
+        sweep.check_not_interrupted(bad / "seed0", "analysis")
+        sweep.check_not_interrupted(bad / "seed2", "analysis")
+
     def test_itiger_condition_holds_the_benchmark_and_a_report_of_another_benchmark_is_refused(self, tmp_path):
         """sweep.py, section 7: the benchmark's bounds and fold digest are part of the condition and of every report."""
         sweep = self._sweep()

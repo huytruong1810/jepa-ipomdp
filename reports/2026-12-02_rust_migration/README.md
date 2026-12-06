@@ -304,3 +304,61 @@ Phases: 1 the belief-tree search; 2 the domain core (tables, folds, batched env,
   - Fast suite: 370 passed, 2 skipped (CUDA only).
   - Golden CPU fingerprints: unchanged (27 cases and the 24 option checks).
   - Slow CPU tests: 6 passed in 44 s. The exact-model planner's two take about 2 s; they took 9.9 s in phase 4.
+
+## Phase 6: throughput on the GPU (2026-12-05)
+
+The question: with the tree in Rust, how long does a training seed take on the GPU, and do several seeds at once pay? `throughput.py` rebuilds a stored development run, loads its trained networks and times the training loop's own `collect_and_train` and `evaluate` (its header has the design; `throughput.sh` lists the 18 runs, log `throughput.log`). It prints timings only. Each run measures 5 collections and one evaluation per process, with all k processes on the GPU for every measured second. A seed's time is projected from the medians: the configured collections, evaluations and whole-buffer retrains, without checkpoints, figures and the analysis.
+
+- **The headline.** Three settings together decide a seed's time, and the first matters most.
+  - **`CUDA_LAUNCH_BLOCKING=1`, which the week queue exports, costs a factor 2.3 to 2.6 on the Tiger-size networks and 16% on the Wumpus recipe.**
+  - **Two training processes at once give 1.5 to 1.7 times the seeds per hour, but only with asynchronous launches.** With blocking launches two processes are slower than one.
+  - Four processes add nothing over two; threads of one process lose.
+- **Minutes per seed for each process, and seeds per hour in brackets** (5 collections per run; one run each unless two are given):
+
+  | Case | Launches | 1 process | 2 processes | 4 processes |
+  |---|---|---|---|---|
+  | Tiger, default configuration (40 collections) | asynchronous | 21.7 (2.76); again 19.8 (3.03) | 53.7 (2.23); again 23.8 (5.04) | 47.7 (5.03) |
+  | Interactive Tiger, level 1, decoder (40 collections) | asynchronous | 20.6 (2.91) | 28.4 (4.23) | 64.0 (3.75) |
+  | Wumpus recipe (100 collections, two retrains of 6,400 updates) | asynchronous | 133.5 (0.45) | 169.8 (0.71) | 362.5 (0.66) |
+  | Tiger | blocking | 50.3 (1.19) | not run | not run |
+  | Interactive Tiger | blocking | 52.9 (1.14) | not run | not run |
+  | Wumpus recipe | blocking | 154.4 (0.39) | 366.0 (0.33) | not run |
+
+  - The runs are single measurements on a shared laptop, and they vary. Tiger at one process gave 19.8 and 21.7 min (17.5 in a smoke run before the log). The first Tiger run at two processes (53.7 min) is an outlier that the repeat (23.8 min) did not reproduce; it was not steady in itself (60 s of play in its first collection, 43 s in its last). Read the table to about 10%.
+  - The best measured setting is two processes with asynchronous launches: Tiger 5.0 seeds per hour, Interactive Tiger 4.2, the Wumpus recipe 0.71. Against one process with blocking launches, today's queue setting, that is 4.2, 3.7 and 1.8 times.
+- **Why two processes help and four do not.** One process keeps one core busy and the GPU 12% (Tiger) or 32% (Wumpus) busy. Two Wumpus processes take the GPU to 91%, so a third finds no room. On Tiger four processes reach 60%, but each runs at the speed of a blocking run (47.7 against 50.3 min). That fits a GPU that serves one process's context at a time and switches between them kernel by kernel; the cause was not isolated.
+- **Threads of one process share one context but also the interpreter lock, and lose** (`threads` mode, a timing experiment only): Tiger at two threads 49.7 min per seed (2.42 seeds per hour), at four 154.3 (1.56); the Wumpus recipe at two 205.1 (0.59).
+- **Seconds per collection at one process** (play of 64 episodes / 64 updates / one evaluation of 128 episodes):
+
+  | Case | Asynchronous | Blocking | Milliseconds per update (asynchronous / blocking) |
+  |---|---|---|---|
+  | Tiger | 22.4 / 5.7 / 22.3 | 48.3 / 16.0 / 55.8 | 89 / 250 |
+  | Interactive Tiger | 20.6 / 4.2 / 30.3 | 53.9 / 14.2 / 56.0 | 66 / 221 |
+  | Wumpus recipe | 22.2 / 16.5 / 42.5 | 33.4 / 16.1 / 55.5 | 257 / 251 |
+
+- **What a process needs.** One core, 2.4 GB of host memory, and on the GPU 370 MiB (Tiger), 474 MiB (Interactive Tiger) or 2,456 MiB (Wumpus recipe, outside a retrain). Two Wumpus processes held 4.9 GB of GPU memory and four held 9.8 GB; `main.py`'s guardrail trips at 13.5 GB device-wide.
+- **Against the stored runs of the Python tree** (training time per seed from the stored `main.log` timestamps, medians over the sweep's seeds):
+
+  | Sweep | Stored, Python tree | Now, same launch setting | Factor |
+  |---|---|---|---|
+  | Tiger, `polyak` (asynchronous launches; the runs predate the blocking setting) | 50 min | 19.8 to 21.7 min | x2.3 to x2.5 |
+  | Interactive Tiger level 1, the two E1 arms (blocking) | 71 and 78 min | 52.9 min | x1.3 to x1.5 |
+  | Wumpus recipe, held-out seeds 10-14 (blocking) | 192 min | 154.4 min | x1.2 |
+
+  The tree was most of a seed's CPU time, but with it gone the seed is not GPU-bound: it is bound by the launch of small kernels and by the updates.
+- **Where the time goes now** (one collection under cProfile with blocking launches, which attribute GPU time to the calling operation).
+  - Tiger: of 48 s of play, the model's expand is nearly all. Its 102,500 linear layers take 12 s and its 41,000 RMS normalisations 17 s. The Rust tree's own calls take under 1 s. An expand is about 80 small kernels at about 0.1 ms each on this machine's GPU path (WSL), whatever their size. Asynchronous launches overlap part of that cost with the Python code between two kernels.
+  - Wumpus recipe: the updates dominate. A seed makes 19,200 of them (6,400 beside the collections, 12,800 in the two retrains) at 257 ms, 82 of its 133.5 minutes; 98 ms of an update is the backward pass. That part is automatic differentiation and stays in PyTorch.
+- **The launch setting and concurrency change no bit** (`gpu_checks.sh`, log `gpu_checks.log`).
+  - Two fingerprint cases on the GPU (the tiny Tiger configurations and the tiny Wumpus recipe) are byte-equal with blocking launches, with asynchronous launches, and in two processes at once.
+  - A real-size run, `main.py` on canonical Tiger for 7 collections, ends in the same complete state (SHA-256 of every tensor in `latest.pt`) under the same four conditions.
+  - So a rerun's numbers do not depend on the setting chosen for speed.
+- **The GPU acceptance test passes** (`tests/test_world_model_acceptance.py`, 5 passed in 11 min 10 s with asynchronous launches; 40 to 50 min before the migration). With it every check that phase 1 left open is made.
+- **`sweep.py --parallel k`** trains up to k seeds at a time (module header, section 8). Each seed is still its own `main.py` process, so its bits are those of a run alone. The analyses follow one by one. A failed run stops new runs from starting and the sweep then raises (tested with a stand-in for `main.py`). It is not part of a sweep's recorded condition.
+- **Tests.** Fast suite: 371 passed, 2 skipped (CUDA only).
+- **Not measured.**
+  - Three processes.
+  - The GPU memory of two Wumpus processes during a retrain, which builds a second set of networks for a moment.
+  - The analysis step of a seed.
+  - How often the WSL driver fault of 2026-11-14 ("CUDA error: unknown error", three hits that day, the reason for the blocking setting) occurs with asynchronous launches. About two hours of asynchronous runs here saw none.
+- **For the reruns** (training only, if level 2 of Interactive Tiger runs like level 1): 20 Tiger seeds, 40 Interactive Tiger seeds and 10 Wumpus seeds take about 78 hours at the queue's present setting (blocking launches, one seed at a time) and about 28 hours with asynchronous launches and two seeds at a time.

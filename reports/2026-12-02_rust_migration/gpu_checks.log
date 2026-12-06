@@ -1,0 +1,17 @@
+commit 6f93491, 2026-12-05 22:26
+Part 1: fingerprint cases on the GPU
+  tiger: blocking against async: EQUAL (9 lines, c164975d8217f17f)
+  tiger: blocking against pair1: EQUAL (9 lines, c164975d8217f17f)
+  tiger: blocking against pair2: EQUAL (9 lines, c164975d8217f17f)
+  w_recipe: blocking against async: EQUAL (8 lines, d9825b1cdf0d9c49)
+  w_recipe: blocking against pair1: EQUAL (8 lines, d9825b1cdf0d9c49)
+  w_recipe: blocking against pair2: EQUAL (8 lines, d9825b1cdf0d9c49)
+Part 2: main.py on canonical Tiger, 7 collections of the default configuration, seed 0
+  run_blocking: collection 7, state sha256 1a0d8e53d582d657
+  run_async: collection 7, state sha256 1a0d8e53d582d657
+  run_pair1: collection 7, state sha256 1a0d8e53d582d657
+  run_pair2: collection 7, state sha256 1a0d8e53d582d657
+  the four states are EQUAL
+Part 3: the GPU acceptance test (asynchronous launches)
+  5 passed in 670.81s (0:11:10) (wall 655 s)
+CHECKS DONE 2026-12-05 22:51

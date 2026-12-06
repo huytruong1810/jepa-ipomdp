@@ -1,0 +1,129 @@
+===== tiger: 1 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 19:39 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  22.41 |      5.71 |          89.2 |        22.31 |  0.99 |       81 / 110 | 2468
+mean over workers: play 22.41 s, updates 5.71 s, evaluation 22.31 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 21.7 min; throughput 2.76 seeds per hour
+machine while measuring (150 samples): GPU memory peak 370 MiB, GPU utilisation mean 12%, MemAvailable lowest 12591 MiB
+===== itiger: 1 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 19:43 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  20.62 |      4.21 |          65.7 |        30.30 |  1.00 |      119 / 214 | 2362
+mean over workers: play 20.62 s, updates 4.21 s, evaluation 30.30 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 20.6 min; throughput 2.91 seeds per hour
+machine while measuring (144 samples): GPU memory peak 474 MiB, GPU utilisation mean 12%, MemAvailable lowest 12256 MiB
+===== wumpus: 1 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 19:46 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  22.21 |     16.47 |         257.3 |        42.54 |  1.00 |     1317 / 2194 | 2424
+mean over workers: play 22.21 s, updates 16.47 s, evaluation 42.54 s (medians over 5 collections; 1 evaluations)
+projected seed (100 collections, evaluation every 5, retrain every 50 with 6400 updates): 133.5 min; throughput 0.45 seeds per hour
+machine while measuring (212 samples): GPU memory peak 2456 MiB, GPU utilisation mean 32%, MemAvailable lowest 11354 MiB
+===== tiger: 2 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 19:52 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  60.60 |     15.32 |         239.4 |        28.70 |  1.00 |       81 / 110 | 2429
+     1 |  58.96 |     15.17 |         237.0 |        27.10 |  1.00 |       81 / 110 | 2428
+mean over workers: play 59.78 s, updates 15.24 s, evaluation 27.90 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 53.7 min; throughput 2.23 seeds per hour
+machine while measuring (328 samples): GPU memory peak 739 MiB, GPU utilisation mean 34%, MemAvailable lowest 8729 MiB
+===== itiger: 2 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 20:02 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  29.55 |      6.60 |         103.0 |        31.67 |  1.00 |      119 / 214 | 2370
+     1 |  29.44 |      6.70 |         104.7 |        32.75 |  1.00 |      119 / 214 | 2360
+mean over workers: play 29.50 s, updates 6.65 s, evaluation 32.21 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 28.4 min; throughput 4.23 seeds per hour
+machine while measuring (191 samples): GPU memory peak 947 MiB, GPU utilisation mean 42%, MemAvailable lowest 14721 MiB
+===== wumpus: 2 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 20:08 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  31.58 |     19.16 |         299.4 |        64.79 |  1.00 |     1317 / 2194 | 2398
+     1 |  31.07 |     19.23 |         300.5 |        64.82 |  1.00 |     1317 / 2194 | 2430
+mean over workers: play 31.32 s, updates 19.20 s, evaluation 64.81 s (medians over 5 collections; 1 evaluations)
+projected seed (100 collections, evaluation every 5, retrain every 50 with 6400 updates): 169.8 min; throughput 0.71 seeds per hour
+machine while measuring (295 samples): GPU memory peak 4911 MiB, GPU utilisation mean 91%, MemAvailable lowest 12755 MiB
+===== tiger: 4 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 20:15 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  47.78 |     14.60 |         228.1 |        51.56 |  0.97 |       81 / 110 | 2438
+     1 |  48.12 |     13.81 |         215.8 |        50.32 |  0.97 |       81 / 110 | 2438
+     2 |  47.39 |     12.87 |         201.1 |        49.09 |  0.98 |       81 / 110 | 2439
+     3 |  46.81 |     14.55 |         227.3 |        50.66 |  0.97 |       81 / 110 | 2439
+mean over workers: play 47.53 s, updates 13.96 s, evaluation 50.41 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 47.7 min; throughput 5.03 seeds per hour
+machine while measuring (296 samples): GPU memory peak 1477 MiB, GPU utilisation mean 60%, MemAvailable lowest 7593 MiB
+===== itiger: 4 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 20:24 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  68.17 |     14.19 |         221.8 |        69.50 |  0.99 |      119 / 214 | 2351
+     1 |  67.77 |     14.06 |         219.7 |        69.42 |  0.99 |      119 / 214 | 2350
+     2 |  68.03 |     13.82 |         215.9 |        69.52 |  0.99 |      119 / 214 | 2344
+     3 |  68.20 |     13.97 |         218.3 |        69.35 |  0.99 |      119 / 214 | 2348
+mean over workers: play 68.04 s, updates 14.01 s, evaluation 69.45 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 64.0 min; throughput 3.75 seeds per hour
+machine while measuring (405 samples): GPU memory peak 1893 MiB, GPU utilisation mean 53%, MemAvailable lowest 7579 MiB
+===== wumpus: 4 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 20:36 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  65.95 |     41.80 |         653.2 |       135.91 |  1.00 |     1317 / 2194 | 2396
+     1 |  65.58 |     41.43 |         647.3 |       137.30 |  1.00 |     1317 / 2194 | 2400
+     2 |  65.28 |     41.45 |         647.7 |       135.95 |  1.00 |     1317 / 2194 | 2397
+     3 |  65.31 |     41.47 |         648.0 |       137.31 |  1.00 |     1317 / 2194 | 2393
+mean over workers: play 65.53 s, updates 41.54 s, evaluation 136.62 s (medians over 5 collections; 1 evaluations)
+projected seed (100 collections, evaluation every 5, retrain every 50 with 6400 updates): 362.5 min; throughput 0.66 seeds per hour
+machine while measuring (622 samples): GPU memory peak 9821 MiB, GPU utilisation mean 96%, MemAvailable lowest 8714 MiB
+===== wumpus: 1 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=1, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 20:52 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  33.37 |     16.06 |         251.0 |        55.46 |  1.00 |     1317 / 2194 | 2393
+mean over workers: play 33.37 s, updates 16.06 s, evaluation 55.46 s (medians over 5 collections; 1 evaluations)
+projected seed (100 collections, evaluation every 5, retrain every 50 with 6400 updates): 154.4 min; throughput 0.39 seeds per hour
+machine while measuring (280 samples): GPU memory peak 2456 MiB, GPU utilisation mean 26%, MemAvailable lowest 15635 MiB
+===== tiger: 1 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=1, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 20:59 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  48.30 |     16.02 |         250.2 |        55.80 |  1.00 |       81 / 110 | 2439
+mean over workers: play 48.30 s, updates 16.02 s, evaluation 55.80 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 50.3 min; throughput 1.19 seeds per hour
+machine while measuring (359 samples): GPU memory peak 370 MiB, GPU utilisation mean 6%, MemAvailable lowest 15629 MiB
+===== itiger: 1 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=1, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 21:07 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  53.92 |     14.17 |         221.4 |        56.00 |  1.00 |      119 / 214 | 2350
+mean over workers: play 53.92 s, updates 14.17 s, evaluation 56.00 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 52.9 min; throughput 1.14 seeds per hour
+machine while measuring (383 samples): GPU memory peak 474 MiB, GPU utilisation mean 6%, MemAvailable lowest 15943 MiB
+===== wumpus: 2 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=1, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 21:16 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  81.27 |     38.24 |         597.4 |       110.04 |  1.00 |     1317 / 2194 | 2425
+     1 |  82.69 |     38.79 |         606.0 |       110.96 |  1.00 |     1317 / 2194 | 2413
+mean over workers: play 81.98 s, updates 38.51 s, evaluation 110.50 s (medians over 5 collections; 1 evaluations)
+projected seed (100 collections, evaluation every 5, retrain every 50 with 6400 updates): 366.0 min; throughput 0.33 seeds per hour
+machine while measuring (646 samples): GPU memory peak 4911 MiB, GPU utilisation mean 64%, MemAvailable lowest 14196 MiB
+FOLLOW-UP RUNS 2026-12-05 21:33
+===== tiger: 1 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 21:33 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  20.43 |      5.03 |          78.7 |        21.29 |  0.99 |       81 / 110 | 2438
+mean over workers: play 20.43 s, updates 5.03 s, evaluation 21.29 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 19.8 min; throughput 3.03 seeds per hour
+machine while measuring (155 samples): GPU memory peak 370 MiB, GPU utilisation mean 12%, MemAvailable lowest 16338 MiB
+===== tiger: 2 process(es), 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 21:36 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  24.07 |      6.67 |         104.2 |        22.60 |  0.99 |       81 / 110 | 2437
+     1 |  24.78 |      6.18 |          96.6 |        26.07 |  0.99 |       81 / 110 | 2437
+mean over workers: play 24.43 s, updates 6.42 s, evaluation 24.33 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 23.8 min; throughput 5.04 seeds per hour
+machine while measuring (165 samples): GPU memory peak 739 MiB, GPU utilisation mean 44%, MemAvailable lowest 14952 MiB
+===== tiger: 2 thread(s) of one process, 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 21:41 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  51.86 |     14.33 |         224.0 |        48.06 |  0.65 |      156 / 198 | 2488
+     1 |  50.78 |     12.42 |         194.1 |        50.01 |  0.67 |      156 / 198 | 2488
+mean over workers: play 51.32 s, updates 13.38 s, evaluation 49.03 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 49.7 min; throughput 2.42 seeds per hour
+machine while measuring (342 samples): GPU memory peak 466 MiB, GPU utilisation mean 11%, MemAvailable lowest 15202 MiB
+===== tiger: 4 thread(s) of one process, 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 21:49 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 | 161.56 |     34.84 |         544.3 |       180.03 |  0.41 |      280 / 354 | 2476
+     1 | 158.44 |     29.48 |         460.7 |       157.53 |  0.43 |      280 / 354 | 2476
+     2 | 155.95 |     34.21 |         534.5 |       210.38 |  0.40 |      280 / 354 | 2476
+     3 | 156.54 |     43.63 |         681.8 |       207.96 |  0.40 |      280 / 354 | 2476
+mean over workers: play 158.12 s, updates 35.54 s, evaluation 188.98 s (medians over 5 collections; 1 evaluations)
+projected seed (40 collections, evaluation every 5, retrain every 0 with 0 updates): 154.3 min; throughput 1.56 seeds per hour
+machine while measuring (1019 samples): GPU memory peak 638 MiB, GPU utilisation mean 8%, MemAvailable lowest 14721 MiB
+===== wumpus: 2 thread(s) of one process, 5 collections each, CUDA_LAUNCH_BLOCKING=0, OMP_NUM_THREADS=2, commit 6f93491, 2026-12-05 22:17 =====
+worker | play s | updates s | ms per update | evaluation s | cores | torch MiB allocated / reserved | RSS MiB
+     0 |  52.95 |     19.97 |         312.1 |        67.55 |  0.65 |     2492 / 4468 | 2463
+     1 |  48.57 |     19.31 |         301.7 |        66.36 |  0.66 |     2492 / 4468 | 2463
+mean over workers: play 50.76 s, updates 19.64 s, evaluation 66.96 s (medians over 5 collections; 1 evaluations)
+projected seed (100 collections, evaluation every 5, retrain every 50 with 6400 updates): 205.1 min; throughput 0.59 seeds per hour
+machine while measuring (348 samples): GPU memory peak 4738 MiB, GPU utilisation mean 46%, MemAvailable lowest 15890 MiB
+FOLLOW-UP DONE 2026-12-05 22:26
