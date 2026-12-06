@@ -15,11 +15,15 @@
 # A failure here means the reruns are not queued until it is understood.
 #
 # The gap is borrowed, so the stage is bounded and always gives it back:
-#   - the body runs under `timeout -s INT 165m` (the gap is at most 3 hours); main.py writes latest.pt on SIGINT;
+#   - the body runs under `timeout -s INT 150m`; main.py writes latest.pt on SIGINT;
 #   - no step starts later than 100 minutes after the start (a step is at most about 45 minutes); a skipped step is
 #     reported, not failed;
-#   - on every exit the stage deletes the gap request it was started under, which tells the other project's chain
-#     that the machine is quiet again.
+#   - a cool-down of 20 minutes follows a body that ran for more than 5 minutes (the other project's request: its
+#     next window starts with a calibration, its quiet check sees CPU load and not temperature, and the machine is
+#     a laptop). A body that failed within 5 minutes has heated nothing, and the gap goes back at once;
+#   - then, and on every other exit, the stage deletes the gap request it was started under, which tells the other
+#     project's chain that the machine is quiet again. Body, kill grace and cool-down are 175 minutes at most, inside
+#     the 3 hours of the queue's own timeout and of the gap.
 # TIMEOUT_HOURS=3
 # EXPECTED_HOURS=2
 cd /home/andyj1810/projects/jepa_ipomdp || exit 1
@@ -32,10 +36,15 @@ if [ "$1" != body ]; then
   trap 'rm -f "$GAP"; echo "gap released $(date "+%F %T")"' EXIT
   echo "commit $(git log -1 --format=%H); gap request present: $([ -e "$GAP" ] && echo yes || echo no)"
   taskset -cp 0-1 $$ > /dev/null || exit 1          # the whole process tree inherits CPUs 0-1
-  timeout -s INT -k 5m 165m bash "$0" body
+  t0=$(date +%s)
+  timeout -s INT -k 5m 150m bash "$0" body
   rc=$?
-  [ $rc = 124 ] && echo "TIMED OUT after 165 minutes"
+  [ $rc = 124 ] && echo "TIMED OUT after 150 minutes"
   [ -e $O/cost.log ] && cat $O/cost.log
+  if [ $(( $(date +%s) - t0 )) -gt 300 ]; then
+    echo "body ended $(date '+%F %T') with exit $rc; cool-down of 20 minutes before the gap is released"
+    sleep 20m
+  fi
   exit $rc
 fi
 
