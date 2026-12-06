@@ -40,8 +40,9 @@ versions are equivalent on a path exactly when their outputs are byte-equal.
 # 4. Determinism Settings:
 #    - torch.set_num_threads(1) and torch.manual_seed(0) at the start of every case: CPU reductions can change with
 #      the thread count, and the golden files must not depend on how many cores the machine had free.
-#    - On CUDA the harness sets the TF32 matmul precision main.py uses; the queue exports CUDA_LAUNCH_BLOCKING=1
-#      (same kernels and numerics). GPU outputs are only comparable on the same device and torch build.
+#    - On CUDA the harness sets the TF32 matmul precision main.py uses. The launch setting does not enter: the GPU
+#      cases give the same bytes with CUDA_LAUNCH_BLOCKING=1 and 0 (reports/2026-12-02_rust_migration/gpu_checks.log).
+#      GPU outputs are only comparable on the same device and torch build.
 # ==============================================================================
 
 import argparse

@@ -14,8 +14,10 @@
 #      see the step, and removes it when the command ends, whatever its exit code.
 # 2. Launch Settings:
 #    - nice 5 (the GPU-driving thread, as agreed with the other projects), OMP_NUM_THREADS=2 unless set, and
-#      CUDA_LAUNCH_BLOCKING=1 (an intermittent WSL driver fault on asynchronous launches; same kernels and numerics,
-#      slower; JEPA_LAUNCH_BLOCKING=0 turns it off).
+#      CUDA_LAUNCH_BLOCKING=0, the queue's setting since 2026-12-06 (asynchronous launches: same kernels and bytes,
+#      2.3 to 2.6 times faster on Tiger-size networks; reports/2026-12-02_rust_migration/README.md, phase 6).
+#      JEPA_LAUNCH_BLOCKING=1 asks for synchronous launches: for a cProfile of GPU calls, or when the intermittent
+#      WSL driver fault ("CUDA error: unknown error") keeps coming back. A hand-run step is not rerun on that fault.
 # ==============================================================================
 cd "$(dirname "$0")/../.." || exit 1
 W=runs/week; label=$1; shift
@@ -30,4 +32,4 @@ if [ -e $W/GPU_BUSY ]; then
 fi
 echo "$label pid=$$ since=$(date '+%F %T')" > $W/GPU_BUSY
 trap 'rm -f $W/GPU_BUSY' EXIT
-CUDA_LAUNCH_BLOCKING=${JEPA_LAUNCH_BLOCKING:-1} OMP_NUM_THREADS=${OMP_NUM_THREADS:-2} nice -n 5 "$@"
+CUDA_LAUNCH_BLOCKING=${JEPA_LAUNCH_BLOCKING:-0} OMP_NUM_THREADS=${OMP_NUM_THREADS:-2} nice -n 5 "$@"

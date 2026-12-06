@@ -12,7 +12,7 @@
 #      buffer, generator states), plays ONE exploring collection (env_batch_size games, the
 #      training planner) under cProfile, then runs N updates under cProfile. Nothing is written
 #      to the run directory.
-#    - Run it with CUDA_LAUNCH_BLOCKING=1 (as every GPU stage is since 2026-11-14): kernel
+#    - Run it with CUDA_LAUNCH_BLOCKING=1 (the queue's setting from 2026-11-14 to 2026-12-05): kernel
 #      launches are then synchronous, so cProfile attributes GPU time to the Python call that
 #      launched it. Without it, GPU time piles up at the next host synchronisation
 #      (.cpu(), .item()), which the report would misread as copy time.

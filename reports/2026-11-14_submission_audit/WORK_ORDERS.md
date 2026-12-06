@@ -396,6 +396,12 @@
 - **With the user:** whether the queue drops `CUDA_LAUNCH_BLOCKING=1`, the workaround for the WSL driver fault of 2026-11-14. The queue already reruns a seed that hits the fault.
 - **Machine:** since 2026-12-05 the GPU is jepa's (sia is paused). ipomcp holds two quiet timing windows from 12-06 about midday to about 12-08, during which jepa runs nothing; the reruns follow, each registered by you first.
 
+**Addendum 2026-12-06 12:40: the queue launches asynchronously from now on, one seed at a time; a correction on who registers the reruns.**
+- **The launch setting (user, 2026-12-06: drop it, one seed at a time).** `runs/week/queue.sh` exports `CUDA_LAUNCH_BLOCKING=0` and `tools/fingerprint/gpu_run.sh` defaults to it. No number depends on it (`gpu_checks.log`). The driver fault of 2026-11-14 is still caught: a step is rerun once, a seed up to five times from scratch.
+- **Time.** The headline reruns need about 43 hours of training at this setting (78 with blocking launches).
+- **Correction.** The two addenda above say the reruns are registered "by you". Registrations are written by the manager session, as C-o, C-s and C-t were: each is committed to PROTOCOL before its stage starts and reported here. What the paper claims from the results stays with you.
+- **Machine (user, 2026-12-06).** ipomcp has priority on RAM, cores and quiet windows. Its timing windows run from 12-06 06:40 to about 12-08 in the morning; jepa runs nothing on the GPU before they end, unless ipomcp's owner session allows one process beside them.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).

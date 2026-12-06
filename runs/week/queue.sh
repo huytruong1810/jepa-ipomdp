@@ -28,9 +28,17 @@
 #   sends SIGINT to the stage's process group, so main.py writes latest.pt, then SIGTERM 10 minutes later.
 # - Stage output is APPENDED to runs/week/logs_<stage>.out with a header per attempt (date, commit, clean or dirty
 #   tree); the old truncation lost the evidence of failed attempts.
-# - Every stage inherits CUDA_LAUNCH_BLOCKING=1 (same kernels and numerics, slower; three stages forgot it) and
-#   JEPA_GPU_NICE=5 (the tree search is one Python thread; under CPU contention a seed took 9 h instead of 2.5 h;
-#   agreed with the ipomcp session on 2026-11-15, whose non-timing workers run at nice 10).
+# - Every stage inherits CUDA_LAUNCH_BLOCKING=0, asynchronous kernel launches (since 2026-12-06). From 2026-11-14 the
+#   queue exported 1, the workaround of the driver fault. Measured on 2026-12-05
+#   (reports/2026-12-02_rust_migration/README.md, phase 6): blocking launches make a Tiger-size seed 2.3 to 2.6 times
+#   slower and a Wumpus recipe seed 16% slower, and a run ends in the same bytes under either setting, so only the
+#   fault's rate can differ. A step or a seed that hits the fault is rerun (gstep here, sweep_retry.sh). The value is
+#   exported, not left unset, so no stage depends on the environment the queue was started from. A stage that needs
+#   synchronous launches (a cProfile of GPU calls, or a fault that keeps coming back) exports
+#   CUDA_LAUNCH_BLOCKING=1 itself and says why.
+# - Every stage inherits JEPA_GPU_NICE=5 (a training run is bound by the one Python thread that launches its
+#   kernels; under CPU contention a seed took 9 h instead of 2.5 h; agreed with the ipomcp session on 2026-11-15,
+#   whose non-timing workers run at nice 10).
 # - After every stage the audit manifest is verified (sha256sum -c), so an overwritten pinned artifact is seen at once.
 #
 # Stage header lines the queue reads (optional):  # TIMEOUT_HOURS=<int>   # EXPECTED_HOURS=<number>
@@ -41,7 +49,7 @@ mkdir -p $W/done $W/failed $W/stages.d
 exec 9> $W/queue.lock
 flock -n 9 || { echo "[$(date '+%F %T')] another queue holds $W/queue.lock; not starting" >&2; exit 1; }
 POLL=${QUEUE_POLL_SECONDS:-60}
-export W POLL OMP_NUM_THREADS=2 CUDA_LAUNCH_BLOCKING=1 JEPA_GPU_NICE=5
+export W POLL OMP_NUM_THREADS=2 CUDA_LAUNCH_BLOCKING=0 JEPA_GPU_NICE=5
 MANIFEST=reports/2026-11-14_submission_audit/MANIFEST.sha256
 
 qlog() { echo "[$(date '+%F %T')] $*" >> $W/queue.log; }

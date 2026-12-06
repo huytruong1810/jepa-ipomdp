@@ -362,3 +362,8 @@ The question: with the tree in Rust, how long does a training seed take on the G
   - The analysis step of a seed.
   - How often the WSL driver fault of 2026-11-14 ("CUDA error: unknown error", three hits that day, the reason for the blocking setting) occurs with asynchronous launches. About two hours of asynchronous runs here saw none.
 - **For the reruns** (training only, if level 2 of Interactive Tiger runs like level 1): 20 Tiger seeds, 40 Interactive Tiger seeds and 10 Wumpus seeds take about 78 hours at the queue's present setting (blocking launches, one seed at a time) and about 28 hours with asynchronous launches and two seeds at a time.
+- **Since 2026-12-06 the week queue launches asynchronously, one seed at a time** (`runs/week/queue.sh` exports `CUDA_LAUNCH_BLOCKING=0`; `tools/fingerprint/gpu_run.sh` defaults to the same).
+  - At one seed at a time a training process keeps its footprint of one core and 2.4 GB, so the gain costs the machine's other project nothing. Two seeds at a time stay an option of `sweep.py --parallel 2` for hours in which a second core and 2.4 GB more are free.
+  - The same reruns then take about 43 hours of training: 20 Tiger seeds at 20.7 minutes, 40 Interactive Tiger seeds at 20.6 and 10 Wumpus seeds at 133.5.
+  - The driver fault is handled as before: `gstep` reruns a step once and `sweep_retry` reruns a seed from scratch, up to five attempts. Its rate under asynchronous launches is still unmeasured; `runs/week/aborted.log` and `queue.log` will show it.
+  - Not tested on the GPU yet: the change is one exported value, and the first queue stage after it is its test.

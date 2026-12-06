@@ -9,7 +9,8 @@
 # Conventions (queue.sh header has the reasons):
 # - `set -o pipefail`, and no `| tail` after a command whose exit code matters: two old stages reported DONE on a
 #   failed pipe.
-# - The queue exports CUDA_LAUNCH_BLOCKING=1, JEPA_GPU_NICE, OMP_NUM_THREADS=2, and the functions gate, gstep, qlog.
+# - The queue exports CUDA_LAUNCH_BLOCKING=0 (asynchronous launches; a stage that needs synchronous ones exports 1
+#   itself and says why), JEPA_GPU_NICE, OMP_NUM_THREADS=2, and the functions gate, gstep, qlog.
 # - Every GPU step goes through `gstep <label> <logfile> <command...>`: gate, GPU_BUSY with the stage pid, the
 #   command at JEPA_GPU_NICE, one rerun on the driver fault. Sweeps go through sweep_retry (runs/week/sweep_retry.sh).
 # - CPU-only steps: `CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 nice -n 19 <command>`.
