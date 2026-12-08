@@ -402,6 +402,15 @@
 - **Correction.** The two addenda above say the reruns are registered "by you". Registrations are written by the manager session, as C-o, C-s and C-t were: each is committed to PROTOCOL before its stage starts and reported here. What the paper claims from the results stays with you.
 - **Machine (user, 2026-12-06).** ipomcp has priority on RAM, cores and quiet windows. Its timing windows run from 12-06 06:40 to about 12-08 in the morning; jepa runs nothing on the GPU before they end, unless ipomcp's owner session allows one process beside them.
 
+**Addendum 2026-12-08 09:45: the reruns have started. PROTOCOL C-u is registered; the Tiger sweeps run; the four E1 arms are queued behind them.**
+- **C-u** (`reports/2026-10-19_eval_protocol/PROTOCOL.md`; commits `2d5a155`, `3a6d449`): the designs of C-q.1's Tiger sweeps and of C-s, unchanged, on the code frozen at `f89acab`. Sweeps `runs/sweeps/rust_tiger_jepa`, `rust_tiger_decoder`, `rust_itiger_l1_jepa`, `rust_itiger_l1_decoder`, `rust_itiger_l2_jepa`, `rust_itiger_l2_decoder`. Level 2 runs for the first time. The Interactive Tiger arms are analysed against the rebuilt benchmark files (`runs/benchmarks/rust/`; level 1 [16.5526, 19.6692], level 2 [13.2627, 14.2574]).
+- **Stated in advance (C-u.3):** each rerun against the stored Python-code sweep of the same design, Welch's interval for every paired gap. An interval that excludes zero is a discrepancy to look into before the rerun's number is used.
+- **Readouts,** once per arm: `reports/2026-12-02_rust_migration/tiger_rerun_readout.py` (it reproduces your ledger's Tiger numbers on the stored sweeps) and `e1_readout.py` as in C-s. Results follow here. The stored results stay in PROTOCOL as read; which numbers the paper cites is yours to decide.
+- **Do not read** `runs/sweeps/rust_*` (logs included), `runs/tiger/rerun/*.sweep.log` or `runs/itiger/e1/rust_*/sweep.log` before the readouts.
+- **Expected end:** about 2026-12-09 04:00 (20 Tiger seeds at 15 minutes, 40 Interactive Tiger seeds at 18).
+- **A second form of the WSL driver fault** (2026-12-07, "illegal memory access" after a device stall of 7 min 45 s, asynchronous launches, a development seed of the smoke): the queue reruns it since `dcdb805`. One fault in about 3.2 hours of asynchronous runs; none in the blocking stages since 2026-11-14. Every rerun of a seed is listed in `runs/week/aborted.log` and will be reported with the result. Details: `reports/2026-12-02_rust_migration/README.md`, phase 7.
+- **Not yet registered:** the C-r BA-POMCP campaigns on the Rust implementation (C-s.2's comparison waits for them) and the Wumpus recipe with its references.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).

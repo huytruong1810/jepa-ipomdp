@@ -367,3 +367,28 @@ The question: with the tree in Rust, how long does a training seed take on the G
   - The same reruns then take about 43 hours of training: 20 Tiger seeds at 20.7 minutes, 40 Interactive Tiger seeds at 20.6 and 10 Wumpus seeds at 133.5.
   - The driver fault is handled as before: `gstep` reruns a step once and `sweep_retry` reruns a seed from scratch, up to five attempts. Its rate under asynchronous launches is still unmeasured; `runs/week/aborted.log` and `queue.log` will show it.
   - Not tested on the GPU yet: the change is one exported value, and the first queue stage after it is its test.
+
+## Phase 7: the reruns (from 2026-12-08)
+
+The reruns repeat registered designs on the migrated code, frozen at commit `f89acab` with the built extension's SHA-256 (`runs/week/rerun_guard.sh`). The registration is PROTOCOL.md C-u (`reports/2026-10-19_eval_protocol/PROTOCOL.md`); nothing of a rerun is read before its readout.
+
+- **The smoke first** (stage `j0_gap_smoke`, development seeds 100 and 102, asynchronous launches, the process tree pinned to two CPUs; `runs/itiger/gap_smoke/cost.log`):
+
+  | Step | Migrated code | Python tree (`runs/itiger/smoke/cost.log`, stored sweeps) |
+  |---|---|---|
+  | Tiger seed, training and analysis | 15 min | about 57 + 16 min |
+  | Interactive Tiger seed, training (level 1, level 2) | 14 min, 14 min | 65 to 74 min |
+  | Interactive Tiger seed, analysis (level 1, level 2) | 4 min, 3 min | 24 to 26 min |
+  | Peak process memory, training / analysis of level 1 | 2.7 GB / 2.4 GB | 2.8 GB / 4.9 GB |
+  | The 256 paired episodes of one seed, one CPU thread | 155 s, 1.0 GB | about 5 min, 1.1 GB |
+
+  The Python-tree rows ran with blocking kernel launches and unpinned, so the ratio is the migration and the launch setting together.
+- **A driver fault in a second form.** The smoke's first try of the level-1 arm (2026-12-07 05:31) died in its last evaluation play with "CUDA error: an illegal memory access was encountered", after its 40 collections.
+  - It is the device's fault and not the run's: the queue's own once-a-minute `nvidia-smi` query, another process, stalled for the same 7 min 45 s before the error, and the same play had run eight times in that training.
+  - It is one fault in about 3.2 hours of GPU runs with asynchronous launches since 2026-12-05. No fault was seen in the GPU stages with blocking launches from 2026-11-14 to 2026-12-05 (over 100 hours).
+  - The queue reran only the text "CUDA error: unknown error". It now reruns both (`runs/week/queue.sh`, `DRIVER_FAULT`; commit `dcdb805`). A rerun starts the seed from scratch, so its result is that of a clean run.
+  - For a 15-minute seed a fault costs little. For the Wumpus recipe (133 minutes a seed, and only 16% slower with blocking launches) it would cost more than the setting gains, so the Wumpus stages will export `CUDA_LAUNCH_BLOCKING=1`.
+- **What the smoke caught besides:** `runs/week/e1_arm.sh` still called `itiger_paired_episodes.py`, which phase 5 replaced by `paired_episodes.py`; a level-1 arm would have failed after its sweep.
+- **Registered and queued (2026-12-08):** C-u.1, the canonical Tiger sweeps for the JEPA and the decoder representation (stage `k0_rust_tiger`, running since 09:31); C-u.2, the four arms of E1 (stages `k1` to `k4`); C-u.3, each rerun against the stored sweep of the same design by Welch's interval (`rerun_against_stored.py`). About 18 hours in all, one training process at a time.
+  - `tiger_rerun_readout.py` prints the submission ledger's Tiger quantities; on the stored sweeps it reproduces them (gap +0.0165 with half-width 0.0576; equivalence margins 0.0632, 0.0614 and 0.1043).
+- **Not yet registered:** the BA-POMCP campaigns of C-r on the Rust implementation, and the Wumpus recipe with its references.
