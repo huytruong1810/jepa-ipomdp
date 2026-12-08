@@ -6,9 +6,16 @@
 # Design decisions:
 # - The directory is re-scanned after every stage, so stages can be added while the queue runs. A stage is done when
 #   runs/week/done/<stage> exists; a failed stage is logged and retried only after its marker runs/week/failed/<stage>
-#   is deleted by hand (fail loudly). The ONE exception is the intermittent WSL driver fault ("CUDA error: unknown
-#   error", since 2026-11-14): a stage, or a gstep step, that fails with that text is rerun once after the gate. The
-#   rerun is the same command under the same conditions, so no result can differ from a clean first run.
+#   is deleted by hand (fail loudly). The ONE exception is the intermittent WSL driver fault: a stage, or a gstep
+#   step, that fails with one of its two texts (DRIVER_FAULT below) is rerun once after the gate. The rerun is the
+#   same command under the same conditions, so no result can differ from a clean first run.
+#     "CUDA error: unknown error": three times on 2026-11-14, with asynchronous launches.
+#     "CUDA error: an illegal memory access was encountered": 2026-12-07 05:31, with asynchronous launches, in the
+#       last evaluation play of an Interactive Tiger run (stage j0_gap_smoke). It is the device's fault and not the
+#       run's: this queue's own once-a-minute nvidia-smi query, another process, stalled for the same 7 min 45 s
+#       before the error (runs/week/machine.log has no line from 05:23:27 to 05:31:12), and the same play had run
+#       eight times in that training.
+#   No such fault has been seen with CUDA_LAUNCH_BLOCKING=1 (every GPU stage from 2026-11-14 to 2026-12-05).
 # - One queue only: an flock on runs/week/queue.lock (two queues once wrote into queue.log on 2026-10-31).
 # - Gate (before every stage, and before every step through gate / gstep / sweep_retry). It waits while any holds:
 #     runs/week/PAUSE exists (another project asks for a quiet machine; its one line says owner, since, until);
@@ -50,6 +57,7 @@ exec 9> $W/queue.lock
 flock -n 9 || { echo "[$(date '+%F %T')] another queue holds $W/queue.lock; not starting" >&2; exit 1; }
 POLL=${QUEUE_POLL_SECONDS:-60}
 export W POLL OMP_NUM_THREADS=2 CUDA_LAUNCH_BLOCKING=0 JEPA_GPU_NICE=5
+export DRIVER_FAULT='CUDA error: unknown error\|CUDA error: an illegal memory access'   # a grep pattern; see the header
 MANIFEST=reports/2026-11-14_submission_audit/MANIFEST.sha256
 
 qlog() { echo "[$(date '+%F %T')] $*" >> $W/queue.log; }
@@ -101,8 +109,8 @@ gstep() {
     rm -f $W/GPU_BUSY
     qlog "step $label exit $rc (try $try)"
     [ $rc = 0 ] && return 0
-    { [ $try = 1 ] && tail -c 20000 "$logf" | grep -q "CUDA error: unknown error"; } || return $rc
-    qlog "step $label: CUDA unknown error (driver fault), one rerun"
+    { [ $try = 1 ] && tail -c 20000 "$logf" | grep -q "$DRIVER_FAULT"; } || return $rc
+    qlog "step $label: $(tail -c 20000 "$logf" | grep -o "$DRIVER_FAULT" | tail -1) (driver fault), one rerun"
   done
   return $rc
 }
@@ -214,8 +222,8 @@ while :; do
       { [ -n "$bpid" ] && kill -0 "$bpid" 2>/dev/null; } || { qlog "removing the GPU_BUSY that stage $s left behind"; rm -f $W/GPU_BUSY; }
     fi
     if [ $rc = 0 ]; then touch $W/done/$s; qlog "stage $s DONE"; break; fi
-    if [ $attempt = 1 ] && [ $timed_out = 0 ] && tail -c +$((off + 1)) $W/logs_$s.out | grep -q "CUDA error: unknown error"; then
-      qlog "stage $s failed rc=$rc with the CUDA unknown error (driver fault): one automatic rerun"
+    if [ $attempt = 1 ] && [ $timed_out = 0 ] && tail -c +$((off + 1)) $W/logs_$s.out | grep -q "$DRIVER_FAULT"; then
+      qlog "stage $s failed rc=$rc with a CUDA driver fault: one automatic rerun"
       continue
     fi
     touch $W/failed/$s

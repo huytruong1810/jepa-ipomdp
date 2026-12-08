@@ -34,14 +34,15 @@ mkdir -p $O
 
 if [ "$1" != body ]; then
   trap 'rm -f "$GAP"; echo "gap released $(date "+%F %T")"' EXIT
-  echo "commit $(git log -1 --format=%H); gap request present: $([ -e "$GAP" ] && echo yes || echo no)"
+  gap=$([ -e "$GAP" ] && echo yes || echo no)       # no: a rerun outside the gap, which needs no cool-down
+  echo "commit $(git log -1 --format=%H); gap request present: $gap"
   taskset -cp 0-1 $$ > /dev/null || exit 1          # the whole process tree inherits CPUs 0-1
   t0=$(date +%s)
   timeout -s INT -k 5m 150m bash "$0" body
   rc=$?
   [ $rc = 124 ] && echo "TIMED OUT after 150 minutes"
   [ -e $O/cost.log ] && cat $O/cost.log
-  if [ $(( $(date +%s) - t0 )) -gt 300 ]; then
+  if [ $gap = yes ] && [ $(( $(date +%s) - t0 )) -gt 300 ]; then
     echo "body ended $(date '+%F %T') with exit $rc; cool-down of 20 minutes before the gap is released"
     sleep 20m
   fi

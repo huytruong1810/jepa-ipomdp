@@ -11,7 +11,9 @@
 #   runs/week/aborted/ and the seed reruns from scratch after the gate (training is deterministic per seed). Any other
 #   failure is returned unchanged (fail loudly). At most 5 attempts per seed; every move is logged to
 #   runs/week/aborted.log.
-# - The WSL driver fault ("CUDA error: unknown error" in sweep.py's stderr) is handled the same way: a seed that was
+# - The WSL driver fault (one of the two texts of the queue's DRIVER_FAULT pattern in sweep.py's stderr: "CUDA error:
+#   unknown error" or "CUDA error: an illegal memory access"; queue.sh's header has the evidence for each) is handled
+#   the same way: a seed that was
 #   still training is moved to runs/week/aborted/ and rerun from scratch; if the seed was already trained, the
 #   analysis is retried. Both count towards the 5 attempts.
 # - The first call of every sweep has a one-seed prefix, and sweep.py's in-process aggregate refuses a Student-t
@@ -51,10 +53,11 @@ sweep_retry() {
         echo "sweep_retry: one-seed prefix $prefix trained and analysed; aggregate deferred to the next seed" >&2
         ok=1; break
       fi
-      # WSL driver fault ("CUDA error: unknown error", intermittent since 2026-11-14): not a property of the run.
+      # WSL driver fault (intermittent since 2026-11-14; the queue exports its texts as DRIVER_FAULT): not a property
+      # of the run.
       # A seed that was still training is moved aside and rerun from scratch, like a guardrail abort; a seed that
       # was already TRAINED (the fault hit the analysis) is simply analysed again by the next attempt.
-      if grep -q "CUDA error: unknown error" $errlog; then
+      if grep -q "${DRIVER_FAULT:?sweep_retry runs under the week queue, which exports DRIVER_FAULT}" $errlog; then
         d=runs/sweeps/$name/seed$seed
         if [ -d "$d" ] && [ ! -e "$d/TRAINED" ]; then
           local to=runs/week/aborted/${name}_$(basename $d)_cudafault_$(date +%Y%m%d_%H%M%S)
