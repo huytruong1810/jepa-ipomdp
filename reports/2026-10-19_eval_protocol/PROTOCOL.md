@@ -191,6 +191,10 @@ Every Wumpus screen, threshold and design choice up to 2026-10-18 was read on tr
     - **The benchmark files are the rebuilt ones** (`runs/benchmarks/rust/itiger_level<l>.pt`, built 2026-12-04 by the Rust solver and bounds on folds that equal the Python folds bit for bit, digests 957782ffdac6d103 and 040365f4b6004495). Level 1: certified bracket [16.5526, 19.6692] (the stored file: [16.5510, 19.6692]). Level 2: [13.2627, 14.2574], as stored. So at level 1 the reference agent is the policy of a slightly different, slightly higher lower bound.
     - **C-s.2 (the competitor on the paired episodes) is not part of this item.** The level-1 arms play the 256 paired episodes inside their stages, as before, and print timings only. The BA-POMCP campaign they are compared with (C-r) is rerun on the Rust implementation under its own registration before that comparison is read.
   - **C-u.3 (the two implementations against each other; stated in advance).** If the migration changed nothing that matters, a rerun and the stored sweep of the same design agree within sampling error. For C-u.1's two sweeps and for arms 1 and 2 of C-u.2 (the arms the Python code ran), `reports/2026-12-02_rust_migration/rerun_against_stored.py` prints, for every paired gap of the aggregate, the difference of the two means with Welch's 95% interval. Gaps and not returns are compared, because the analysis episodes of the two implementations differ. No pass rule and no correction for the several gaps: an interval that excludes zero is reported as a discrepancy and looked into before the rerun's number is used. At level 1 the two reference agents differ slightly (above).
+  - **C-u.4 (the stored Tiger runs analysed by the migrated code on the rerun's episodes; added 2026-12-08 after the read of C-u.1 and before its first run; POST HOC).** C-u.1 found the learned planner's gap to the optimal agent more spread out than in the stored sweeps, and C-u.3 flagged the decoded-belief agent's gap; C-u.3 cannot say whether the analysis side (the Rust simulator's episodes, the Rust tree in the evaluation play) or the reruns' trained networks carry either, because both differ between its two samples. This item analyses the twenty stored runs (`runs/sweeps/polyak` and `runs/sweeps/decoder`, trained by the Python code, `best.pt`) by the migrated code's own analysis (`analyze.py`, analysis seed 12345, 512 episodes, GPU), which plays them on the same 512 episodes as the reruns. Nothing is written into a stored run: each is analysed through a directory of links (`runs/tiger/rerun/stored_on_rust/<sweep>/seed<k>`), and the stage checks the stored reports' SHA-256 before and after.
+    - **Quantities,** once, after all twenty: `tiger_rerun_readout.py` on the two directories, and `rerun_against_stored.py tiger` of each rerun against its stored sweep's directory. Both samples now share the episodes, so an episode-set effect cancels in the difference.
+    - **Readings, stated in advance.** (a) The learned planner: on five episode sets the stored runs' gap had a residual standard deviation of 0.12 (C-q.9). If their gaps on this episode set are again that tight (all within about 0.4 of zero), the analysis side is not the source of the reruns' spread, which then lies in the reruns' networks or in which checkpoint each run selected. If they are spread like the reruns' (standard deviation near 0.6 or a run below -1), the analysis side is the source. (b) The decoded-belief agent with the MLP probe: C-q.9 measured an episode-set component of 0.52. If the stored runs' gap on this set is also near -1 on every seed, the flag of C-u.3 is the episode set; if it is near the stored -0.2, the flag is a difference between the reruns' and the stored runs' latents or probes. No pass rule.
+    - **Cost:** about a minute of GPU per run (a Tiger seed's training and analysis took 14.4 minutes together in C-u.1).
   - **Rules.** No pass threshold anywhere. Per-seed values are always printed; Student-t 95% on the ten per-seed (paired) values is the interval to cite. The stored Python-code results (C-q.1, C-s arms 1 and 2) stay in this file as read; the reruns are reported beside them.
   - **Seen before this registration:**
     - every number of the stored sweeps that C-u repeats (C-q.1 and the C-s results of arms 1 and 2), on the same seed numbers and the Python code;
@@ -653,6 +657,40 @@ Student-t 95% on the per-seed values. Every gap is to the reference agent, whose
 - **C-s.5 at level 1, decoder minus JEPA (the learned planner's return per training seed, same analysis episodes):** **+0.254 [-0.176, +0.685]**; equivalence holds at alpha = 0.05 for every margin above **0.603** (no margin was chosen).
 - **C-s.6, cost per seed:** training 1.11 h (0.95 to 1.30), peak process memory 2.66 GB, peak GPU memory allocated 141 MB.
 - Level 2 (arms 3 and 4) was not run on this code (change log, 2026-12-02).
+
+## C-u result, canonical Tiger (C-u.1 and C-u.3; read once 2026-12-08 14:19; `reports/2026-12-02_rust_migration/tiger_rerun_readout.log`; stage k0_rust_tiger at code state f89acab, twenty seeds, analysis seed 12345, 512 episodes, asynchronous launches, no driver-fault rerun)
+
+THE PROBES AND THE MEAN GAPS REPLICATE; THE TIGHTNESS OF THE EQUIVALENCE STATEMENT DOES NOT.
+
+- V*(b0) = 19.3618; the optimal agent returns 19.1214 on these 512 episodes (18.4762 on the stored reports' episodes).
+- **Paired gaps to the optimal agent, mean [Student-t 95% over the ten seeds], with the stored sweeps beside them:**
+
+  | quantity | JEPA, rerun | JEPA, stored | decoder, rerun | decoder, stored |
+  |---|---|---|---|---|
+  | learned planner | -0.23 [-0.66, +0.19] | +0.02 [-0.04, +0.07] | -0.11 [-0.25, +0.03] | -0.00 [-0.08, +0.07] |
+  | its standard deviation over seeds | 0.59 | 0.08 | 0.20 | 0.10 |
+  | equivalence margin at alpha = 0.05 (C-q.1) | **0.578** (2.99% of V*(b0)) | 0.063 (0.33%) | **0.226** (1.16%) | 0.061 (0.32%) |
+  | TOST p at a margin of 1% of V*(b0) | 0.58 | 3.3e-5 | 0.11 | 1.1e-4 |
+  | decoded belief, MLP probe | **-1.13 [-1.28, -0.98]** | -0.20 [-0.44, +0.03] | **-0.96 [-1.11, -0.80]** | -0.09 [-0.41, +0.22] |
+  | decoded belief, linear probe | -3.99 [-5.05, -2.93] | -4.70 [-6.63, -2.78] | -4.17 [-5.38, -2.97] | -5.44 [-8.63, -2.26] |
+  | MLP probe on the agent's histories, mean L1 | 0.0043 [0.0039, 0.0047] | 0.0044 [0.0040, 0.0048] | 0.0037 [0.0033, 0.0041] | 0.0042 [0.0034, 0.0049] |
+  | linear probe on the agent's histories, mean L1 | 0.0166 [0.0146, 0.0187] | 0.0161 [0.0148, 0.0174] | 0.0161 [0.0141, 0.0181] | 0.0179 [0.0161, 0.0197] |
+  | suboptimal decoded decisions, % | 0.14 [0.09, 0.19] | 0.15 [0.12, 0.17] | 0.09 [0.06, 0.12] | 0.08 [0.06, 0.11] |
+
+  - The learned planner's per-seed gaps, seeds 0 to 9. JEPA: -0.44, -0.05, -0.09, 0.00, -0.10, -0.29, 0.00, -1.79, +0.47, -0.04. Decoder: -0.03, -0.20, 0.00, 0.00, +0.01, -0.03, -0.28, -0.59, 0.00, 0.00.
+  - Decoder minus JEPA (the learned planner's return): +0.12 [-0.20, +0.45]; equivalence margin 0.386 (stored: -0.02 [-0.12, +0.09], margin 0.104).
+- **C-u.3, rerun minus stored, Welch 95%:**
+  - learned planner's gap: JEPA -0.25 [-0.68, +0.18] (p = 0.22); decoder -0.11 [-0.26, +0.04] (p = 0.14). No discrepancy by the registered rule.
+  - decoded belief, MLP probe: JEPA -0.93 [-1.19, -0.67]; decoder -0.86 [-1.20, -0.53]. **Flagged** by the registered rule (and with it the planner minus the decoded agent, which is the difference of the two rows).
+- **Reading.**
+  - The representation results replicate: every probe error and the share of suboptimal decoded decisions agree with the stored sweeps.
+  - The learned planner's mean gap is not distinguishable from the stored one, but its spread over seeds is seven times larger with JEPA and twice with the decoder. One JEPA run (seed 7) is 1.79 under the optimal agent; no run is excluded. The equivalence statement that the rerun supports is therefore "within 0.58" (JEPA) and "within 0.23" (decoder), not "within 0.06".
+  - The flag on the decoded-belief agent is of the size that C-q.9 measured for the episode set as a random factor of that gap (standard deviation 0.52 between episode sets, per-set means from -1.08 to +0.25, with the same runs and the same fit). C-u.3's interval is over training seeds and holds no episode-set term; its registration overlooked C-q.9. It cannot separate the implementation from the episode set. C-u.4 does.
+- **Seen after the read (post hoc, descriptive):**
+  - The checkpoint each run selected (`best.pt`, the best of eight in-training evaluations of 128 episodes). JEPA seed 7 selected collection 15 and seed 0 collection 20; the decoder's seeds 0 and 7 selected collection 20 and seed 6 collection 25. In the stored sweeps the selections range from collection 20 (15 for one decoder run) to 40 as well, and the runs with an early selection have gaps of -0.01, -0.13 and +0.22. So the large losses of the rerun sit on early selections, and early selections were not more frequent than before.
+  - The in-training evaluation curves of the rerun and of the stored sweeps agree at every evaluation point (means over the ten seeds within 1.8, where one mean's standard error is about 0.6 to 1.1): 17.4 to 18.7 at collection 15 and 18.2 to 20.8 from collection 20 on, in all four sweeps. Nothing indicates slower learning on the migrated code.
+  - Not established: whether the larger spread is chance (one or two early checkpoints that happened to be immature) or a property of the migrated code. C-u.4 tests the analysis side; a test of the selection (every run analysed at its last checkpoint) is not yet registered.
+- **Cost:** 4 h 47 min for the twenty seeds, 14.4 minutes per seed for training and analysis.
 
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.

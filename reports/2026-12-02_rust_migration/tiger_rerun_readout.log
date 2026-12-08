@@ -1,0 +1,67 @@
+C-u.1 readout, 2026-12-08 14:19:08, commit f061093; stage k0_rust_tiger 2026-12-08 09:31 to 14:18, code state f89acab, no driver-fault rerun (runs/week/aborted.log)
+Canonical Tiger rerun, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; analysis settings {"episodes": 512, "mlp_probe_steps": 3000, "seed": 12345, "solver_tolerance": 0.01}
+V*(b0) = 19.3618; the optimal agent's return on the analysis episodes: 19.1214
+
+JEPA (10 seeds)
+  return, learned_planner: mean +18.8878, Student-t 95% [+18.4628, +19.3129] (n = 10, sd 0.5941)
+      per seed: +18.680 +19.069 +19.030 +19.121 +19.017 +18.827 +19.121 +17.334 +19.595 +19.083
+  gap, learned_planner - optimal: mean -0.2335, Student-t 95% [-0.6586, +0.1915] (n = 10, sd 0.5941)
+      per seed: -0.442 -0.053 -0.091 +0.000 -0.104 -0.294 +0.000 -1.787 +0.473 -0.038
+  return, decoded_mlp: mean +17.9887, Student-t 95% [+17.8376, +18.1397] (n = 10, sd 0.2111)
+      per seed: +18.045 +17.849 +17.848 +17.785 +17.765 +18.036 +18.498 +18.043 +17.974 +18.044
+  gap, decoded_mlp - optimal: mean -1.1327, Student-t 95% [-1.2837, -0.9817] (n = 10, sd 0.2111)
+      per seed: -1.076 -1.273 -1.273 -1.336 -1.356 -1.085 -0.624 -1.079 -1.148 -1.077
+  return, decoded_linear: mean +15.1298, Student-t 95% [+14.0674, +16.1922] (n = 10, sd 1.4851)
+      per seed: +16.119 +15.924 +16.522 +16.559 +15.684 +14.751 +15.639 +11.865 +14.765 +13.468
+  gap, decoded_linear - optimal: mean -3.9916, Student-t 95% [-5.0540, -2.9292] (n = 10, sd 1.4851)
+      per seed: -3.002 -3.197 -2.599 -2.562 -3.438 -4.370 -3.483 -7.256 -4.356 -5.653
+  learned planner against the optimal agent: equivalent within 0.5780 per episode at alpha = 0.05 (2.99% of V*(b0)); TOST p = 5.82e-01 at a margin of 1% of V*(b0)
+  probe mlp/agent, mean L1: mean +0.0043, Student-t 95% [+0.0039, +0.0047] (n = 10, sd 0.0006)
+      per seed: +0.004 +0.004 +0.004 +0.004 +0.004 +0.005 +0.004 +0.006 +0.004 +0.004
+  probe linear/agent, mean L1: mean +0.0166, Student-t 95% [+0.0146, +0.0187] (n = 10, sd 0.0028)
+      per seed: +0.014 +0.014 +0.017 +0.018 +0.020 +0.022 +0.016 +0.017 +0.014 +0.014
+  probe mlp/random, mean L1: mean +0.0038, Student-t 95% [+0.0033, +0.0043] (n = 10, sd 0.0007)
+      per seed: +0.003 +0.003 +0.004 +0.004 +0.004 +0.003 +0.003 +0.005 +0.004 +0.004
+  suboptimal decoded decisions (mlp/agent), %: mean +0.1412, Student-t 95% [+0.0942, +0.1881] (n = 10, sd 0.0656)
+      per seed: +0.116 +0.114 +0.091 +0.133 +0.149 +0.151 +0.095 +0.319 +0.128 +0.116
+
+Decoder (10 seeds)
+  return, learned_planner: mean +19.0097, Student-t 95% [+18.8692, +19.1502] (n = 10, sd 0.1964)
+      per seed: +19.094 +18.920 +19.121 +19.121 +19.136 +19.093 +18.839 +18.530 +19.121 +19.121
+  gap, learned_planner - optimal: mean -0.1116, Student-t 95% [-0.2521, +0.0288] (n = 10, sd 0.1964)
+      per seed: -0.027 -0.202 +0.000 +0.000 +0.015 -0.029 -0.283 -0.591 +0.000 +0.000
+  return, decoded_mlp: mean +18.1655, Student-t 95% [+18.0128, +18.3182] (n = 10, sd 0.2135)
+      per seed: +18.392 +18.169 +18.314 +18.479 +18.009 +18.123 +17.864 +17.865 +18.106 +18.334
+  gap, decoded_mlp - optimal: mean -0.9559, Student-t 95% [-1.1086, -0.8031] (n = 10, sd 0.2135)
+      per seed: -0.730 -0.953 -0.807 -0.643 -1.112 -0.998 -1.257 -1.256 -1.015 -0.787
+  return, decoded_linear: mean +14.9485, Student-t 95% [+13.7441, +16.1528] (n = 10, sd 1.6836)
+      per seed: +17.658 +16.278 +13.123 +16.683 +12.120 +14.989 +14.993 +13.820 +15.536 +14.285
+  gap, decoded_linear - optimal: mean -4.1729, Student-t 95% [-5.3773, -2.9686] (n = 10, sd 1.6836)
+      per seed: -1.463 -2.844 -5.998 -2.439 -7.001 -4.132 -4.129 -5.301 -3.585 -4.837
+  learned planner against the optimal agent: equivalent within 0.2255 per episode at alpha = 0.05 (1.16% of V*(b0)); TOST p = 1.10e-01 at a margin of 1% of V*(b0)
+  probe mlp/agent, mean L1: mean +0.0037, Student-t 95% [+0.0033, +0.0041] (n = 10, sd 0.0005)
+      per seed: +0.003 +0.004 +0.004 +0.004 +0.003 +0.004 +0.004 +0.005 +0.003 +0.003
+  probe linear/agent, mean L1: mean +0.0161, Student-t 95% [+0.0141, +0.0181] (n = 10, sd 0.0028)
+      per seed: +0.016 +0.011 +0.015 +0.017 +0.020 +0.016 +0.015 +0.020 +0.015 +0.016
+  probe mlp/random, mean L1: mean +0.0033, Student-t 95% [+0.0029, +0.0037] (n = 10, sd 0.0005)
+      per seed: +0.003 +0.003 +0.003 +0.003 +0.003 +0.003 +0.003 +0.005 +0.003 +0.003
+  suboptimal decoded decisions (mlp/agent), %: mean +0.0866, Student-t 95% [+0.0582, +0.1151] (n = 10, sd 0.0398)
+      per seed: +0.089 +0.085 +0.043 +0.104 +0.093 +0.112 +0.064 +0.176 +0.058 +0.043
+
+Decoder minus JEPA (the learned planner's return, paired by training seed)
+  difference: mean +0.1219, Student-t 95% [-0.2045, +0.4483] (n = 10, sd 0.4563)
+      per seed: +0.414 -0.149 +0.091 +0.000 +0.119 +0.265 -0.283 +1.196 -0.473 +0.038
+  decoder against JEPA: equivalent within 0.3864 per episode at alpha = 0.05 (2.00% of V*(b0)); TOST p = 3.16e-01 at a margin of 1% of V*(b0)
+exit 0
+
+C-u.3, the reruns against the stored Python-code sweeps
+runs/sweeps/rust_tiger_jepa (rerun) against runs/sweeps/polyak (stored), tiger, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  gap/learned_planner - optimal: rerun -0.2335, stored +0.0165, difference -0.2500, Welch 95% [-0.6766, +0.1766], p = 0.219
+  gap/decoded_mlp - optimal: rerun -1.1327, stored -0.2037, difference -0.9290, Welch 95% [-1.1931, -0.6650], p = 0.000   <-- DISCREPANCY: the interval excludes zero
+  gap/learned_planner - decoded_mlp: rerun +0.8992, stored +0.2201, difference +0.6790, Welch 95% [+0.1737, +1.1843], p = 0.012   <-- DISCREPANCY: the interval excludes zero
+exit 0
+runs/sweeps/rust_tiger_decoder (rerun) against runs/sweeps/decoder (stored), tiger, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  gap/learned_planner - optimal: rerun -0.1116, stored -0.0020, difference -0.1097, Welch 95% [-0.2604, +0.0410], p = 0.140
+  gap/decoded_mlp - optimal: rerun -0.9559, stored -0.0916, difference -0.8642, Welch 95% [-1.1981, -0.5303], p = 0.000   <-- DISCREPANCY: the interval excludes zero
+  gap/learned_planner - decoded_mlp: rerun +0.8442, stored +0.0897, difference +0.7545, Welch 95% [+0.4335, +1.0756], p = 0.000   <-- DISCREPANCY: the interval excludes zero
+exit 0
