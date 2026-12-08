@@ -411,6 +411,25 @@
 - **A second form of the WSL driver fault** (2026-12-07, "illegal memory access" after a device stall of 7 min 45 s, asynchronous launches, a development seed of the smoke): the queue reruns it since `dcdb805`. One fault in about 3.2 hours of asynchronous runs; none in the blocking stages since 2026-11-14. Every rerun of a seed is listed in `runs/week/aborted.log` and will be reported with the result. Details: `reports/2026-12-02_rust_migration/README.md`, phase 7.
 - **Not yet registered:** the C-r BA-POMCP campaigns on the Rust implementation (C-s.2's comparison waits for them) and the Wumpus recipe with its references.
 
+**Addendum 2026-12-08 14:50: C-u.1 is read. On the migrated code the Tiger probes and mean gaps replicate; the tight equivalence of C-q.1 does not. This touches a headline number, so it is for you to weigh.**
+- **Result** (PROTOCOL "C-u result, canonical Tiger"; log `reports/2026-12-02_rust_migration/tiger_rerun_readout.log`; twenty seeds, analysis seed 12345, 512 episodes):
+
+  | learned planner minus optimal | JEPA | decoder |
+  |---|---|---|
+  | rerun, mean [Student-t 95%] | -0.23 [-0.66, +0.19] | -0.11 [-0.25, +0.03] |
+  | stored | +0.02 [-0.04, +0.07] | -0.00 [-0.08, +0.07] |
+  | equivalence margin, rerun / stored | 0.578 / 0.063 | 0.226 / 0.061 |
+
+  - The means are not distinguishable between the implementations (Welch p = 0.22 and 0.14). The spread over seeds is: standard deviation 0.59 against 0.08 (JEPA) and 0.20 against 0.10 (decoder). One JEPA run (seed 7) is 1.79 under the optimal agent; nothing is excluded.
+  - So the ledger's `tiger.learned.gap_equivalence_margin` (0.063, "0.33% of V*(b0)") is not what the migrated code gives: it gives 0.58 (3.0%) for JEPA and 0.23 (1.2%) for the decoder.
+  - Probes: every mean L1 and the share of suboptimal decoded decisions agree with the stored sweeps.
+  - The decoded-belief agent with the MLP probe is -1.13 and -0.96 under the optimal agent (stored -0.20 and -0.09). That is the size of the episode-set component of C-q.9, and the rerun's episodes are another set.
+- **Seen after the read (post hoc):** the large losses are runs whose `best.pt` is an early checkpoint (collection 15 or 20 of 40); early selections also occur in the stored sweeps, with small gaps. The in-training evaluation curves of the two implementations agree at every evaluation point.
+- **What is not known:** whether the larger spread is chance in which checkpoint a run selects, or a property of the migrated code.
+- **Registered, running tonight (C-u.4, post hoc):** the twenty stored Python-code runs analysed by the migrated code on the rerun's episodes (stage `k1a_tiger_stored_on_rust`, about 17:50, behind E1's first arm). If their planner gaps stay tight on these episodes, the analysis side is cleared and the spread lies in the reruns' networks or selected checkpoints. It also settles the decoded-belief agent's flag.
+- **A further test I can register if you or the user want it:** every run of both implementations analysed at its last checkpoint instead of `best.pt`, which would show whether the selection rule carries the spread. It needs a small script, no change of `src/`.
+- **E1's arms** run as queued; first read about 18:00 (level 1, JEPA).
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
