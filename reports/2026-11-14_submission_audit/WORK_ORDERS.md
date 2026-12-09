@@ -472,6 +472,26 @@
 - **Cost:** 0.20 and 0.25 h of training per seed; the arms took 3 h 14 min and 4 h 9 min (the second beside another project's CPU queue). No driver fault in either.
 - **Running:** arm 3 (level 2, JEPA) since 00:04; arm 4 follows; both read in the morning.
 
+**Addendum 2026-12-09 07:45: E1 is complete on the migrated code. Level 2 (first run ever) is read: the learned planner is about 1.6 under the reference agent with either representation, more than the bracket's width of 0.995, so level 2's cut rule does not apply.**
+- **The four arms** (PROTOCOL "C-u result, level 1 JEPA", "... level 1 decoder ...", "... level 2 JEPA", "... level 2 decoder ..."; ten seeds each, analysis seed 20261124, 512 episodes, Student-t 95%; logs `reports/2026-12-02_rust_migration/e1_rust_l<l>_<rep>_readout.log`, statistics in `runs/sweeps/rust_itiger_l<l>_<rep>/e1_readout.json`):
+
+  | | level 1 JEPA | level 1 decoder | level 2 JEPA | level 2 decoder |
+  |---|---|---|---|---|
+  | bracket of V*(b0), width | [16.553, 19.669], 3.117 | the same | [13.263, 14.257], 0.995 | the same |
+  | reference agent on the episodes | 17.514 | 17.514 | 14.646 | 14.646 |
+  | learned planner minus reference | -1.073 [-1.146, -1.000] | -1.089 [-1.177, -1.001] | -1.564 [-1.705, -1.423] | -1.637 [-1.836, -1.437] |
+  | equivalence margin | 1.132 | 1.160 | 1.678 | 1.798 |
+  | decoded-belief agent (MLP) minus reference | -1.82 [-2.49, -1.15] | -0.75 [-1.01, -0.49] | -1.99 [-2.69, -1.28] | -0.72 [-0.93, -0.50] |
+  | j's node, agent's histories: share / untrained | 0.144 / 0.142 | 0.033 / 0.144 | 0.107 / 0.114 | 0.022 / 0.124 |
+  | decoder minus JEPA at the level (C-s.5), margin | | -0.016 [-0.112, +0.080], 0.094 | | -0.073 [-0.306, +0.161], 0.262 |
+
+- **Level 2's cut rule:** the bracket (0.995) is narrower than the measured gap (1.56 and 1.64), so level 2 is not "bracketed only". Since the optimum is at most the bracket's width above the reference agent, the learned planner's loss to the optimum lies between 1.56 and 2.56 (JEPA) and between 1.64 and 2.63 (decoder). At level 1 the same reasoning gives 1.07 to 4.19.
+- **What holds at both levels:** the decoder's latent reads the other agent's node on the agent's own histories and the JEPA latent does not, and the two learned planners' returns do not differ (margins 0.094 and 0.262).
+- **New at level 2:** with the decoder, the reference agent's policy on the decoded belief loses 0.72 while the learned planner loses 1.64 (planner minus decoded-belief agent -0.92 [-1.17, -0.67], 10 of 10 seeds). Most of that planner's gap is therefore not in the latent. With JEPA the two are not distinguishable (+0.43 [-0.31, +1.16]).
+- **Caveat that applies to every return here:** one episode set. C-u.4 and C-u.5 showed that the gap to the reference agent moves with the episode set by more than the seed interval (level 1, stored networks: 1.73, 3.00 and 1.09 on three sets). The level-2 reference agent's 14.646 is above U, so this set is a favourable one.
+- **Not done:** C-s.2 (BA-POMCP on the paired episodes) waits for the C-r campaigns on the Rust implementation, which are not registered yet; the Wumpus recipe rerun is not registered yet.
+- **Cost of the whole of E1:** 14 h 34 min of queue time for forty seeds (the stored level-1 JEPA arm alone took 21.1 h); no driver fault.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).

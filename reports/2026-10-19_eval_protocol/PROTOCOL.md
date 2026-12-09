@@ -769,6 +769,39 @@ ON THE SAME EPISODES AND AGAINST THE SAME BENCHMARK FILE THE STORED AND THE RERU
 - **Beside the registration** (not among C-u.5's quantities, printed by the same log): decoder minus JEPA on the stored networks and these episodes is +0.117 [-0.145, +0.379], margin 0.330; one decoder run (seed 8) is at -0.04.
 - Cost: the stage took 1 h 58 min for twenty analyses beside another project's CPU queue (about 4 minutes each when the machine is free).
 
+## C-u result, level 2 JEPA (C-u.2, arm `rust_itiger_l2_jepa`; read once 2026-12-09 07:19; `reports/2026-12-02_rust_migration/e1_rust_l2_jepa_readout.log`, `runs/sweeps/rust_itiger_l2_jepa/e1_readout.json`; stage k3_rust_e1_l2_jepa at code state f89acab, ten seeds, analysis seed 20261124, 512 episodes, no driver-fault rerun)
+
+Level 2 folds a 5-node growl counter for agent j (14 states). Student-t 95% on the per-seed values. Every gap is to the reference agent, whose value is at least L; the certified bracket of V*(b0) is [13.2627, 14.2574], width 0.995. This arm has no stored counterpart: level 2 was not run on the Python code.
+
+- **C-s.1, the return.** The learned planner scores 13.082 [12.941, 13.223]; the reference agent 14.646 on the same episodes (a return on 512 finite episodes; it is above U, so these episodes are favourable ones). **Gap -1.564 [-1.705, -1.423]**, negative on 10 of 10 seeds (-1.94 to -1.37), 10.7% of the reference agent's return. Equivalence to the reference agent holds at alpha = 0.05 only for margins above **1.678** (no margin was chosen).
+  - **Level 2's cut rule:** bracket width 0.995, absolute measured gap 1.564. The bracket is narrower than the gap, so the rule's condition does not hold: level 2 is not merely bracketed. The optimum is at least the reference agent's value and at most the bracket's width above it, so the learned planner's loss to the optimum lies between 1.56 and 2.56 at the measured gap.
+  - The decoded-belief agent (MLP probe): -1.99 [-2.69, -1.28] (per seed -4.20 to -1.11); with the linear probe -14.77 [-18.08, -11.46]. The learned planner minus the decoded-belief agent (MLP): +0.43 [-0.31, +1.16].
+- **C-s.3, the representation.**
+  - the tiger's side: MLP share 0.007 on random and 0.008 on the agent's histories; the untrained filter 0.038 and 0.015.
+  - **agent j's node on the agent's histories: MLP KL 0.059 [0.057, 0.062], share 0.107; the run's untrained filter 0.063, share 0.114; gain -0.004 [-0.007, +0.000].** As at level 1, training adds almost nothing to what an untrained recurrent network carries about j's node on the agent's own histories. On random histories the gain is -0.013 [-0.016, -0.010] (share 0.062 against 0.091).
+  - the whole interactive state: MLP share 0.053 (random) and 0.077 (agent).
+- **C-s.4, the bounds on the lower bound L** (MLP probe, agent's histories): measured value error 0.32 against a local bound of 3.91 and a global bound of 12.93; measured one-step regret 0.020 against 7.5 (local) and 25.9 (global); 2.4% suboptimal decisions. Measured, the decoded-belief agent is 0.61 under L(b0).
+- **C-s.6, cost per seed:** training 0.26 h (0.26 to 0.27), peak process memory 2.60 GB, peak GPU memory allocated 125 MB. The arm took 3 h 40 min of wall clock, beside another project's three CPU workers.
+- C-s.2 is not read here (C-u.2).
+
+## C-u result, level 2 decoder, and C-s.5 at level 2 (C-u.2, arm `rust_itiger_l2_decoder`; read once 2026-12-09 07:19; `reports/2026-12-02_rust_migration/e1_rust_l2_decoder_readout.log`, `runs/sweeps/rust_itiger_l2_decoder/e1_readout.json`; stage k4_rust_e1_l2_decoder at code state f89acab, ten seeds, analysis seed 20261124, 512 episodes, no driver-fault rerun)
+
+Bracket [13.2627, 14.2574], width 0.995; the reference agent scores 14.646 on the analysis episodes.
+
+- **C-s.1, the return.** The learned planner scores 13.010 [12.810, 13.209]. **Gap -1.637 [-1.836, -1.437]**, negative on 10 of 10 seeds (-2.19 to -1.23), 11.2% of the reference agent's return. Equivalence holds at alpha = 0.05 only for margins above **1.798** (no margin was chosen).
+  - **Level 2's cut rule:** bracket width 0.995, absolute measured gap 1.637; the condition does not hold here either. The loss to the optimum lies between 1.64 and 2.63 at the measured gap.
+  - The decoded-belief agent (MLP probe): **-0.72 [-0.93, -0.50]**; with the linear probe -6.22 [-7.28, -5.17]. **The learned planner minus the decoded-belief agent (MLP): -0.92 [-1.17, -0.67]**, negative on 10 of 10 seeds. With the decoder's latent, the reference agent's policy applied to the decoded belief loses less than half of what the learned planner loses: at level 2 most of the planner's gap is not in the latent.
+- **C-s.5 at level 2, decoder minus JEPA** (the learned planner's return per training seed, the same episodes): **-0.073 [-0.306, +0.161]**; equivalence holds at alpha = 0.05 for every margin above **0.262** (no margin was chosen).
+- **C-s.3, the representation.**
+  - the tiger's side: MLP share 0.003 on random and 0.003 on the agent's histories; the untrained filter 0.038 and 0.017.
+  - **agent j's node on the agent's histories: MLP KL 0.012 [0.008, 0.016], share 0.022; the run's untrained filter 0.068, share 0.124; gain -0.056 [-0.058, -0.053].** On random histories the gain is -0.038 [-0.041, -0.035] (share 0.009 against 0.091).
+  - the whole interactive state: MLP share 0.009 (random) and 0.016 (agent).
+  - Descriptive, across the two representations at this level: the decoder's latent holds j's node (share 0.022) and the JEPA latent does not (0.107 against 0.114 untrained), as at level 1, and the learned planners' returns do not differ.
+- **C-s.4, the bounds on the lower bound L** (MLP probe, agent's histories): measured value error 0.16 against a local bound of 1.47 and a global bound of 5.16; measured one-step regret 0.009 against 2.8 (local) and 10.3 (global); 2.0% suboptimal decisions. Measured, the decoded-belief agent's return is 0.67 above L(b0).
+- **C-s.6, cost per seed:** training 0.25 h (0.25 to 0.26), peak process memory 2.49 GB, peak GPU memory allocated 120 MB. The arm took 3 h 31 min of wall clock.
+- C-s.2 is not read here (C-u.2).
+- **C-u.2 is complete:** four arms, forty seeds, no driver-fault rerun in any stage (`runs/week/aborted.log`).
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 

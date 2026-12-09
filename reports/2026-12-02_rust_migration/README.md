@@ -420,4 +420,16 @@ The reruns repeat registered designs on the migrated code, frozen at commit `f89
   - Decoder minus JEPA on the migrated code: -0.02 [-0.11, +0.08], equivalence margin 0.094 (stored margin 0.603).
   - The decoder's latent reads the other agent's node on the agent's own histories (share 0.033 against 0.144 untrained); the JEPA latent does not (0.144 against 0.142). The stored arms said the same.
   - The decoder arm took 4 h 9 min and the control 1 h 58 min, both beside another project's CPU queue.
+- **Interactive Tiger, level 2, read 2026-12-09** (C-u.2 arms 3 and 4, the first level-2 runs; `e1_rust_l2_jepa_readout.log`, `e1_rust_l2_decoder_readout.log`; bracket [13.263, 14.257], width 0.995; reference agent 14.646 on the episodes):
+
+  | | JEPA | Decoder |
+  |---|---|---|
+  | Learned planner minus reference agent | -1.56 [-1.71, -1.42] | -1.64 [-1.84, -1.44] |
+  | Decoded-belief agent (MLP probe) minus reference agent | -1.99 [-2.69, -1.28] | -0.72 [-0.93, -0.50] |
+  | The other agent's node on the agent's histories: share, untrained share | 0.107, 0.114 | 0.022, 0.124 |
+
+  - The gap exceeds the bracket's width, so the learned planner's loss to the optimum lies between 1.56 and 2.56 (JEPA) and between 1.64 and 2.63 (decoder).
+  - Decoder minus JEPA: -0.07 [-0.31, +0.16], equivalence margin 0.262.
+  - With the decoder the learned planner is 0.92 [0.67, 1.17] under the decoded-belief agent on every seed: most of its gap is not in the latent.
+- **Cost of the reruns so far.** The four arms of E1 took 14 h 34 min of queue time for forty seeds (3 h 14 min, 4 h 9 min, 3 h 40 min, 3 h 31 min; the stored level-1 JEPA arm alone took 21.1 h). Stages `k0` to `k4` and the two controls ran 21.7 hours with asynchronous launches without a driver fault.
 - **Not yet registered:** the BA-POMCP campaigns of C-r on the Rust implementation, and the Wumpus recipe with its references.
