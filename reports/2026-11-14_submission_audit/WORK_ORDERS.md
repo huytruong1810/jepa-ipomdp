@@ -454,6 +454,24 @@
 - **Registered and queued:** C-u.5, the stored level-1 arms (JEPA and decoder) analysed by the migrated code against the rebuilt benchmark file on the rerun's episodes (stage `k2a_e1_l1_stored_on_rust`, after arm 2, about 80 minutes).
 - **Running:** arm 2 (level 1, decoder) since 17:56; arms 3 and 4 follow.
 
+**Addendum 2026-12-09 00:30: E1 arm 2 and C-u.5 are read. Level 1 replicates on the migrated code. The stored arms' larger gaps (-1.73 and -1.48) were their episode set: the same stored networks give -1.09 and -0.97 on the rerun's episodes.**
+- **Level 1 on the migrated code** (PROTOCOL "C-u result, level 1 JEPA" and "C-u result, level 1 decoder, and C-s.5 at level 1"; bracket [16.5526, 19.6692]; reference agent 17.514 on the analysis episodes):
+
+  | | JEPA | decoder |
+  |---|---|---|
+  | learned planner minus reference agent | -1.073 [-1.146, -1.000] | -1.089 [-1.177, -1.001] |
+  | equivalence margin | 1.132 | 1.160 |
+  | agent j's node, agent's histories: MLP share / untrained share | 0.144 / 0.142 | 0.033 / 0.144 |
+  | its gain over the untrained filter (KL) | +0.002 [-0.004, +0.008] | -0.102 [-0.110, -0.095] |
+  | decoded-belief agent (MLP) minus reference | -1.82 [-2.49, -1.15] | -0.75 [-1.01, -0.49] |
+
+  - **C-s.5, decoder minus JEPA:** -0.016 [-0.112, +0.080], equivalence margin 0.094 (stored +0.254 [-0.176, +0.685], margin 0.603).
+  - The qualitative finding of the stored arms stands: the decoder's latent reads the other agent's node on the agent's own histories, the JEPA latent does not, and the two planners' returns do not differ.
+- **C-u.5** (PROTOCOL "C-u.5 result"; `reports/2026-12-02_rust_migration/e1_l1_stored_on_rust_readout.log`): the stored networks analysed by the migrated code on the rerun's episodes give -1.086 [-1.161, -1.010] (JEPA) and -0.968 [-1.236, -0.701] (decoder); rerun minus stored on the same episodes +0.01 [-0.08, +0.11] and -0.12 [-0.39, +0.15]. Nothing is flagged on the same episodes.
+  - **For the ledger and the paper:** the stored level-1 gaps of -1.73 and -1.48 are one episode set's values. The same ten JEPA networks lose 1.73, 3.00 (the paired episodes of C-s.2) and 1.09 on three sets. As on the canonical Tiger, an interval over training seeds does not hold the episode set; the probe results do not move with it.
+- **Cost:** 0.20 and 0.25 h of training per seed; the arms took 3 h 14 min and 4 h 9 min (the second beside another project's CPU queue). No driver fault in either.
+- **Running:** arm 3 (level 2, JEPA) since 00:04; arm 4 follows; both read in the morning.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).

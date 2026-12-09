@@ -1,0 +1,154 @@
+C-u.2 readout, arm 2 (level 1, decoder), 2026-12-09 00:04:43, commit 6704d8d; stage k2_rust_e1_l1_decoder 2026-12-08 17:56 to 22:05, code state f89acab, no driver-fault rerun (runs/week/aborted.log)
+C-s readout of runs/sweeps/rust_itiger_l1_decoder: seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; analysis seed 20261124, 512 episodes; checkpoints of collections [35, 35, 25, 40, 40, 35, 40, 25, 30, 25]
+certified bracket of V*(b0): [16.5526, 19.6692], width 3.1166 (lower: unseeded HSVI, 1000 trials, epsilon 0.5, commit ab24e11; upper: information relaxation, delay 2 (reports/2026-12-02_rust_migration/itiger_level1_benchmark.log, ab24e11))
+Student-t 95% on the per-seed (paired) values; every gap is to the REFERENCE agent (value >= L), which may itself lose up to 3.1166 to the optimum
+
+C-s.1 return
+  reference agent on the analysis episodes     17.514 (the same episodes for every seed)
+  return/learned_planner                       +16.425 [+16.337, +16.513]  per seed [16.466, 16.448, 16.37, 16.567, 16.183, 16.61, 16.408, 16.497, 16.328, 16.373]
+  gap/learned_planner - reference              -1.089 [-1.177, -1.001]  per seed [-1.048, -1.066, -1.144, -0.947, -1.331, -0.904, -1.106, -1.017, -1.186, -1.141]
+  gap/decoded_mlp - reference                  -0.747 [-1.006, -0.488]  per seed [-1.04, -1.114, -0.879, -0.147, -0.203, -1.047, -0.793, -1.003, -0.843, -0.403]
+  gap/decoded_linear - reference               -5.793 [-7.855, -3.731]  per seed [-1.406, -10.442, -5.656, -5.119, -10.452, -3.379, -7.096, -5.241, -3.898, -5.242]
+  gap/learned_planner - decoded_mlp            -0.342 [-0.643, -0.041]  per seed [-0.009, 0.048, -0.266, -0.8, -1.128, 0.142, -0.313, -0.014, -0.343, -0.738]
+  equivalence to the reference agent: the two one-sided tests hold at alpha = 0.05 for every margin above 1.160 (no margin was chosen)
+  the learned planner's mean return 16.425 against the bracket [16.5526, 19.6692]: -0.128 from L, -3.244 from U (a return on finite episodes, not a value: compare through the paired gap)
+  cut rule: bracket width 3.1166; absolute measured gap 1.0891
+
+C-s.3 representation: divergence of the decoded from the exact belief (lower is closer); 'gain' is trained minus the run's untrained filter on the same histories; 'share' is a KL divided per seed by the history-free control's (0: the exact belief; 1: nothing of the history recovered)
+  history-free control (the fit histories' mean exact posterior; it reads no latent)
+    history-free KL state/random               +0.6427 [+0.6427, +0.6427]  per seed [0.6427, 0.6427, 0.6427, 0.6427, 0.6427, 0.6427, 0.6427, 0.6427, 0.6427, 0.6427]
+    history-free L1 state/random               +0.8425 [+0.8425, +0.8425]  per seed [0.8425, 0.8425, 0.8425, 0.8425, 0.8425, 0.8425, 0.8425, 0.8425, 0.8425, 0.8425]
+    history-free KL state/agent                +1.2474 [+1.2453, +1.2494]  per seed [1.2506, 1.2485, 1.2496, 1.2485, 1.2434, 1.2466, 1.2475, 1.2477, 1.2414, 1.2496]
+    history-free L1 state/agent                +1.2797 [+1.2786, +1.2808]  per seed [1.2813, 1.2799, 1.2806, 1.2807, 1.2775, 1.2795, 1.2795, 1.2802, 1.2765, 1.281]
+    history-free KL physical/random            +0.1000 [+0.1000, +0.1000]  per seed [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+    history-free L1 physical/random            +0.2311 [+0.2311, +0.2311]  per seed [0.2311, 0.2311, 0.2311, 0.2311, 0.2311, 0.2311, 0.2311, 0.2311, 0.2311, 0.2311]
+    history-free KL physical/agent             +0.2585 [+0.2581, +0.2589]  per seed [0.259, 0.2583, 0.2584, 0.2592, 0.2581, 0.2589, 0.2585, 0.2583, 0.2575, 0.2589]
+    history-free L1 physical/agent             +0.5366 [+0.5360, +0.5373]  per seed [0.5369, 0.5371, 0.5363, 0.5376, 0.5355, 0.5372, 0.5369, 0.5363, 0.535, 0.5376]
+    history-free KL other_node/random          +0.4748 [+0.4748, +0.4748]  per seed [0.4748, 0.4748, 0.4748, 0.4748, 0.4748, 0.4748, 0.4748, 0.4748, 0.4748, 0.4748]
+    history-free L1 other_node/random          +0.7549 [+0.7549, +0.7549]  per seed [0.7549, 0.7549, 0.7549, 0.7549, 0.7549, 0.7549, 0.7549, 0.7549, 0.7549, 0.7549]
+    history-free KL other_node/agent           +0.9275 [+0.9258, +0.9292]  per seed [0.9302, 0.9286, 0.9296, 0.928, 0.9243, 0.9264, 0.9278, 0.9278, 0.923, 0.9293]
+    history-free L1 other_node/agent           +1.1342 [+1.1329, +1.1354]  per seed [1.136, 1.1348, 1.1355, 1.1347, 1.1317, 1.1335, 1.1343, 1.1347, 1.1308, 1.1357]
+  interactive state KL mlp/random              +0.0272 [+0.0211, +0.0333]  per seed [0.0252, 0.0229, 0.0236, 0.0236, 0.0254, 0.0241, 0.0231, 0.0292, 0.0238, 0.051]
+  interactive state L1 mlp/random              +0.1433 [+0.1282, +0.1583]  per seed [0.1406, 0.1325, 0.1337, 0.1334, 0.1398, 0.1332, 0.1347, 0.1499, 0.1337, 0.2011]
+    share: state KL mlp/random                 +0.042 [+0.033, +0.052]  per seed [0.039, 0.036, 0.037, 0.037, 0.039, 0.038, 0.036, 0.045, 0.037, 0.079]
+    untrained KL mlp/random                    +0.1889 [+0.1853, +0.1924]  per seed [0.1911, 0.1928, 0.1977, 0.1929, 0.1884, 0.1838, 0.1844, 0.1863, 0.1894, 0.1817]
+    gain KL mlp/random                         -0.1617 [-0.1703, -0.1531]  per seed [-0.1659, -0.1699, -0.174, -0.1693, -0.163, -0.1597, -0.1613, -0.1571, -0.1656, -0.1307]
+    share: untrained state KL mlp/random       +0.294 [+0.288, +0.299]  per seed [0.297, 0.3, 0.308, 0.3, 0.293, 0.286, 0.287, 0.29, 0.295, 0.283]
+  interactive state KL mlp/agent               +0.0330 [+0.0273, +0.0386]  per seed [0.0315, 0.0297, 0.0322, 0.0286, 0.0286, 0.0312, 0.0284, 0.034, 0.0309, 0.0548]
+  interactive state L1 mlp/agent               +0.1322 [+0.1211, +0.1433]  per seed [0.1297, 0.1251, 0.1313, 0.1226, 0.1245, 0.128, 0.1226, 0.1349, 0.1284, 0.175]
+    share: state KL mlp/agent                  +0.026 [+0.022, +0.031]  per seed [0.025, 0.024, 0.026, 0.023, 0.023, 0.025, 0.023, 0.027, 0.025, 0.044]
+  interactive state KL linear/random           +0.0657 [+0.0568, +0.0745]  per seed [0.0651, 0.0568, 0.0581, 0.0592, 0.071, 0.0574, 0.0613, 0.0723, 0.0583, 0.097]
+  interactive state L1 linear/random           +0.2395 [+0.2237, +0.2553]  per seed [0.2412, 0.2241, 0.2251, 0.2258, 0.2519, 0.2208, 0.2336, 0.2525, 0.2269, 0.2931]
+    share: state KL linear/random              +0.102 [+0.088, +0.116]  per seed [0.101, 0.088, 0.09, 0.092, 0.11, 0.089, 0.095, 0.113, 0.091, 0.151]
+    untrained KL linear/random                 +0.3691 [+0.3648, +0.3733]  per seed [0.3719, 0.3654, 0.3754, 0.3738, 0.3686, 0.3639, 0.3578, 0.3677, 0.378, 0.3679]
+    gain KL linear/random                      -0.3034 [-0.3136, -0.2932]  per seed [-0.3067, -0.3086, -0.3173, -0.3146, -0.2977, -0.3065, -0.2965, -0.2954, -0.3197, -0.2709]
+    share: untrained state KL linear/random    +0.574 [+0.568, +0.581]  per seed [0.579, 0.569, 0.584, 0.582, 0.574, 0.566, 0.557, 0.572, 0.588, 0.572]
+  interactive state KL linear/agent            +0.0809 [+0.0717, +0.0902]  per seed [0.075, 0.0735, 0.0811, 0.0756, 0.0798, 0.0771, 0.073, 0.0854, 0.073, 0.116]
+  interactive state L1 linear/agent            +0.2365 [+0.2227, +0.2502]  per seed [0.2233, 0.2281, 0.2405, 0.2263, 0.2358, 0.2298, 0.2218, 0.2436, 0.2281, 0.2874]
+    share: state KL linear/agent               +0.065 [+0.057, +0.072]  per seed [0.06, 0.059, 0.065, 0.061, 0.064, 0.062, 0.059, 0.068, 0.059, 0.093]
+  physical KL mlp/random                       +0.0005 [+0.0005, +0.0005]  per seed [0.0005, 0.0005, 0.0004, 0.0005, 0.0005, 0.0004, 0.0005, 0.0006, 0.0005, 0.0006]
+  physical L1 mlp/random                       +0.0157 [+0.0150, +0.0164]  per seed [0.0161, 0.0152, 0.0143, 0.0158, 0.017, 0.0144, 0.0153, 0.0165, 0.0152, 0.0172]
+    share: physical KL mlp/random              +0.005 [+0.005, +0.005]  per seed [0.005, 0.005, 0.004, 0.005, 0.005, 0.004, 0.005, 0.006, 0.005, 0.006]
+    untrained KL mlp/random                    +0.0048 [+0.0043, +0.0053]  per seed [0.0054, 0.0045, 0.0062, 0.0056, 0.0049, 0.0038, 0.0044, 0.0044, 0.0046, 0.0044]
+    gain KL mlp/random                         -0.0043 [-0.0048, -0.0038]  per seed [-0.0049, -0.0041, -0.0057, -0.0051, -0.0043, -0.0033, -0.0039, -0.0038, -0.0041, -0.0038]
+    share: untrained physical KL mlp/random    +0.048 [+0.043, +0.053]  per seed [0.054, 0.045, 0.062, 0.056, 0.049, 0.038, 0.044, 0.044, 0.046, 0.044]
+  physical KL mlp/agent                        +0.0013 [+0.0011, +0.0015]  per seed [0.0012, 0.0012, 0.0013, 0.0011, 0.0012, 0.0012, 0.0012, 0.0014, 0.0012, 0.0019]
+  physical L1 mlp/agent                        +0.0226 [+0.0214, +0.0237]  per seed [0.0225, 0.0215, 0.0226, 0.0213, 0.0223, 0.0215, 0.0213, 0.0237, 0.0226, 0.0267]
+    share: physical KL mlp/agent               +0.005 [+0.004, +0.006]  per seed [0.005, 0.005, 0.005, 0.004, 0.005, 0.005, 0.005, 0.006, 0.005, 0.007]
+    untrained KL mlp/agent                     +0.0056 [+0.0053, +0.0059]  per seed [0.0054, 0.0051, 0.0058, 0.0057, 0.0058, 0.0051, 0.0051, 0.0056, 0.0063, 0.0059]
+    gain KL mlp/agent                          -0.0043 [-0.0046, -0.0040]  per seed [-0.0041, -0.0039, -0.0046, -0.0046, -0.0046, -0.0039, -0.004, -0.0041, -0.005, -0.004]
+    share: untrained physical KL mlp/agent     +0.022 [+0.020, +0.023]  per seed [0.021, 0.02, 0.023, 0.022, 0.023, 0.02, 0.02, 0.022, 0.024, 0.023]
+  physical KL linear/random                    +0.0019 [+0.0017, +0.0021]  per seed [0.0019, 0.0022, 0.002, 0.0019, 0.002, 0.0014, 0.0018, 0.002, 0.0016, 0.0023]
+  physical L1 linear/random                    +0.0364 [+0.0346, +0.0382]  per seed [0.0381, 0.0366, 0.035, 0.0376, 0.0385, 0.0313, 0.0347, 0.0377, 0.0344, 0.0397]
+    share: physical KL linear/random           +0.019 [+0.017, +0.021]  per seed [0.019, 0.022, 0.02, 0.019, 0.02, 0.014, 0.018, 0.02, 0.016, 0.023]
+    untrained KL linear/random                 +0.0302 [+0.0284, +0.0320]  per seed [0.0299, 0.0274, 0.0331, 0.033, 0.0312, 0.0282, 0.0266, 0.0285, 0.0337, 0.0305]
+    gain KL linear/random                      -0.0283 [-0.0301, -0.0265]  per seed [-0.028, -0.0252, -0.0311, -0.031, -0.0292, -0.0269, -0.0248, -0.0264, -0.0321, -0.0282]
+    share: untrained physical KL linear/random +0.302 [+0.284, +0.320]  per seed [0.3, 0.274, 0.331, 0.33, 0.312, 0.282, 0.266, 0.285, 0.337, 0.305]
+  physical KL linear/agent                     +0.0039 [+0.0035, +0.0042]  per seed [0.0033, 0.0039, 0.0045, 0.0034, 0.0039, 0.0035, 0.0037, 0.0044, 0.0034, 0.0045]
+  physical L1 linear/agent                     +0.0446 [+0.0427, +0.0464]  per seed [0.0413, 0.044, 0.0487, 0.0428, 0.046, 0.0415, 0.0443, 0.0466, 0.0427, 0.0478]
+    share: physical KL linear/agent            +0.015 [+0.014, +0.016]  per seed [0.013, 0.015, 0.018, 0.013, 0.015, 0.013, 0.014, 0.017, 0.013, 0.018]
+    untrained KL linear/agent                  +0.0235 [+0.0204, +0.0266]  per seed [0.0231, 0.0174, 0.0255, 0.0287, 0.0214, 0.0187, 0.0244, 0.0211, 0.0316, 0.0231]
+    gain KL linear/agent                       -0.0196 [-0.0228, -0.0165]  per seed [-0.0198, -0.0135, -0.0209, -0.0253, -0.0176, -0.0152, -0.0207, -0.0166, -0.0282, -0.0186]
+    share: untrained physical KL linear/agent  +0.091 [+0.079, +0.103]  per seed [0.089, 0.068, 0.099, 0.111, 0.083, 0.072, 0.094, 0.082, 0.123, 0.089]
+  other_node KL mlp/random                     +0.0254 [+0.0195, +0.0313]  per seed [0.0237, 0.0214, 0.0222, 0.0215, 0.0238, 0.0226, 0.0216, 0.027, 0.0221, 0.0484]
+  other_node L1 mlp/random                     +0.1367 [+0.1218, +0.1516]  per seed [0.1341, 0.1265, 0.1276, 0.1255, 0.1335, 0.1272, 0.1285, 0.1428, 0.1271, 0.1941]
+    share: other_node KL mlp/random            +0.054 [+0.041, +0.066]  per seed [0.05, 0.045, 0.047, 0.045, 0.05, 0.048, 0.046, 0.057, 0.046, 0.102]
+    untrained KL mlp/random                    +0.1763 [+0.1728, +0.1798]  per seed [0.1793, 0.1812, 0.1843, 0.1765, 0.1779, 0.1748, 0.171, 0.1739, 0.1771, 0.1674]
+    gain KL mlp/random                         -0.1509 [-0.1595, -0.1423]  per seed [-0.1555, -0.1598, -0.1622, -0.155, -0.1541, -0.1522, -0.1494, -0.1469, -0.155, -0.119]
+    share: untrained other_node KL mlp/random  +0.371 [+0.364, +0.379]  per seed [0.378, 0.382, 0.388, 0.372, 0.375, 0.368, 0.36, 0.366, 0.373, 0.353]
+  other_node KL mlp/agent                      +0.0310 [+0.0254, +0.0367]  per seed [0.0296, 0.028, 0.0306, 0.0267, 0.0262, 0.0291, 0.0266, 0.0313, 0.0293, 0.053]
+  other_node L1 mlp/agent                      +0.1248 [+0.1135, +0.1362]  per seed [0.1227, 0.1179, 0.1251, 0.1158, 0.1158, 0.1194, 0.1157, 0.1249, 0.1224, 0.1687]
+    share: other_node KL mlp/agent             +0.033 [+0.027, +0.040]  per seed [0.032, 0.03, 0.033, 0.029, 0.028, 0.031, 0.029, 0.034, 0.032, 0.057]
+    untrained KL mlp/agent                     +0.1332 [+0.1283, +0.1381]  per seed [0.1314, 0.1339, 0.1363, 0.1343, 0.1311, 0.1344, 0.1203, 0.1316, 0.1481, 0.1308]
+    gain KL mlp/agent                          -0.1022 [-0.1098, -0.0946]  per seed [-0.1018, -0.1058, -0.1057, -0.1077, -0.1049, -0.1053, -0.0936, -0.1002, -0.1188, -0.0778]
+    share: untrained other_node KL mlp/agent   +0.144 [+0.138, +0.149]  per seed [0.141, 0.144, 0.147, 0.145, 0.142, 0.145, 0.13, 0.142, 0.16, 0.141]
+  other_node KL linear/random                  +0.0543 [+0.0460, +0.0626]  per seed [0.0548, 0.048, 0.0466, 0.0469, 0.054, 0.048, 0.0518, 0.06, 0.0481, 0.085]
+  other_node L1 linear/random                  +0.2139 [+0.1979, +0.2299]  per seed [0.2175, 0.2023, 0.1985, 0.1966, 0.2162, 0.1975, 0.2114, 0.2258, 0.2024, 0.271]
+    share: other_node KL linear/random         +0.114 [+0.097, +0.132]  per seed [0.115, 0.101, 0.098, 0.099, 0.114, 0.101, 0.109, 0.126, 0.101, 0.179]
+    untrained KL linear/random                 +0.3235 [+0.3204, +0.3267]  per seed [0.3246, 0.3234, 0.3288, 0.3265, 0.3205, 0.3207, 0.3164, 0.3234, 0.331, 0.32]
+    gain KL linear/random                      -0.2692 [-0.2792, -0.2592]  per seed [-0.2698, -0.2754, -0.2821, -0.2796, -0.2665, -0.2727, -0.2646, -0.2633, -0.2829, -0.235]
+    share: untrained other_node KL linear/random +0.681 [+0.675, +0.688]  per seed [0.684, 0.681, 0.693, 0.688, 0.675, 0.676, 0.666, 0.681, 0.697, 0.674]
+  other_node KL linear/agent                   +0.0710 [+0.0618, +0.0803]  per seed [0.0659, 0.065, 0.072, 0.0645, 0.0661, 0.0673, 0.0646, 0.0744, 0.0641, 0.1064]
+  other_node L1 linear/agent                   +0.2163 [+0.2018, +0.2308]  per seed [0.2043, 0.2102, 0.2223, 0.2036, 0.2076, 0.21, 0.2033, 0.2229, 0.2086, 0.2702]
+    share: other_node KL linear/agent          +0.077 [+0.067, +0.086]  per seed [0.071, 0.07, 0.077, 0.069, 0.071, 0.073, 0.07, 0.08, 0.069, 0.115]
+    untrained KL linear/agent                  +0.4141 [+0.4072, +0.4209]  per seed [0.4129, 0.4101, 0.4087, 0.4234, 0.4293, 0.4123, 0.398, 0.4085, 0.4267, 0.4109]
+    gain KL linear/agent                       -0.3430 [-0.3556, -0.3305]  per seed [-0.347, -0.345, -0.3367, -0.3589, -0.3633, -0.3449, -0.3334, -0.3341, -0.3626, -0.3045]
+    share: untrained other_node KL linear/agent +0.446 [+0.438, +0.454]  per seed [0.444, 0.442, 0.44, 0.456, 0.464, 0.445, 0.429, 0.44, 0.462, 0.442]
+
+C-s.4 span-Hoelder bounds on the certified lower bound L, beside the measured values (agent histories); the policy form bounds L(b0) - V^psi(b0)
+  mlp: half-span of the active vector (mean)   +19.35 [+19.30, +19.39]  per seed [19.37, 19.31, 19.35, 19.45, 19.32, 19.41, 19.34, 19.33, 19.22, 19.41]
+  mlp: value_error_mean                        +0.2291 [+0.2142, +0.2440]  per seed [0.2299, 0.2054, 0.2318, 0.2198, 0.2334, 0.2198, 0.2077, 0.2377, 0.2258, 0.2801]
+  mlp:   its local bound                       +2.3684 [+2.1497, +2.5871]  per seed [2.3585, 2.1895, 2.369, 2.1797, 2.205, 2.2807, 2.1875, 2.4045, 2.3039, 3.2057]
+  mlp:   its global bound                      +7.6351 [+6.9933, +8.2769]  per seed [7.489, 7.2256, 7.583, 7.0812, 7.1923, 7.3925, 7.0782, 7.7881, 7.4148, 10.1067]
+  mlp: regret_mean                             +0.0204 [+0.0186, +0.0221]  per seed [0.0218, 0.0175, 0.02, 0.0202, 0.019, 0.0183, 0.0187, 0.0255, 0.0197, 0.0231]
+  mlp:   its local bound                       +4.4868 [+4.0856, +4.8880]  per seed [4.4843, 4.1619, 4.4908, 4.1294, 4.182, 4.341, 4.1513, 4.5306, 4.3748, 6.0217]
+  mlp:   its global bound                      +15.2702 [+13.9866, +16.5538]  per seed [14.978, 14.4513, 15.1659, 14.1623, 14.3846, 14.785, 14.1563, 15.5761, 14.8295, 20.2133]
+  mlp: suboptimal decision rate                +0.0173 [+0.0162, +0.0184]  per seed [0.0169, 0.0148, 0.0175, 0.0183, 0.0178, 0.0157, 0.0155, 0.0193, 0.018, 0.0192]
+  mlp: policy form, local (estimate)           +89.74 [+81.71, +97.76]  per seed [89.69, 83.24, 89.82, 82.59, 83.64, 86.82, 83.03, 90.61, 87.5, 120.43]
+  mlp: policy form, global (estimate)          +305.40 [+279.73, +331.08]  per seed [299.56, 289.03, 303.32, 283.25, 287.69, 295.7, 283.13, 311.52, 296.59, 404.27]
+  mlp:   measured: L(b0) minus the decoded-belief agent's return -0.214 (a return on finite episodes); its paired loss to the reference agent +0.747 per episode
+  linear: half-span of the active vector (mean) +19.35 [+19.30, +19.39]  per seed [19.37, 19.31, 19.35, 19.45, 19.32, 19.41, 19.34, 19.33, 19.22, 19.41]
+  linear: value_error_mean                     +0.4371 [+0.4122, +0.4620]  per seed [0.3887, 0.4737, 0.4482, 0.3919, 0.4566, 0.412, 0.4558, 0.4524, 0.4052, 0.4862]
+  linear:   its local bound                    +4.3416 [+4.0109, +4.6722]  per seed [4.0754, 4.1897, 4.4466, 4.1073, 4.1505, 4.2393, 4.0254, 4.51, 4.0941, 5.5772]
+  linear:   its global bound                   +13.6563 [+12.8607, +14.4520]  per seed [12.8982, 13.1701, 13.8877, 13.0674, 13.6177, 13.2697, 12.8119, 14.0662, 13.1753, 16.599]
+  linear: regret_mean                          +0.0536 [+0.0500, +0.0572]  per seed [0.0495, 0.0491, 0.0548, 0.0499, 0.0632, 0.0519, 0.0499, 0.0594, 0.05, 0.058]
+  linear:   its local bound                    +7.9567 [+7.3616, +8.5518]  per seed [7.476, 7.7092, 8.1537, 7.5471, 7.5393, 7.7749, 7.4005, 8.239, 7.5429, 10.1842]
+  linear:   its global bound                   +27.3127 [+25.7213, +28.9040]  per seed [25.7965, 26.3402, 27.7753, 26.1349, 27.2355, 26.5394, 25.6239, 28.1324, 26.3507, 33.1979]
+  linear: suboptimal decision rate             +0.0312 [+0.0296, +0.0329]  per seed [0.0306, 0.0318, 0.0308, 0.0293, 0.0358, 0.0308, 0.0277, 0.0297, 0.0326, 0.0333]
+  linear: policy form, local (estimate)        +159.13 [+147.23, +171.04]  per seed [149.52, 154.18, 163.07, 150.94, 150.79, 155.5, 148.01, 164.78, 150.86, 203.68]
+  linear: policy form, global (estimate)       +546.25 [+514.43, +578.08]  per seed [515.93, 526.8, 555.51, 522.7, 544.71, 530.79, 512.48, 562.65, 527.01, 663.96]
+  linear:   measured: L(b0) minus the decoded-belief agent's return +4.832 (a return on finite episodes); its paired loss to the reference agent +5.793 per episode
+
+C-s.6 cost per seed
+  training_hours               mean 0.25  per seed [0.2, 0.19, 0.2, 0.2, 0.22, 0.22, 0.22, 0.25, 0.28, 0.54]
+  peak_process_rss_mb          mean 2488.48  per seed [2469.96, 2527.01, 2503.73, 2506.35, 2496.45, 2498.79, 2496.5, 2496.74, 2496.74, 2392.52]
+  peak_vram_allocated_mb       mean 119.65  per seed [119.65, 119.65, 119.65, 119.65, 119.65, 119.65, 119.65, 119.65, 119.65, 119.65]
+
+written: runs/sweeps/rust_itiger_l1_decoder/e1_readout.json (85 statistics, of which 14 paired differences)
+exit 0
+
+C-s.5, decoder minus JEPA on the migrated code
+C-s.5: runs/sweeps/rust_itiger_l1_decoder minus runs/sweeps/rust_itiger_l1_jepa, the learned planner's return per training seed (seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; the same analysis episodes, analysis seed 20261124)
+  difference                                   -0.016 [-0.112, +0.080]  per seed [-0.002, 0.188, 0.037, 0.011, -0.283, 0.115, -0.137, 0.017, 0.013, -0.12]
+  equivalence of the two arms: the two one-sided tests hold at alpha = 0.05 for every margin above 0.094 (no margin was chosen)
+exit 0
+
+C-u.3, the rerun against the stored Python-code arm (other episodes, the stored benchmark file)
+runs/sweeps/rust_itiger_l1_decoder (rerun) against runs/sweeps/itiger_l1_decoder (stored), itiger, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  benchmark bracket of the rerun sweep: [(16.5526, 19.6692)]
+  benchmark bracket of the stored sweep: [(16.551, 19.6692)]
+  gap/learned_planner - reference: rerun -1.0891, stored -1.4790, difference +0.3899, Welch 95% [+0.0505, +0.7293], p = 0.028   <-- DISCREPANCY: the interval excludes zero
+  gap/decoded_mlp - reference: rerun -0.7471, stored -1.0828, difference +0.3358, Welch 95% [-0.0192, +0.6908], p = 0.062
+  gap/decoded_linear - reference: rerun -5.7931, stored -7.9937, difference +2.2006, Welch 95% [-0.4157, +4.8170], p = 0.094
+  gap/learned_planner - decoded_mlp: rerun -0.3420, stored -0.3961, difference +0.0541, Welch 95% [-0.3439, +0.4521], p = 0.778
+  gain/probe_kl/mlp_random: rerun -0.1617, stored -0.1383, difference -0.0234, Welch 95% [-0.0488, +0.0021], p = 0.068
+  gain/probe_kl/linear_random: rerun -0.3034, stored -0.2677, difference -0.0356, Welch 95% [-0.0812, +0.0099], p = 0.112
+  gain/physical_kl/mlp_random: rerun -0.0043, stored -0.0041, difference -0.0002, Welch 95% [-0.0008, +0.0004], p = 0.437
+  gain/physical_kl/mlp_agent: rerun -0.0043, stored -0.0039, difference -0.0004, Welch 95% [-0.0012, +0.0004], p = 0.310
+  gain/physical_kl/linear_random: rerun -0.0283, stored -0.0281, difference -0.0002, Welch 95% [-0.0027, +0.0023], p = 0.883
+  gain/physical_kl/linear_agent: rerun -0.0196, stored -0.0186, difference -0.0010, Welch 95% [-0.0055, +0.0034], p = 0.625
+  gain/other_node_kl/mlp_random: rerun -0.1509, stored -0.1318, difference -0.0191, Welch 95% [-0.0438, +0.0057], p = 0.119
+  gain/other_node_kl/mlp_agent: rerun -0.1022, stored -0.0830, difference -0.0192, Welch 95% [-0.0411, +0.0027], p = 0.080
+  gain/other_node_kl/linear_random: rerun -0.2692, stored -0.2368, difference -0.0324, Welch 95% [-0.0755, +0.0106], p = 0.124
+  gain/other_node_kl/linear_agent: rerun -0.3430, stored -0.2990, difference -0.0440, Welch 95% [-0.0943, +0.0063], p = 0.080
+exit 0

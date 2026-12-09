@@ -733,6 +733,42 @@ Student-t 95% on the per-seed values. Every gap is to the reference agent of the
 - **C-s.6, cost per seed:** training 0.20 h (stored 1.30 h), peak process memory 2.60 GB, peak GPU memory allocated 125 MB. The arm took 3 h 14 min of wall clock with its analyses and the paired play (stored 21.1 h).
 - C-s.2 and C-s.5 are not read here (C-u.2).
 
+## C-u result, level 1 decoder, and C-s.5 at level 1 (C-u.2, arm `rust_itiger_l1_decoder`; read once 2026-12-09 00:05; `reports/2026-12-02_rust_migration/e1_rust_l1_decoder_readout.log`, `runs/sweeps/rust_itiger_l1_decoder/e1_readout.json`; stage k2_rust_e1_l1_decoder at code state f89acab, ten seeds, analysis seed 20261124, 512 episodes, no driver-fault rerun)
+
+Student-t 95% on the per-seed values. Every gap is to the reference agent of the rebuilt benchmark file; bracket [16.5526, 19.6692], width 3.117. The stored Python-code arm (C-s result, level 1 decoder) is quoted beside each number.
+
+- **C-s.1, the return.** The learned planner scores 16.425 [16.337, 16.513]; the reference agent 17.514 on the same episodes. **Gap -1.089 [-1.177, -1.001]**, negative on 10 of 10 seeds (-1.33 to -0.90). Stored: -1.479 [-1.813, -1.145]. Equivalence to the reference agent holds at alpha = 0.05 only for margins above 1.160 (stored 1.750). The cut rule's two numbers: bracket width 3.117, absolute measured gap 1.089.
+  - The decoded-belief agent (MLP probe): -0.75 [-1.01, -0.49] (stored -1.08 [-1.36, -0.80]); with the linear probe -5.79 [-7.86, -3.73] (stored -7.99). The learned planner minus the decoded-belief agent (MLP): -0.34 [-0.64, -0.04] (stored -0.40 [-0.70, -0.09]).
+- **C-s.5 at level 1, decoder minus JEPA on the migrated code** (the learned planner's return per training seed, the same episodes): **-0.016 [-0.112, +0.080]**; equivalence holds at alpha = 0.05 for every margin above **0.094** (stored +0.254 [-0.176, +0.685], margin 0.603).
+- **C-u.3, rerun minus stored, Welch 95%.** The learned planner's gap: +0.39 [+0.05, +0.73], flagged. No other quantity is flagged (the decoded-belief agents' gaps +0.34 [-0.02, +0.69] and +2.20 [-0.42, +4.82]; ten probe gains, the smallest p = 0.068). C-u.5 below resolves the flag.
+- **C-s.3, the representation.**
+  - the tiger's side: MLP share 0.005 on random and 0.005 on the agent's histories; the untrained filter 0.048 and 0.022 (stored 0.006, 0.007, 0.046, 0.022).
+  - **agent j's node on the agent's histories: MLP KL 0.031 [0.025, 0.037], share 0.033; the run's untrained filter 0.133, share 0.144; gain -0.102 [-0.110, -0.095]** (stored 0.049, share 0.053; gain -0.083 [-0.104, -0.062]). As in the stored arms, the decoder's latent reads j's node on the agent's own histories and the JEPA latent does not (gain +0.002 [-0.004, +0.008] above). On random histories the gain is -0.151 [-0.160, -0.142] (share 0.054 against 0.371; stored 0.099 against 0.375).
+  - the whole interactive state: MLP share 0.042 (random) and 0.026 (agent) (stored 0.077 and 0.043).
+- **C-s.4, the bounds on the lower bound L** (MLP probe, agent's histories): measured value error 0.23 against a local bound of 2.37 and a global bound of 7.64; measured one-step regret 0.020 against 4.5 (local) and 15.3 (global); 1.7% suboptimal decisions (stored 0.27, 3.13, 9.78; 0.028, 5.8, 19.6; 2.1%). Measured, the decoded-belief agent's return is 0.21 above L(b0).
+- **C-s.6, cost per seed:** training 0.25 h (0.19 to 0.54; the last three seeds ran beside another project's CPU queue), peak process memory 2.49 GB, peak GPU memory allocated 120 MB. The arm took 4 h 9 min of wall clock.
+- C-s.2 is not read here (C-u.2).
+
+## C-u.5 result (the stored level-1 arms analysed by the migrated code on the rerun's episodes; read once per arm 2026-12-09 00:06; POST HOC; `reports/2026-12-02_rust_migration/e1_l1_stored_on_rust_readout.log`; stage k2a_e1_l1_stored_on_rust, twenty stored runs, the stored reports unchanged)
+
+ON THE SAME EPISODES AND AGAINST THE SAME BENCHMARK FILE THE STORED AND THE RERUN NETWORKS ARE NOT DISTINGUISHABLE. THE FLAGS OF C-u.3 AT LEVEL 1 WERE THE EPISODE SET.
+
+- **The learned planner's gap to the reference agent** (17.514 on these episodes), mean [Student-t 95% over ten seeds]:
+
+  | | JEPA | decoder |
+  |---|---|---|
+  | stored Python-code networks, the rerun's episodes | -1.086 [-1.161, -1.010] | -0.968 [-1.236, -0.701] |
+  | rerun on the migrated code | -1.073 [-1.146, -1.000] | -1.089 [-1.177, -1.001] |
+  | stored networks in their stored reports (other episodes, the first benchmark file) | -1.733 [-1.853, -1.613] | -1.479 [-1.813, -1.145] |
+  | rerun minus stored on the same episodes, Welch 95% | +0.01 [-0.08, +0.11], p = 0.79 | -0.12 [-0.39, +0.15], p = 0.35 |
+
+  - Per seed, stored networks. JEPA: -1.28, -1.02, -1.01, -1.04, -1.23, -1.20, -1.01, -1.01, -1.03, -1.05. Decoder: -1.15, -1.25, -1.38, -0.93, -1.10, -1.10, -1.07, -0.96, -0.04, -0.72.
+  - No quantity of `rerun_against_stored.py` is flagged for either arm on the same episodes (decoded-belief agents and every probe gain included).
+- **Reading against what was stated in advance:** the first outcome. The stored networks' gap on these episodes is at the rerun's (-1.09 against -1.07 for JEPA), not at the stored report's -1.73. The 0.66 of C-u.3 is the episode set together with the benchmark file: the same ten stored networks lose 1.73, 3.00 (C-s.2's paired episodes) and 1.09 to the reference agent on three episode sets. An interval over training seeds does not contain that factor, at level 1 as on the canonical Tiger (C-q.9, C-u.4).
+- **The representation on these episodes,** stored networks: agent j's node on the agent's histories has MLP share 0.141 (JEPA; untrained 0.142, gain -0.001 [-0.008, +0.005]) and 0.054 (decoder; untrained 0.145, gain -0.084 [-0.105, -0.063]). These are the stored reports' values (0.140 and 0.053): the probe results do not move with the episode set, the returns do.
+- **Beside the registration** (not among C-u.5's quantities, printed by the same log): decoder minus JEPA on the stored networks and these episodes is +0.117 [-0.145, +0.379], margin 0.330; one decoder run (seed 8) is at -0.04.
+- Cost: the stage took 1 h 58 min for twenty analyses beside another project's CPU queue (about 4 minutes each when the machine is free).
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 

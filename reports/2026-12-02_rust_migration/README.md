@@ -408,4 +408,16 @@ The reruns repeat registered designs on the migrated code, frozen at commit `f89
   - Learned planner minus reference agent -1.07 [-1.15, -1.00] against the stored arm's -1.73 [-1.85, -1.61]. C-u.3 flags the difference (+0.66 [+0.53, +0.79]); the two arms were analysed on other episodes and against two benchmark files, so the control C-u.5 (the stored networks on the rerun's episodes, stage `k2a_e1_l1_stored_on_rust`) is queued.
   - The representation results and the bounds replicate (agent j's node on the agent's own histories: share 0.144 against 0.142 for the untrained filter).
   - Training took 0.20 h per seed (stored 1.30 h) and the arm 3 h 14 min (stored 21.1 h).
+- **Interactive Tiger, level 1, decoder, and the control C-u.5, read 2026-12-09** (`e1_rust_l1_decoder_readout.log`, `e1_l1_stored_on_rust_readout.log`):
+
+  | Learned planner minus reference agent | JEPA | Decoder |
+  |---|---|---|
+  | Rerun on the migrated code | -1.07 [-1.15, -1.00] | -1.09 [-1.18, -1.00] |
+  | Stored Python-code networks, the rerun's episodes | -1.09 [-1.16, -1.01] | -0.97 [-1.24, -0.70] |
+  | Stored Python-code networks, their stored reports | -1.73 [-1.85, -1.61] | -1.48 [-1.81, -1.15] |
+
+  - On the same episodes and benchmark file the two implementations' networks are not distinguishable (Welch p = 0.79 and 0.35), and nothing else is flagged. The flags of C-u.3 at level 1 were the episode set.
+  - Decoder minus JEPA on the migrated code: -0.02 [-0.11, +0.08], equivalence margin 0.094 (stored margin 0.603).
+  - The decoder's latent reads the other agent's node on the agent's own histories (share 0.033 against 0.144 untrained); the JEPA latent does not (0.144 against 0.142). The stored arms said the same.
+  - The decoder arm took 4 h 9 min and the control 1 h 58 min, both beside another project's CPU queue.
 - **Not yet registered:** the BA-POMCP campaigns of C-r on the Rust implementation, and the Wumpus recipe with its references.
