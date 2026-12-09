@@ -391,4 +391,21 @@ The reruns repeat registered designs on the migrated code, frozen at commit `f89
 - **What the smoke caught besides:** `runs/week/e1_arm.sh` still called `itiger_paired_episodes.py`, which phase 5 replaced by `paired_episodes.py`; a level-1 arm would have failed after its sweep.
 - **Registered and queued (2026-12-08):** C-u.1, the canonical Tiger sweeps for the JEPA and the decoder representation (stage `k0_rust_tiger`, running since 09:31); C-u.2, the four arms of E1 (stages `k1` to `k4`); C-u.3, each rerun against the stored sweep of the same design by Welch's interval (`rerun_against_stored.py`). About 18 hours in all, one training process at a time.
   - `tiger_rerun_readout.py` prints the submission ledger's Tiger quantities; on the stored sweeps it reproduces them (gap +0.0165 with half-width 0.0576; equivalence margins 0.0632, 0.0614 and 0.1043).
+- **Canonical Tiger, read 2026-12-08** (C-u.1, C-u.3 and the post hoc control C-u.4; `tiger_rerun_readout.log`, `tiger_stored_on_rust_readout.log`; ten seeds per column, 512 episodes, Student-t 95%):
+
+  | Learned planner minus optimal agent | JEPA | Decoder |
+  |---|---|---|
+  | Rerun on the migrated code | -0.23 [-0.66, +0.19] | -0.11 [-0.25, +0.03] |
+  | Stored Python-code networks, the rerun's episodes | -0.13 [-0.23, -0.03] | -0.10 [-0.21, +0.01] |
+  | Stored Python-code networks, their stored reports | +0.02 [-0.04, +0.07] | -0.00 [-0.08, +0.07] |
+  | Equivalence margin at alpha = 0.05, in the same order | 0.578, 0.208, 0.063 | 0.226, 0.190, 0.061 |
+
+  - The probes replicate. The stage took 4 h 47 min for twenty seeds, without a driver fault.
+  - On the same episodes the rerun's and the stored networks' gaps are not distinguishable (Welch p = 0.59 and 0.89). The stored reports' margin of 0.06 belonged to their episode set: the same networks give 0.21 and 0.19 on the rerun's.
+  - One rerun JEPA run (seed 7) is 1.79 under the optimal agent; no stored network is below -0.46 on these episodes. Its selected checkpoint is collection 15 of 40.
+  - The stored JEPA networks' mean of -0.13 on this set is inside the prediction interval of the five episode sets analysed on the Python code ([-0.16, +0.14]) and near its lower end. One set neither shows nor excludes a loss of about 0.1 in the migrated evaluation play.
+- **Interactive Tiger, level 1, JEPA, read 2026-12-08** (C-u.2 arm 1; `e1_rust_l1_jepa_readout.log`):
+  - Learned planner minus reference agent -1.07 [-1.15, -1.00] against the stored arm's -1.73 [-1.85, -1.61]. C-u.3 flags the difference (+0.66 [+0.53, +0.79]); the two arms were analysed on other episodes and against two benchmark files, so the control C-u.5 (the stored networks on the rerun's episodes, stage `k2a_e1_l1_stored_on_rust`) is queued.
+  - The representation results and the bounds replicate (agent j's node on the agent's own histories: share 0.144 against 0.142 for the untrained filter).
+  - Training took 0.20 h per seed (stored 1.30 h) and the arm 3 h 14 min (stored 21.1 h).
 - **Not yet registered:** the BA-POMCP campaigns of C-r on the Rust implementation, and the Wumpus recipe with its references.

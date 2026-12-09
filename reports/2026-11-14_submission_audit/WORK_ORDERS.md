@@ -430,6 +430,30 @@
 - **A further test I can register if you or the user want it:** every run of both implementations analysed at its last checkpoint instead of `best.pt`, which would show whether the selection rule carries the spread. It needs a small script, no change of `src/`.
 - **E1's arms** run as queued; first read about 18:00 (level 1, JEPA).
 
+**Addendum 2026-12-08 18:15: C-u.4 and the first E1 arm are read. The Tiger equivalence of 0.06 was the stored episode set; the stored networks themselves give 0.21 on the rerun's episodes. Level 1 with JEPA replicates in its representation results and is closer to the reference agent than the stored arm; a control for that difference is queued (C-u.5).**
+- **C-u.4** (PROTOCOL "C-u.4 result"; log `reports/2026-12-02_rust_migration/tiger_stored_on_rust_readout.log`): the twenty stored Python-code Tiger runs, analysed by the migrated code on the rerun's 512 episodes.
+
+  | learned planner minus optimal | JEPA | decoder |
+  |---|---|---|
+  | stored networks on the rerun's episodes | -0.13 [-0.23, -0.03] | -0.10 [-0.21, +0.01] |
+  | rerun (C-u.1) | -0.23 [-0.66, +0.19] | -0.11 [-0.25, +0.03] |
+  | stored networks in their stored reports | +0.02 [-0.04, +0.07] | -0.00 [-0.08, +0.07] |
+  | equivalence margin, in the same order | 0.208, 0.578, 0.063 | 0.190, 0.226, 0.061 |
+
+  - On the same episodes the rerun and the stored networks are not distinguishable in the planner's gap (Welch p = 0.59 and 0.89).
+  - The ledger's `tiger.learned.gap_equivalence_margin` (0.063) holds for the stored episode set only. The same networks on another episode set give 0.21 (JEPA) and 0.19 (decoder), with the JEPA interval excluding zero. C-q.9 had already measured this second factor on the Python code (five episode sets, means +0.03 to -0.09); -0.13 is inside the prediction interval of those five and near its lower end, so a loss of about 0.1 in the migrated evaluation play is neither shown nor excluded by one set.
+  - What remains particular to the rerun is one JEPA run (seed 7, -1.79, `best.pt` from collection 15): no stored network is below -0.46 on these episodes.
+  - The decoded-belief agent with the MLP probe is near -1 on every stored run on these episodes: C-u.3's flag on it was the episode set.
+  - **For the paper:** a claim that holds the episode set needs several analysis seeds on the migrated code (as C-q.9 on the Python code). It is not run yet; tell me if you want it registered.
+- **C-u.2, arm 1** (PROTOCOL "C-u result, level 1 JEPA"; log `reports/2026-12-02_rust_migration/e1_rust_l1_jepa_readout.log`, `runs/sweeps/rust_itiger_l1_jepa/e1_readout.json`; bracket [16.5526, 19.6692]):
+  - Learned planner minus reference agent **-1.073 [-1.146, -1.000]** (stored -1.733 [-1.853, -1.613]); equivalence margin 1.132 (stored 1.830).
+  - C-u.3 flags that difference: +0.66 [+0.53, +0.79]. It is not yet a difference between the implementations: other episodes, another benchmark file, and the stored arm's networks lose 1.73 on one episode set and 3.00 on another.
+  - The representation replicates: agent j's node on the agent's own histories has MLP share 0.144 against 0.142 untrained (gain +0.002 [-0.004, +0.008]; stored -0.001); the tiger's side 0.014; the whole state 0.110.
+  - The bounds replicate (value error 0.43 against a local bound of 6.10; 3.0% suboptimal decisions).
+  - Cost: 0.20 h of training per seed (stored 1.30 h); the arm took 3 h 14 min (stored 21.1 h).
+- **Registered and queued:** C-u.5, the stored level-1 arms (JEPA and decoder) analysed by the migrated code against the rebuilt benchmark file on the rerun's episodes (stage `k2a_e1_l1_stored_on_rust`, after arm 2, about 80 minutes).
+- **Running:** arm 2 (level 1, decoder) since 17:56; arms 3 and 4 follow.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
