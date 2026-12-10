@@ -4,6 +4,8 @@
 # and commit, tell ipomcp-desktop-owner the hours and footprint, then `git mv` it to runs/week/stages.d/m0_rust_wumpus_heldout.sh
 # with the EXPECTED_HOURS line filled in.
 #
+# OUTDATED LAYOUT: written for one analysis set; the user ruled a crossed design on 2026-12-09 (five sets, latest.pt beside
+# best.pt, the exact planner at 50 simulations); rewrite to the C-v draft before registration.
 # PROTOCOL.md C-v: the held-out Wumpus design of C-a/C-o rerun on the migrated code (training seeds 5-14, analysis seed
 # 20261019), with every reference played again on the migrated simulator.
 # - Single read: nothing here prints a return into this stage's own log. Every run writes into its own log file, and

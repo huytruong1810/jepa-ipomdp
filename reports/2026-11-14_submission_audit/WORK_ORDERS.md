@@ -492,6 +492,17 @@
 - **Not done:** C-s.2 (BA-POMCP on the paired episodes) waits for the C-r campaigns on the Rust implementation, which are not registered yet; the Wumpus recipe rerun is not registered yet.
 - **Cost of the whole of E1:** 14 h 34 min of queue time for forty seeds (the stored level-1 JEPA arm alone took 21.1 h); no driver fault.
 
+**Addendum 2026-12-09 22:20: user rulings on a reviewer seat's critique. The venue is ICANN 2027, the Wumpus held-out rerun gets a crossed design, the BA-POMCP rerun is held for tuning, and five checks are ordered.**
+- **The review.** On 2026-12-09 the user started a reviewer seat (session `review-jepa-ipomdp-paper`) to write a critical ICANN 2027 review: `runs/audit/ICANN2027_REVIEW_2026-12-09.md`, untracked, score weak reject with a path to accept. It makes no Overleaf, PROTOCOL, queue or `src/` edits. The manager seat's verdict on each item is in that file's section 8.
+- **User rulings (plan-mode dialog, about 22:10):**
+  1. The target venue is **ICANN 2027** (LNCS), replacing IJCAI 2027.
+  2. **C-v**, the Wumpus held-out rerun (still a draft: `reports/2026-12-02_rust_migration/wumpus_heldout_C-v_DRAFT.md`), uses five crossed analysis sets: 20261019 and four new ones. It cites the crossed interval, adds the exact-belief planner at 50 simulations as an equal-budget row, and reports `latest.pt` beside `best.pt`.
+  3. The **C-r rerun on the Rust implementation is held**. A development sweep of the UCB constant and the budget comes first, with a true-model POMCP row, and then the campaign is re-registered.
+  4. **Ordered:** the Tiger untrained-filter probe control; the Tiger regret-sum estimator of the policy loss, sum of gamma^t (V*(b_t) - Q*(b_t, a_t)) along exact beliefs; every Tiger run of both implementations at `latest.pt`; the Wumpus grab-reward and terminal-value checks, with the count of pruned terminal branches at fatal steps and a delta = 0 control (development seeds); and the no-ToM level-0 reference on the I-Tiger folds.
+- **Correction to C-r (PROTOCOL, line 604, a dated note).** BA-POMCP's UCB constant is horizon x (max R - min R) = 2200 on Tiger, in both implementations, not the "20" printed there. As the true-model diagnostics show, the competitor's search as configured is weak; any paper text that says "ours ahead of every BA-POMCP arm" waits for the re-registered campaign.
+- **For the paper (the audit seat's or the user's call):** no Tiger, I-Tiger or Wumpus number should be moved into the paper until C-u's open questions and C-v are settled. The reviewer's text items (M1, M6, M7d, minor) are listed in its file.
+
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
