@@ -1,0 +1,103 @@
+#!/bin/bash
+# DRAFT, 2026-12-09. NOT A STAGE YET: it lives outside runs/week/stages.d/ and does not end in .sh, so the queue cannot
+# start it. To launch: register C-v in PROTOCOL.md (draft reports/2026-12-02_rust_migration/wumpus_heldout_C-v_DRAFT.md)
+# and commit, tell ipomcp-desktop-owner the hours and footprint, then `git mv` it to runs/week/stages.d/m0_rust_wumpus_heldout.sh
+# with the EXPECTED_HOURS line filled in.
+#
+# PROTOCOL.md C-v: the held-out Wumpus design of C-a/C-o rerun on the migrated code (training seeds 5-14, analysis seed
+# 20261019), with every reference played again on the migrated simulator.
+# - Single read: nothing here prints a return into this stage's own log. Every run writes into its own log file, and
+#   C-v is read ONCE, by reports/2026-12-02_rust_migration/wumpus_rerun_readout.py, after every part has finished. To
+#   diagnose a failure, read $O/failure.err and the traceback at the end of the failing step's log only (not
+#   $O/recipe_sweep.log, not runs/week/sweep_retry_last.err: main.py's progress bar prints training evaluations).
+# - The code state is the reruns' (runs/week/rerun_guard.sh's commit and extension); rerun_guard() itself demands
+#   asynchronous launches, so the checks are inline, as in stage l0. Blocking launches: a seed is not interrupted and
+#   one driver fault restarts it.
+# - Needs the development stages l0 and l1 to have passed (the end-to-end checks of every tool used here).
+# TIMEOUT_HOURS=72
+# EXPECTED_HOURS=__
+cd /home/andyj1810/projects/jepa_ipomdp || exit 1
+set -o pipefail
+source runs/week/sweep_retry.sh
+source runs/week/rerun_guard.sh
+P=reports/2026-10-19_eval_protocol/PROTOCOL.md
+grep -q '^- \*\*C-v (' $P || { echo "C-v is not registered in PROTOCOL.md: not started"; exit 1; }
+git diff --quiet HEAD -- $P || { echo "PROTOCOL.md has uncommitted changes: commit the registration first"; exit 1; }
+for s in l0_rust_wumpus_dev l1_rust_wumpus_dev_refs; do
+  [ -e runs/week/done/$s ] || { echo "stage $s has not passed: not started"; exit 1; }
+done
+git diff --quiet $RERUN_COMMIT -- src conf rust main.py sweep.py analyze.py pyproject.toml uv.lock \
+  || { echo "the code state differs from $RERUN_COMMIT: not started"; exit 1; }
+[ -z "$(git status --porcelain -- src conf rust)" ] || { echo "untracked or changed files under src, conf or rust: not started"; exit 1; }
+[ "$(sha256sum src/ipomdp/_core.abi3.so | cut -c1-16)" = "$RERUN_EXTENSION" ] || { echo "the built extension is not $RERUN_EXTENSION: not started"; exit 1; }
+export CUDA_LAUNCH_BLOCKING=1
+taskset -cp 0-1 $$ > /dev/null
+O=runs/wumpus/rust_heldout
+mkdir -p $O
+echo "commit $(git log -1 --format=%H); code state $RERUN_COMMIT, extension $RERUN_EXTENSION, CPUs $(taskset -cp $$ | sed 's/.*: //'), CUDA_LAUNCH_BLOCKING=$CUDA_LAUNCH_BLOCKING"
+
+# The frozen recipe (PROTOCOL.md, "Frozen choices"; runs/sweeps/wumpus_retrain_heldout/sweep.json holds the same list).
+RECIPE="env=wumpus model.representation=decoder model.observation_horizon=5 training.updates_per_collection=64 training.total_episodes=6400 training.store_eval_episodes=true agent.epsilon=0.25 agent.epsilon_min=0.1 model.value_estimator=double training.retrain_every=50 training.retrain_updates=6400"
+SEEDS="5 6 7 8 9 10 11 12 13 14"
+SWEEP=rust_wumpus_heldout
+EXACT=runs/references/wumpus_exact_planner_rust/seed20261019/games.npz
+PLAY=reports/2026-10-02_wumpus_diagnostics/exact_model_play.py
+
+( while sleep 30; do
+    ps -eo rss=,args= | awk -v t="$(date '+%F %T')" '/[.]venv\/bin\/python/ { printf "%s %d MB %s\n", t, $1 / 1024, $3 }'
+  done >> $O/rss.log ) &
+SAMPLER=$!
+trap 'kill $SAMPLER 2>/dev/null' EXIT
+
+# 1. The exact-belief planner on the analysis seed (CPU, two Rayon threads on CPUs 0-1; it prints progress only).
+if [ ! -e $O/exact_planner.done ]; then
+  gate
+  start=$(date +%s)
+  CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 RAYON_NUM_THREADS=2 nice -n 19 .venv/bin/python \
+    reports/2026-10-19_eval_protocol/exact_planner_play.py 20261019 > $O/exact_planner.log 2>&1 \
+    || { echo "the exact planner's play failed: read the last lines of $O/exact_planner.log"; exit 1; }
+  echo "exact planner: $(( $(date +%s) - start )) s" >> $O/cost.log
+  touch $O/exact_planner.done
+fi
+
+# 2. The recipe on training seeds 5-14, one seed at a time (sweep_retry checks the gate between seeds).
+if [ ! -e $O/recipe.done ]; then
+  prefix=""
+  for seed in $SEEDS; do
+    prefix=${prefix:+$prefix,}$seed
+    [ -e runs/sweeps/$SWEEP/seed$seed/analysis_heldout/report.json ] && continue
+    echo "seed $seed start $(date '+%F %T')" >> $O/cost.log
+    sweep_retry $SWEEP --seeds $prefix --analysis-seed 20261019 --analysis-output analysis_heldout \
+      --exact-planner-games $EXACT $RECIPE >> $O/recipe_sweep.log 2>&1 \
+      || { failure_excerpt $O/failure.err; echo "the recipe sweep failed at seed $seed: read $O/failure.err only"; exit 1; }
+    [ -e runs/sweeps/$SWEEP/seed$seed/analysis_heldout/report.json ] || { echo "seed $seed has no held-out report"; exit 1; }
+    echo "seed $seed end $(date '+%F %T'); training seconds $(cut -d' ' -f1 runs/sweeps/$SWEEP/seed$seed/TRAINED)" >> $O/cost.log
+  done
+  touch $O/recipe.done
+fi
+
+step() {  # step <marker> <label> <command...>: a GPU step through the queue's gstep, one log per step
+  local name=$1 marker=$O/$1.done label=$2; shift 2
+  [ -e $marker ] && return 0
+  local start=$(date +%s)
+  OMP_NUM_THREADS=2 gstep "m0 $label" $O/$name.log "$@" || { echo "step $label failed: read the last lines of $O/$name.log"; exit 1; }
+  echo "$label: $(( $(date +%s) - start )) s" >> $O/cost.log
+  touch $marker
+}
+
+# 3. The constant predictors of the probes on the analysis seed's random histories (checked against all ten reports).
+step constants "median constant" .venv/bin/python reports/2026-12-02_rust_migration/wumpus_median_constant.py \
+  20261019 analysis_heldout $O/median_constant.json $(for s in $SEEDS; do echo runs/sweeps/$SWEEP/seed$s; done)
+
+# 4. The model-free baseline at its defaults (the script skips a finished training and prints no return).
+for seed in $SEEDS; do
+  step baseline_seed$seed "baseline seed $seed" .venv/bin/python reports/2026-10-19_eval_protocol/recurrent_dqn_baseline.py \
+    r2d2_rust_heldout $seed --analysis-seed 20261019 --output analysis_heldout
+done
+
+# 5. EPR: first the learned replay of seed 5, which must reproduce its report.json, then EPR on every seed.
+step learned_seed5 "learned replay seed 5" .venv/bin/python $PLAY runs/sweeps/$SWEEP/seed5 learned --heldout
+for seed in $SEEDS; do
+  step epr_seed$seed "EPR seed $seed" .venv/bin/python $PLAY runs/sweeps/$SWEEP/seed$seed EPR --heldout
+done
+echo "C-v runs complete $(date '+%F %T'). Read once: reports/2026-12-02_rust_migration/wumpus_rerun_readout.py"

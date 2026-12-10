@@ -1,0 +1,28 @@
+# DRAFT of PROTOCOL.md C-v (not a registration)
+
+This file is a draft. The registration is the item that is pasted into `reports/2026-10-19_eval_protocol/PROTOCOL.md` after C-u and committed, once the development stages `l0_rust_wumpus_dev` and `l1_rust_wumpus_dev_refs` have run and their costs are filled in below. The held-out stage greps PROTOCOL.md for `^- \*\*C-v (`, so this draft cannot start it. Delete the file in the commit that registers C-v.
+
+Open before registering:
+- [ ] the cost line, from `runs/wumpus/rust_dev/cost.log` and `runs/wumpus/rust_dev_refs/cost.log`;
+- [ ] l1's pairing check passed (the CPU-played exact planner pairs with the GPU-analysed sweep); if it fails, the exact planner's games are played on the GPU device or the item says how they are paired;
+- [ ] `wumpus_rerun_readout.py --check` passes on the stored C-o design (CPU, after ipomcp's PAUSE);
+- [ ] l1's EPR smoke passed (the hybrid with no exact parts equals the stock planner on the Rust tree) and the learned replay reproduced seed 0's report.json.
+
+---
+
+- **C-v (the held-out Wumpus results rerun on the migrated code; registered 2026-12-__, before any run on a held-out training seed or on analysis seed 20261019 with the migrated code).** C-u reran the Tiger and Interactive Tiger headline results; this item reruns the held-out Wumpus design of C-a and C-o (the frozen recipe of "Frozen choices" on training seeds 5-14, analysis seed 20261019, 512 games per agent, `best.pt`, output `analysis_heldout/`) with every reference played again on the migrated simulator. The recipe, the references, the analysis and the rules of C-o are not changed; what differs is named below.
+  - **Code state, frozen** as for C-u: `src/`, `conf/`, `rust/`, `main.py`, `sweep.py`, `analyze.py`, `pyproject.toml` and `uv.lock` as at `f89acab`, with the extension `b0aab374f24cb0f0...`. **Kernel launches are blocking** (`CUDA_LAUNCH_BLOCKING=1`): a Wumpus seed is about __ h and is not interrupted, blocking costs 16% (README phase 6), and one driver fault restarts the seed. The bits do not depend on the launch setting (`gpu_checks.log`). Every driver-fault rerun is listed with the result.
+  - **What differs from C-o:** the migrated simulator draws its layouts from keyed streams (domain/wumpus.py, header 4), so analysis seed 20261019 gives other games than the stored ones; the tree search draws from keyed streams; the exact-belief planner is the Rust planner in the frozen configuration (`exact_planner_play.py`, checked against the torch planner on development games, `exact_planner_dev_check.log`); the heuristic is the Rust agent (differs from the Python one only at exact danger ties, phase 5). The C-o guard (the first five collections of seed 5 equal the stored run) cannot hold by design and is not run; the development stages l0 and l1 take its place as the end-to-end check.
+  - **Runs** (stage `m0_rust_wumpus_heldout`; nothing prints a return into the stage log):
+    1. the exact-belief planner on analysis seed 20261019 (`runs/references/wumpus_exact_planner_rust/seed20261019/games.npz`, CPU);
+    2. the recipe on training seeds 5-14, sweep `runs/sweeps/rust_wumpus_heldout`, with `--analysis-seed 20261019 --analysis-output analysis_heldout --exact-planner-games` the file of run 1; random and the heuristic are played inside every analysis;
+    3. the model-free baseline at its defaults on training seeds 5-14 (`runs/baselines/r2d2_rust_heldout/seed{5..14}`);
+    4. EPR on the recipe's seeds 5-14 (`exact_model_play.py <run> EPR --heldout`), after a learned replay of seed 5 that must reproduce its report.json;
+    5. the constant predictors of the probes on the analysis seed's random histories (`wumpus_median_constant.py`, `runs/wumpus/rust_heldout/median_constant.json`).
+  - **Quantities C-v.1 to C-v.4** are C-o.1 to C-o.4 on the ten rerun seeds, with the same statistics (Student-t 95% on the per-seed means to cite; hierarchical and crossed bootstrap beside it, labelled), and the references' returns on the new games (random, heuristic, exact-belief planner).
+  - **C-v.5, rerun against stored (C-u.3's statistic, stated in advance):** for every per-seed quantity of C-v.1 to C-v.4 (the gaps, the rates, the probes), the difference of the rerun's and C-o's means over seeds 5-14 with Welch's 95% interval and p-value. Gaps and not returns are compared, because the games differ. No pass rule and no correction for multiplicity; an interval that excludes zero is reported as a discrepancy and looked into before the rerun's number is used.
+  - **Predictions, stated before the run:** C-o.3's (EPR minus the learned planner is positive on at least 8 of the 10 seeds, and its Student-t interval excludes zero). No threshold for the others; they are reported either way.
+  - **One read.** Read once, after every run of every seed has finished, by `reports/2026-12-02_rust_migration/wumpus_rerun_readout.py` (CPU; its `--check` reproduces every value of C-o's readout from the stored files before the registration). On a failure only `runs/wumpus/rust_heldout/failure.err`, the last lines of the failed step's log and `queue.log` are read.
+  - **Cost:** the recipe __ h per seed (l0: __ and __ h, peak host memory __ GB); the baseline __ min per seed; EPR __ min per seed; the exact planner __ min on two threads; about __ h in all, one GPU process pinned to CPUs 0-1.
+  - **Not part of C-v:** the ablation arms of the held-out table (C-e, C-h and the others stay records of the Python code); the remedies of C-a to C-n.
+  - **Afterwards:** a log beside the readout, the result here, a WORK_ORDERS addendum for the audit session (which decides what the paper cites), README phase 7.
