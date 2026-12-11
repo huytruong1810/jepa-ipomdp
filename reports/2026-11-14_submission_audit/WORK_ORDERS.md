@@ -532,6 +532,13 @@
 - **C-u.1's JEPA seed 7** is -1.79 at `best.pt` (collection 15) and -0.03 at its last checkpoint, inside the other seeds' spread (-0.33 to +0.02). By the registered reading its loss at `best.pt` is a selection effect. C-u.4 could narrow that run only to "training or selection".
 - **No change between the checkpoints:** the decoded-belief agents' gaps do not differ between the two. The probes are as good or slightly better at the last checkpoint (descriptive).
 
+**Addendum 2026-12-11 13:55: the tuned BA-POMCP arms are registered as C-y (PROTOCOL, after C-x), before any run of C-x.** Nothing has been read.
+- **Grid:** the UCB constant c from the published 2200 down to 2.2 in half-decades, crossed with N in {50, 10^3, 10^4}: 21 settings per domain.
+- **Development:** three runs per setting on streams disjoint from C-x's, then 64 episodes of a development seed (never seed 11). The highest development mean wins.
+- **Two arms per domain:** the best overall, and the best at our budget N = 50.
+- **Reading:** the advantage reading rests on BA-POMCP minus ours (Welch) alone. If it contains zero, we claim no advantage over a tuned BA-POMCP.
+- **When:** after C-v, which ends the code freeze the required exploration argument needs. Cost: about 26 CPU-hours of development and at most 20 for the arms. The cores are to be agreed with the ipomcp project.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 

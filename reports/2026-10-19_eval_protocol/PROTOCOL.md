@@ -296,6 +296,56 @@ Every Wumpus screen, threshold and design choice up to 2026-10-18 was read on tr
     - the migration's in-distribution checks and its smoke of 100 decisions per arm from b0, which printed timings only;
     - every number of C-u.1 and C-u.2.
   - **Cost** (the migration's smoke): about 4 CPU-hours for the campaign (Tiger 0.0 to 0.4 CPU-hours per arm, Interactive Tiger 1.5 to 1.6), and about a minute per Tiger seed for the paired episodes.
+- **C-y (the tuned arms of BA-POMCP beside C-x's published arm; registered 2026-12-11, before any run of C-x on the migrated code and before any run of the tuned arms).**
+  - **Why:**
+    - C-r's post hoc diagnostics put BA-POMCP's deficit in the search, not the learning. With the true model at point-mass confidence it still loses 6.2 per Tiger episode, because the published UCB constant c = H (max R - min R) = 2200 explores almost uniformly (C-r result, Tiger; `src/ipomdp/baselines/ba_pomcp.py`, section 4b).
+    - At our planner's budget (N = 50) the published arm lost 41 per episode (C-r's matched arm), with a constant set for budgets in the thousands.
+    - A reader will ask whether a tuned BA-POMCP closes either gap. The published arms (C-x) stay the faithful baseline, and these arms stand beside them (the internal review's item A7; ruling of 2026-12-11).
+  - **What is tuned:** the UCB constant c and the number of simulations per decision N, nothing else. Every other setting is C-x's main arm on each domain:
+    - the paper's prior on Tiger; on the Interactive Tiger, T uninformed and i's own O oriented;
+    - EXPECTED_MDP rollouts;
+    - 1000 particles updated by rejection sampling;
+    - planning horizon 20, capped by the steps left;
+    - the learning period of 200 episodes on the run's own stream.
+    - The Interactive Tiger's known_t arm is an upper reference, not the competitor: it keeps the published constant and has no tuned twin.
+  - **Grid:** c = 2200 x 10^(-k/2) for k = 0, ..., 6 (2200, 696, 220, 69.6, 22, 6.96 and 2.2), crossed with N in {50, 10^3, 10^4}.
+    - The c values run in half-decades from the published value down to a thousandth of it. Both domains use the same values: their rewards (-1, -100, +10, i's own action on the Interactive Tiger) give the same published constant.
+    - That is 21 settings per domain, 42 in all.
+    - N = 50 is our planner's budget and N = 10^4 is 200 times it. N = 10^5 is not tried: its development alone would take about 46 CPU-hours on Tiger and 190 on the Interactive Tiger.
+  - **Development (choosing the settings):**
+    - **Runs:** for each domain and setting, three development runs on streams outside the registered ten: runs 10, 11 and 12, with learning simulator streams 110-112 and agent streams 210-212, numbered as in `ba_pomcp_baseline.py` section 5.
+    - **Episodes:** each run has the full learning period, then 64 episodes of development simulator seed 12 (never seed 11), played from copies of the post-learning posterior reseeded as published.
+    - **Score:** a setting's development mean return, the mean over the three runs of each run's mean over its 64 episodes. The return is the arm's own quantity on both domains (the Interactive Tiger has no exact Q*, so A2's regret sum is not used here).
+    - **Two choices per domain, by the same rule** (the highest development mean; an exact tie goes to the smaller N, then to the larger c):
+      - **tuned:** the best of the 21 settings;
+      - **tuned matched:** the best of the seven settings at N = 50.
+      - If the tuned setting has N = 50, the two coincide and one set of runs serves both.
+    - **Logging:** the choices go into the change log before the first run of a tuned arm. The development table (all 42 settings, each a mean with Student-t 95% over its three runs) is reported beside the result, with the number of settings tried.
+  - **The tuned arms:** ten runs per arm at the chosen setting.
+    - They use the registered runs' streams (r = 0-9, those of every C-x arm), so the tuned and published arms learn on the same episodes.
+    - They are evaluated on the 256 paired episodes of simulator seed 11, as in C-x.
+    - The development runs and episodes share no stream with these, so the chosen settings' estimates carry no selection bias.
+  - **Quantities:**
+    - C-x's quantities for each tuned arm: the paired gap to the optimal agent (Tiger) or to the reference agent (Interactive Tiger), with Student-t 95% over the runs and the per-run values; the Interactive Tiger arm's mean return against [L, U]; the learning curves; BA-POMCP minus ours by Welch's test, on Tiger for both C-u.1 sweeps; and C-s.2 at level 1 for both C-u.2 arms.
+    - Beside them, **tuned minus published**, paired per run (the same learning and evaluation episodes) with Student-t 95% over the ten runs: the tuned arm against C-x's main arm, and the tuned matched arm against C-x's matched arm on Tiger. The Interactive Tiger has no published arm at N = 50, so its tuned matched arm is compared with ours only.
+  - **Predictions and readings, stated before any run:**
+    - Tuning is expected to help on Tiger, where C-r located the loss in the search's exploration, and most at N = 50.
+    - **The advantage reading rests on BA-POMCP minus ours (Welch) alone.**
+      - Tuned arm: if the interval contains zero, we claim no advantage over a tuned BA-POMCP. If it lies below zero, our advantage holds against a tuned competitor at the chosen budget (up to 200 times ours).
+      - Tuned matched arm: the same reading at equal budget.
+    - The gap to the optimal agent, or to the reference agent, describes the arms and carries no reading.
+    - The Interactive Tiger has the same readings. There BA-POMCP learns a 26-state transition model from an uninformed prior, so tuning the search may help less.
+  - **Code state:**
+    - The reruns' frozen code holds until C-v is done, so nothing of these arms runs before then.
+    - One change follows C-v: the agent takes a required exploration argument (`rust/ipomdp-core/src/ba_pomcp.rs`, the binding, `src/ipomdp/baselines/ba_pomcp.py`), with no default. The published arms pass H (max R - min R) explicitly.
+    - Check before the first tuning run: one learning job of C-x's main arm on each domain, rebuilt on the changed code at the published constant, must reproduce C-x's file bit for bit.
+    - `ba_pomcp_baseline.py` gains the development command and the tuned arms; its C-x arms are unchanged.
+  - **Rules:** no pass rule; each readout runs once; Student-t 95% over the runs.
+  - **Seen before this registration:** every number of C-r and of its post hoc diagnostics, and the migration's smoke timings. No number of C-x: none of its runs had started.
+  - **Cost** (from the migration smoke's seconds per decision: Tiger up to 0.003 and the Interactive Tiger 0.013 at N = 10^3, proportional to N):
+    - development about 26 CPU-hours (Tiger 0.5 at N = 10^3 and 4.6 at 10^4; the Interactive Tiger 1.9 and 19.3; N = 50 adds under 0.2);
+    - the tuned arms at most about 20 (Tiger 3.8 and the Interactive Tiger 15.8 at N = 10^4; the tuned matched arms under 0.1).
+    - It runs one worker per core on the cores the ipomcp project can spare (asked with these sizes first), or in about two days on CPUs 0-1 alone.
 
 ## Confirmatory results (read once, 2026-10-20 22:20)
 Recipe: whole-buffer retrain + double value, training seeds 5-9, analysis seed 20261019, 512 games each (`runs/sweeps/wumpus_retrain_heldout/aggregate_analysis_heldout.json`, log `runs/wumpus/heldout_confirmatory_readout.log`). Intervals are hierarchical-bootstrap 95% (seeds, then games); gaps are per-game paired.
@@ -935,6 +985,7 @@ Any change after the first held-out read is logged here with its date and reason
 - Addition (2026-12-11): C-w registers five checks of results already read (a probe control, a regret-sum estimator and the last checkpoint on the canonical Tiger, the learned value at the Wumpus gold on development seeds, two references without a model of the other agent on the Interactive Tiger folds, with the learned planner's decisions set against them), before any of them ran on its data. They add rows beside C-q.1, C-u.1, C-u.2 and C-u.4 and change no number of those items. C-x registers the BA-POMCP campaign of C-r on the migrated code with its published settings, before any run of it there; C-r stays as read, and its annotation of 2026-12-11 now records that the hold of 2026-12-09 was lifted that day (wording only).
 - Addition (2026-12-11, before A2's second job): C-w's scope rule for A2 is applied. Its first registered job, `rust_tiger_jepa` seed 0 on set 12345 at the full size, took 268 s on one thread (the probe fit and one set, beside one GPU process on the same two CPUs), under 10 minutes, so A2 covers both sweeps; its readout is `readout --sweeps rust_tiger_jepa,rust_tiger_decoder`. The job's built-in checks passed (the backup check to 1.4e-14 at 1,027 beliefs).
 - Addition (2026-12-11): C-v registers the held-out Wumpus rerun on the migrated code, crossed over five analysis sets (20261019 and four new ones) with the last checkpoint beside `best.pt`, before any run on a held-out training seed or a held-out analysis set with the migrated code. The development stages l1 and l2 ran every new tool end to end first (development seeds and sets only); C-v's cost line holds their times.
+- Addition (2026-12-11): C-y registers the tuned arms of BA-POMCP beside C-x's published arms, before any run of C-x on the migrated code. The constant and the budget are chosen on a grid with development runs and a development episode set, within the outline C-x fixed. N = 50, our planner's budget, is in the grid, with a tuned arm at that budget (the internal review's comment of 2026-12-11).
 
 ## Deviations and post hoc analyses (submission audit, 2026-11-14)
 Found by the audit in `reports/2026-11-14_submission_audit/` (`AUDIT_LOG.md`; every number below is recomputed from the per-game files by `ledger.py`, table in `statistics.md`). Nothing above this section was edited.
