@@ -57,8 +57,10 @@ for sweep in rust_itiger_l1_jepa rust_itiger_l1_decoder; do
 done
 PY=.venv/bin/python
 wait_turn() {   # one jepa CPU job at a time: wait while the C-w runner lives
+  # Anchored: the runner's command line is exactly this; an unanchored pattern also matches any shell whose own
+  # command line merely contains the text (a watcher that runs pgrep with it, for one), and would wait on that.
   local said=0
-  while pgrep -f "bash runs/week/cw_cpu_checks.sh" > /dev/null; do
+  while pgrep -f "^bash runs/week/cw_cpu_checks\.sh$" > /dev/null; do
     [ $said = 0 ] && { say "waiting for the C-w runner to end"; said=1; }
     sleep 60
   done
