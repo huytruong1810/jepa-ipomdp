@@ -462,7 +462,7 @@ The reruns repeat registered designs on the migrated code, frozen at commit `f89
     - failure excerpts drop every decimal number;
     - each stage refuses to start unless its scripts are committed and unchanged.
   - **Stages:**
-    - `l2_rust_wumpus_dev_tools` runs every new tool end to end on development data before C-v is registered: the returns check, the last checkpoint equal to `best.pt` where both are collection 100, a second set with its pairings, and N = 50 and its pairing.
-    - `m0_rust_wumpus_heldout` (exact planner on five sets, then training and the set-1 analysis of seeds 5-14, about 40 GPU-hours) and `m1_rust_wumpus_heldout_plays` (everything else, about 48) are drafts until C-v is registered.
+    - `l2_rust_wumpus_dev_tools` runs every new tool end to end on development data before C-v is registered: the returns check, the last checkpoint equal to `best.pt` where both are collection 100, a second set with its pairings, and N = 50 and its pairing. l1 passed its pairing check and l2 passed all of these on 2026-12-11 (l2 in 20 minutes).
+    - `m0_rust_wumpus_heldout` (exact planner on five sets, then training and the set-1 analysis of seeds 5-14, about 40 GPU-hours) and `m1_rust_wumpus_heldout_plays` (everything else, about 43) run since C-v's registration (2026-12-11, after l1 and l2 passed), behind C-w's GPU checks.
     - `l3_tiger_latest` and `l4_wumpus_value_checks` are C-w's GPU checks.
   - **BA-POMCP:** the UCB constant is fixed in the compiled core as H (max R - min R) = 2200 (`ba_pomcp.rs`). The tuned arm therefore waits for a code change after C-v; the published arm can rerun on the frozen code.

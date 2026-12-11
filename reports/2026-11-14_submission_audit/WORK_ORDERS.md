@@ -519,6 +519,10 @@
   - The published arm is registered as **C-x** (PROTOCOL, after C-w): C-r word for word on the Rust core, with C-s.2 at level 1 and the Tiger comparisons against C-u's rerun agents. It can run during C-v: about 4 CPU-hours, on the CPUs jepa already uses.
   - The tuned arm is registered on its own before its first tuning run, after C-v. Its outline is fixed in C-x so that reading the published arm first cannot steer it.
 
+**Addendum 2026-12-11 12:20: C-v is registered (PROTOCOL, between C-u and C-w) and queued; C-w's checks are running.** Nothing has been read, and no paper number moves.
+- **C-v**, the held-out Wumpus rerun on the migrated code, crossed over five analysis sets, was registered after the development stages passed. l1 passed its pairing check: the heuristic's rows, now played on the GPU, equal the analysed sweep's. l2 ran every new tool end to end on development data. Its cost line holds their times: about 83 GPU-hours, 40 in m0 (training and the set-1 analyses) and 43 in m1 (every other play, 34 of them EPR). The earlier estimate of 88 counted the sweep's whole per-seed overhead for each last-checkpoint analysis, which takes about 5 minutes. m0 and m1 run behind C-w's GPU checks A3 and A4.
+- **C-w:** the readout's check against the stored C-o design passed (all 46 values), and so did the rehearsals of A1, A2 and A8. A2's first registered job took 268 s, so A2 covers both sweeps (logged in the change log). A8's references passed both built-in checks on their first full run. The CPU checks run one at a time (about 10 to 14 CPU-hours); each readout runs once, after all its runs.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
