@@ -546,6 +546,12 @@
 - **delta = 0 changes no detectable return** (+7.9 [-2.8, +18.6] and +7.3 [-11.1, +25.7] per game), as predicted, so the review's withdrawal of M7c stands.
 - **Idle GRABs** are 30% to 45% of the actions in the unfinished games.
 
+**Addendum 2026-12-11 13:35: C-w's A8 is read (PROTOCOL "C-w result, A8"). On the Interactive Tiger, the learned planners decide like a growl counter that ignores agent j.**
+- **The registered prediction holds in all four arms.** D is the set of steps where the j-modelling reference agent and the best growl counter (t2.restart_from_growl, which uses the creaks and holds nothing about j) would act differently. There the planners take the counter's action at 99.7% and 98.5% of D (JEPA, levels 1 and 2) and at 94.1% and 79.8% (decoder). Over all steps, the JEPA planners' actions equal the counter's at 99.95% and 99.84%.
+- **Their returns sit just below the counter's** (-0.07 to -0.24 per episode, all four intervals below zero). Their loss to the reference agent (1.07 to 1.64) is therefore the counter's, the price of not modelling j. The folds do reward modelling j: the optimum exceeds the counter by at least 1.20 (level 1) and 1.04 (level 2).
+- **The decoder arms are the partial exception.** They take the reference agent's action at 5.9% and 20.2% of D. At level 2, the reference agent's rule applied to the decoder's decoded belief beats the counter by 0.68 [0.47, 0.90], while that arm's planner does not.
+- **For the paper (the audit session decides the wording):** the learned agent does not act on a model of the other agent; it learns the best counting policy. The decoder's latent carries j's node (C-s.3), but its planner mostly does not use it. This bears on how contribution (2) is stated.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 

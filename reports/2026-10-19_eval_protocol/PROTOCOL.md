@@ -1007,6 +1007,51 @@ The two numbers of each pair are seeds 0 and 1. V is the double value, the mean 
   - **No change in the return is detected, as expected.** Individual games do change (155 and 208 of them, at their first changed decision on average at steps 19.5 and 19.0), because one changed decision changes the rest of a game.
 - **Cost:** 789 s on the GPU for both seeds (one process, at most 2.25 GB of host memory); the stage took 13 minutes.
 
+## C-w result, A8: two references that do not model agent j on the Interactive Tiger (read once 2026-12-11 13:26; `reports/2026-12-10_review_checks/itiger_no_tom_reference.log`; references and decisions at commit 2c7934b on code state f89acab, CPU; C-u.2's four arms, forty runs): THE PREDICTION HOLDS IN ALL FOUR ARMS; THE JEPA PLANNERS PLAY THE GROWL COUNTER'S POLICY
+
+The node-blind reference is the same counter at both levels: t2.restart_from_growl (the first maximum; t2.one_step_back has the same value). Brackets come from `runs/benchmarks/rust/itiger_level<l>.pt`.
+
+- **Exact values in the folds:**
+  - **Level 1** (26 states, bracket [16.5526, 19.6692]):
+    - the level-0 controller (17 nodes; 8.2378 on its own level-0 problem, bracket [8.2380, 8.2879]) is worth 12.1299, so the optimum exceeds it by [4.4226, 7.5393];
+    - the counter is worth 15.3567, so the optimum exceeds it by [1.1959, 4.3125].
+  - **Level 2** (14 states, bracket [13.2627, 14.2574]):
+    - the level-0 controller is worth 5.5338, an excess of [7.7289, 8.7236];
+    - the counter is worth 12.2262, an excess of [1.0365, 2.0312].
+  - The counter is the better reference at both levels, so its interval is the tighter upper estimate of what modelling j is worth.
+- **Checks passed:** the reference agent reproduces C-u.2's returns to 1e-9 at both levels (17.514 and 14.646 on C-u.2's 512 episodes). The count tracker replays the counter's 512 episodes bit for bit. No tolerance rule was needed.
+- **Returns on C-u.2's episodes** (paired; Student-t 95% over the ten runs; the references' "+-" is the s.e. over episodes):
+  - **References:** the reference agent minus the counter is 0.999 +- 0.760 at level 1 and 1.398 +- 0.855 at level 2; minus the level-0 controller, 3.383 +- 1.048 and 5.830 +- 1.088.
+  - **The learned planner minus the counter is below zero in all four arms:**
+
+    | Arm | Level 1 | Level 2 |
+    |---|---|---|
+    | JEPA | -0.074 [-0.147, -0.001] | -0.166 [-0.307, -0.025] |
+    | decoder | -0.090 [-0.178, -0.002] | -0.239 [-0.438, -0.039] |
+
+  - **The learned planner minus the level-0 controller:** JEPA 2.310 [2.237, 2.383] and 4.266 [4.125, 4.407]; decoder 2.294 [2.206, 2.381] and 4.193 [3.993, 4.393].
+  - **The decoded-belief agent (MLP probe) minus the counter:** JEPA -0.820 [-1.490, -0.150] and -0.591 [-1.296, +0.114]; decoder +0.252 [-0.007, +0.511] and **+0.681 [+0.466, +0.897]**.
+- **Decisions.** D, the steps at which the reference agent and the counter would act differently, is 3.33% of the steps at level 1 and 5.81% to 5.94% at level 2 (the first 128 episodes, on each planner's own histories).
+
+  | Arm | Counter's share of D | Reference agent's share of D | Difference (points) | Prediction | Same action as the counter, all steps |
+  |---|---|---|---|---|---|
+  | level 1, JEPA | 99.7 [99.1, 100.4]% | 0.3 [-0.4, 0.9]% | 99.4 [98.2, 100.7] | **HOLDS** | 99.95% |
+  | level 1, decoder | 94.1 [91.2, 97.0]% | 5.9 [3.0, 8.8]% | 88.3 [82.5, 94.0] | **HOLDS** | 99.57% |
+  | level 2, JEPA | 98.5 [97.2, 99.8]% | 1.5 [0.2, 2.8]% | 97.1 [94.5, 99.7] | **HOLDS** | 99.84% |
+  | level 2, decoder | 79.8 [67.5, 92.1]% | 20.2 [7.9, 32.5]% | 59.6 [35.0, 84.2] | **HOLDS** | 98.21% |
+
+  - The planner never takes a third action at a step of D.
+  - Per run, the level-1 JEPA arm takes the counter's action at every step of D in nine of ten runs (97.2% in the tenth). The level-2 decoder arm ranges from 60.4% to 100%.
+- **Readings, as registered:**
+  - **The prediction holds in all four arms.** Each arm's agent plays more like a policy that ignores j than like the reference agent, whatever its latent carries (in the decoder arms the probes read j's node from it; C-s.3).
+  - **The JEPA arms ignore j in their decisions.** Their counter's shares, 99.7% and 98.5%, are near 100%, and over all steps their actions equal t2.restart_from_growl's at 99.95% and 99.84%.
+  - **The decoder arms do not show that they never use j.** They take the reference agent's action at 5.9% (level 1) and 20.2% (level 2) of D. Modelling j can account for at most those shares.
+  - **The folds reward modelling j enough to test it.** The counter's L - V (1.196 at level 1, 1.037 at level 2) is not small beside the learned planner's gap to the reference agent (1.07 and 1.09 at level 1, 1.56 and 1.64 at level 2).
+- **Descriptive:**
+  - The learned planners lose to the reference agent what the counter loses, and slightly more (0.07 to 0.24).
+  - At level 2, the reference agent's rule applied to the decoder arm's decoded belief beats the counter by 0.68 [0.47, 0.90], while that arm's planner is 0.24 [0.04, 0.44] below it.
+- **Cost:** 14 s per level for the references; 83 s (level 1) and 70 s (level 2) per run for the decisions, on one CPU thread; the readout 5 s.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 

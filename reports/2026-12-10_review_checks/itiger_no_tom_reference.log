@@ -1,0 +1,67 @@
+A8: two references that do not model agent j on the Interactive Tiger folds (the paper's level-0 type; the best growl counter, which also uses the creaks): exact values, the C-u.2 return episodes, and whose decisions the learned planner takes
+
+=== level 1 (fold of 26 states; commit 2c7934b)
+  certified bracket of V*(b0): [16.5526, 19.6692]
+  level-0 controller: 17 nodes, value 8.2378 on its own level-0 problem, whose bracket is [8.2380, 8.2879]; exact value in the fold 12.1299; the optimum exceeds it by [4.4226, 7.5393]
+  node-blind counter: t2.restart_from_growl; exact value in the fold 15.3567; the optimum exceeds it by [1.1959, 4.3125]
+    all sixteen: t1.ignore -73.5897, t1.restart -63.4674, t1.restart_from_growl -73.5897, t1.one_step_back -73.5897, t2.ignore 12.1617, t2.restart 9.2264, t2.restart_from_growl 15.3567, t2.one_step_back 15.3567, t3.ignore -6.8873, t3.restart -11.3287, t3.restart_from_growl 2.2996, t3.one_step_back 1.1728, t4.ignore -8.6371, t4.restart -14.0611, t4.restart_from_growl -12.5586, t4.one_step_back -7.7914
+  on the C-u.2 return episodes (analysis seed 20261124, 512 episodes, stream 5; s.e. over episodes): reference agent 17.514 +- 1.212 (reproduced)
+    level-0 controller: 14.131 +- 1.360; reference agent minus it, paired: 3.383 +- 1.048
+    node-blind counter: 16.515 +- 1.233; reference agent minus it, paired: 0.999 +- 0.760
+    jepa     learned_planner  minus the level-0 controller, per run on the same episodes: 2.310 [2.237, 2.383]  per run [2.336, 2.129, 2.202, 2.425, 2.335, 2.363, 2.414, 2.348, 2.184, 2.362]
+    jepa     learned_planner  minus the node-blind counter, per run on the same episodes: -0.074 [-0.147, -0.001]  per run [-0.047, -0.255, -0.182, 0.041, -0.049, -0.02, 0.031, -0.035, -0.2, -0.022]
+    jepa     decoded_mlp      minus the level-0 controller, per run on the same episodes: 1.564 [0.894, 2.233]  per run [2.24, 2.707, 1.652, 0.659, 1.22, 2.561, 1.982, -0.439, 1.497, 1.555]
+    jepa     decoded_mlp      minus the node-blind counter, per run on the same episodes: -0.820 [-1.490, -0.150]  per run [-0.144, 0.323, -0.731, -1.724, -1.163, 0.177, -0.402, -2.823, -0.887, -0.828]
+    decoder  learned_planner  minus the level-0 controller, per run on the same episodes: 2.294 [2.206, 2.381]  per run [2.334, 2.317, 2.238, 2.436, 2.052, 2.478, 2.277, 2.365, 2.197, 2.242]
+    decoder  learned_planner  minus the node-blind counter, per run on the same episodes: -0.090 [-0.178, -0.002]  per run [-0.049, -0.067, -0.145, 0.052, -0.332, 0.095, -0.107, -0.018, -0.187, -0.142]
+    decoder  decoded_mlp      minus the level-0 controller, per run on the same episodes: 2.636 [2.377, 2.895]  per run [2.343, 2.269, 2.504, 3.236, 3.18, 2.336, 2.59, 2.379, 2.54, 2.98]
+    decoder  decoded_mlp      minus the node-blind counter, per run on the same episodes: 0.252 [-0.007, 0.511]  per run [-0.041, -0.115, 0.12, 0.852, 0.796, -0.048, 0.206, -0.004, 0.156, 0.596]
+  whose decisions the learned planner takes (the first 128 of those episodes, the planner's own histories; Student-t 95% over the ten runs)
+    jepa: the reference agent and the counter differ at 3.33 [3.32, 3.34]% of the steps; there the planner takes the counter's action at 99.7 [99.1, 100.4]% and the reference agent's at 0.3 [-0.4, 0.9]%
+      per run: counter [100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 97.2, 100.0], reference agent [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.8, 0.0]
+      reference agent opens, counter listens (2305 steps, pooled): counter's action 2305, reference agent's 0, neither 0
+      counter opens, reference agent listens (1954 steps, pooled): counter's action 1942, reference agent's 12, neither 0
+      both open, different doors (0 steps, pooled): counter's action 0, reference agent's 0, neither 0
+      over all steps its action equals the reference agent's at 96.64%, the counter's at 99.95%, and that of its closest counter, t2.restart_from_growl, at 99.95%
+      prediction (section 6): HOLDS; the counter's share minus the reference agent's, per run: 99.4 [98.2, 100.7] points
+    decoder: the reference agent and the counter differ at 3.33 [3.30, 3.35]% of the steps; there the planner takes the counter's action at 94.1 [91.2, 97.0]% and the reference agent's at 5.9 [3.0, 8.8]%
+      per run: counter [96.1, 97.4, 98.4, 93.4, 87.9, 89.6, 93.5, 97.2, 89.3, 98.6], reference agent [3.9, 2.6, 1.6, 6.6, 12.1, 10.4, 6.5, 2.8, 10.7, 1.4]
+      reference agent opens, counter listens (2315 steps, pooled): counter's action 2181, reference agent's 134, neither 0
+      counter opens, reference agent listens (1947 steps, pooled): counter's action 1832, reference agent's 115, neither 0
+      both open, different doors (0 steps, pooled): counter's action 0, reference agent's 0, neither 0
+      over all steps its action equals the reference agent's at 96.63%, the counter's at 99.57%, and that of its closest counter, t2.restart_from_growl, at 99.57%
+      prediction (section 6): HOLDS; the counter's share minus the reference agent's, per run: 88.3 [82.5, 94.0] points
+  cost: 14 s for the references, 83 s per run for the decisions
+
+=== level 2 (fold of 14 states; commit 2c7934b)
+  certified bracket of V*(b0): [13.2627, 14.2574]
+  level-0 controller: 17 nodes, value 8.2378 on its own level-0 problem, whose bracket is [8.2380, 8.2879]; exact value in the fold 5.5338; the optimum exceeds it by [7.7289, 8.7236]
+  node-blind counter: t2.restart_from_growl; exact value in the fold 12.2262; the optimum exceeds it by [1.0365, 2.0312]
+    all sixteen: t1.ignore -73.5897, t1.restart -69.5664, t1.restart_from_growl -73.5897, t1.one_step_back -73.5897, t2.ignore 4.6184, t2.restart 7.7293, t2.restart_from_growl 12.2262, t2.one_step_back 12.2262, t3.ignore -6.4832, t3.restart -10.2548, t3.restart_from_growl 2.6445, t3.one_step_back 1.6782, t4.ignore -8.2472, t4.restart -14.2587, t4.restart_from_growl -12.1156, t4.one_step_back -8.0433
+  on the C-u.2 return episodes (analysis seed 20261124, 512 episodes, stream 5; s.e. over episodes): reference agent 14.646 +- 1.083 (reproduced)
+    level-0 controller: 8.817 +- 1.457; reference agent minus it, paired: 5.830 +- 1.088
+    node-blind counter: 13.248 +- 1.212; reference agent minus it, paired: 1.398 +- 0.855
+    jepa     learned_planner  minus the level-0 controller, per run on the same episodes: 4.266 [4.125, 4.407]  per run [3.889, 4.432, 4.245, 4.423, 4.246, 4.372, 4.418, 3.992, 4.179, 4.461]
+    jepa     learned_planner  minus the node-blind counter, per run on the same episodes: -0.166 [-0.307, -0.025]  per run [-0.543, 0.0, -0.186, -0.009, -0.186, -0.06, -0.013, -0.44, -0.253, 0.029]
+    jepa     decoded_mlp      minus the level-0 controller, per run on the same episodes: 3.841 [3.136, 4.545]  per run [4.15, 4.295, 2.671, 3.994, 3.903, 4.656, 4.667, 3.724, 4.721, 1.626]
+    jepa     decoded_mlp      minus the node-blind counter, per run on the same episodes: -0.591 [-1.296, 0.114]  per run [-0.282, -0.137, -1.761, -0.438, -0.528, 0.224, 0.235, -0.708, 0.289, -2.805]
+    decoder  learned_planner  minus the level-0 controller, per run on the same episodes: 4.193 [3.993, 4.393]  per run [3.981, 4.364, 3.639, 4.03, 4.041, 4.34, 4.153, 4.412, 4.601, 4.369]
+    decoder  learned_planner  minus the node-blind counter, per run on the same episodes: -0.239 [-0.438, -0.039]  per run [-0.451, -0.067, -0.793, -0.402, -0.39, -0.092, -0.279, -0.02, 0.17, -0.062]
+    decoder  decoded_mlp      minus the level-0 controller, per run on the same episodes: 5.113 [4.897, 5.329]  per run [5.25, 4.959, 4.937, 4.593, 5.14, 5.757, 5.121, 5.048, 5.005, 5.32]
+    decoder  decoded_mlp      minus the node-blind counter, per run on the same episodes: 0.681 [0.466, 0.897]  per run [0.818, 0.527, 0.505, 0.161, 0.709, 1.325, 0.69, 0.617, 0.574, 0.888]
+  whose decisions the learned planner takes (the first 128 of those episodes, the planner's own histories; Student-t 95% over the ten runs)
+    jepa: the reference agent and the counter differ at 5.94 [5.92, 5.96]% of the steps; there the planner takes the counter's action at 98.5 [97.2, 99.8]% and the reference agent's at 1.5 [0.2, 2.8]%
+      per run: counter [99.5, 100.0, 99.7, 99.7, 99.9, 96.1, 100.0, 95.2, 98.2, 97.1], reference agent [0.5, 0.0, 0.3, 0.3, 0.1, 3.9, 0.0, 4.8, 1.8, 2.9]
+      reference agent opens, counter listens (259 steps, pooled): counter's action 258, reference agent's 1, neither 0
+      counter opens, reference agent listens (7347 steps, pooled): counter's action 7236, reference agent's 111, neither 0
+      both open, different doors (0 steps, pooled): counter's action 0, reference agent's 0, neither 0
+      over all steps its action equals the reference agent's at 94.07%, the counter's at 99.84%, and that of its closest counter, t2.restart_from_growl, at 99.84%
+      prediction (section 6): HOLDS; the counter's share minus the reference agent's, per run: 97.1 [94.5, 99.7] points
+    decoder: the reference agent and the counter differ at 5.81 [5.66, 5.96]% of the steps; there the planner takes the counter's action at 79.8 [67.5, 92.1]% and the reference agent's at 20.2 [7.9, 32.5]%
+      per run: counter [62.0, 99.5, 60.4, 91.2, 96.5, 64.4, 70.5, 62.3, 100.0, 91.2], reference agent [38.0, 0.5, 39.6, 8.8, 3.5, 35.6, 29.5, 37.7, 0.0, 8.8]
+      reference agent opens, counter listens (411 steps, pooled): counter's action 332, reference agent's 79, neither 0
+      counter opens, reference agent listens (7028 steps, pooled): counter's action 5635, reference agent's 1393, neither 0
+      both open, different doors (0 steps, pooled): counter's action 0, reference agent's 0, neither 0
+      over all steps its action equals the reference agent's at 94.69%, the counter's at 98.21%, and that of its closest counter, t2.restart_from_growl, at 98.21%
+      prediction (section 6): HOLDS; the counter's share minus the reference agent's, per run: 59.6 [35.0, 84.2] points
+  cost: 14 s for the references, 70 s per run for the decisions
