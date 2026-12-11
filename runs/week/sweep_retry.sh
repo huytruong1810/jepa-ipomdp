@@ -25,9 +25,12 @@
 # whose numbers are read once. sweep.py passes main.py's stderr through, and main.py's progress bar prints the seed's
 # training evaluations in its postfix (eval=, best=); runs/week/sweep_retry_last.err therefore holds them and must not
 # be read for such a stage (found 2026-11-23). The excerpt drops progress bars and evaluation lines, keeps 200 lines.
+# Since 2026-12-11 (a review of the Wumpus held-out stages) it also drops every line holding a decimal number, except
+# a traceback's File line: an analysis or an exception message may print a held-out value in a line of its own.
 failure_excerpt() {
   tr '\r' '\n' < runs/week/sweep_retry_last.err \
-    | grep -v -e '^Collections:' -e '[0-9]%|' -e 'greedy eval' -e 'discounted return' -e 'eval=' | tail -n 200 > "$1"
+    | grep -v -e '^Collections:' -e '[0-9]%|' -e 'greedy eval' -e 'discounted return' -e 'eval=' \
+    | awk '!/[0-9][.][0-9]/ || /^ *File "/' | tail -n 200 > "$1"
 }
 
 sweep_retry() {

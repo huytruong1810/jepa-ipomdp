@@ -129,6 +129,18 @@
 #    (report.json) applies only at the run's own count. Smoke 2026-11-04 (development seed 0, learned arm, 100
 #    simulations): 32 games 972 MiB peak, 128 games 2682 MiB (~18 MiB per game, so ~9.5 GB at 512 games; run only
 #    behind the week gate holding GPU_BUSY); EPR at 100 simulations ~29 MiB per game (~15 GB at 512: not run).
+#
+# 8. Any analysis set (PROTOCOL.md C-v, added 2026-12-11): --analysis-seed=<S> --output=<D> plays the 512 games of
+#    analysis seed S and reads and writes <run>/<D>/, the pair that --heldout fixes to 20261019 / analysis_heldout
+#    (kept as that alias; giving both forms is refused). C-v crosses ten training seeds with five analysis sets
+#    (ruling of 2026-12-09) and plays EPR, and the learned planner at 1 and 10 simulations, on all five (the EPR
+#    ruling and the internal review's item, both 2026-12-11). On sets 2-5 the run's analysis is the returns-only play of
+#    reports/2026-12-02_rust_migration/wumpus_returns_play.py, whose report.json carries the same
+#    returns.learned_planner block, so the learned replay check reads it as it reads a full analysis.
+#    - Checks added after a review of the C-v stages (2026-12-11): a full-size play refuses unless <run>/<D>/report.json
+#      is best.pt's analysis of seed S (its checkpoint and settings.seed); its npz stores analysis_seed and
+#      simulations, which wumpus_rerun_readout.py checks for every file it reads; a failed learned replay names its
+#      two returns on the development set only (a stage's failure excerpt must carry no held-out value).
 # ==============================================================================
 
 import json
@@ -152,7 +164,11 @@ from ipomdp.training import discounted_returns, play_episodes, stream_seed
 # --sims=<N> (section 7): search simulations per decision instead of the run's cfg.mcts.num_simulations; output files
 # get the suffix _sims<N>, and the learned replay check applies only at the run's own count.
 SIMS_FLAG = [a for a in sys.argv[1:] if a.startswith("--sims=")]
-args = [a for a in sys.argv[1:] if a != "--heldout" and not a.startswith("--sims=")]
+# --analysis-seed=<S> --output=<D> (section 8): any analysis set; --heldout is the alias of 20261019 / analysis_heldout.
+SEED_FLAG = [a for a in sys.argv[1:] if a.startswith("--analysis-seed=")]
+OUTPUT_FLAG = [a for a in sys.argv[1:] if a.startswith("--output=")]
+args = [a for a in sys.argv[1:]
+        if a != "--heldout" and not a.startswith(("--sims=", "--analysis-seed=", "--output="))]
 run_dir, arm = Path(args[0]), args[1]
 ARMS = {"EP": (True, False, False), "EPR": (True, True, False), "EPRt": (True, True, True)}  # exact P, R, terminal
 MIX = arm.startswith("MIX")                       # section 5: MIX<alpha> = alpha * exact + (1 - alpha) * learned P, R
@@ -164,9 +180,18 @@ if MIX:
 if arm not in ("learned", "smoke", *ARMS) and not (arm.startswith("smoke:") and arm[6:] in ARMS):
     raise ValueError(f"unknown arm {arm}")
 dev = torch.device("cuda")
-# --heldout: the held-out analysis games of PROTOCOL.md (analysis seed 20261019, <run>/analysis_heldout/).
-settings = (WumpusAnalysisSettings(seed=20261019, output="analysis_heldout") if "--heldout" in sys.argv[1:]
-            else WumpusAnalysisSettings())
+# --heldout: the held-out analysis games of PROTOCOL.md (analysis seed 20261019, <run>/analysis_heldout/);
+# --analysis-seed=<S> --output=<D>: any analysis set (section 8). Without either, the development set (12345, analysis/).
+if bool(SEED_FLAG) != bool(OUTPUT_FLAG) or len(SEED_FLAG) > 1 or len(OUTPUT_FLAG) > 1:
+    raise ValueError("--analysis-seed=<S> and --output=<D> go together, once each (section 8).")
+if SEED_FLAG and "--heldout" in sys.argv[1:]:
+    raise ValueError("--heldout is the alias of --analysis-seed=20261019 --output=analysis_heldout: give one form.")
+if SEED_FLAG:
+    settings = WumpusAnalysisSettings(seed=int(SEED_FLAG[0].split("=", 1)[1]), output=OUTPUT_FLAG[0].split("=", 1)[1])
+elif "--heldout" in sys.argv[1:]:
+    settings = WumpusAnalysisSettings(seed=20261019, output="analysis_heldout")
+else:
+    settings = WumpusAnalysisSettings()
 n = int(args[2]) if len(args) > 2 else (32 if arm.startswith("smoke") else settings.episodes)
 trained = load_trained_run(run_dir, dev)
 world, run, cfg = trained.setup.domain, trained.run, trained.cfg
@@ -175,6 +200,13 @@ SIMS = int(SIMS_FLAG[0].split("=", 1)[1]) if SIMS_FLAG else cfg.mcts.num_simulat
 SUFFIX = "" if SIMS == cfg.mcts.num_simulations else f"_sims{SIMS}"
 if model.horizon is not None:
     raise ValueError("Time-aware runs carry steps-left in the state; this script reads plain latents only.")
+# Section 8 (added 2026-12-11 after a review of the C-v stages): a full-size play is written beside the set's
+# report.json and paired with its rows, so that report must be best.pt's analysis of this very analysis seed.
+if not arm.startswith("smoke") and n == settings.episodes:
+    set_report = json.loads((run_dir / settings.output / "report.json").read_text())
+    if set_report["settings"]["seed"] != settings.seed or set_report["checkpoint"] != "best.pt":
+        raise ValueError(f"{run_dir / settings.output}/report.json is the analysis of seed {set_report['settings']['seed']} "
+                         f"at {set_report['checkpoint']}, not of seed {settings.seed} at best.pt (section 8).")
 if cfg.mcts.observation_prune <= 0.0:
     raise ValueError("Exact zero-probability observations must be pruned (observation_prune > 0).")
 NUM_A, NUM_O, NUM_L, D = world.num_actions, world.num_observations, world.num_layouts, cfg.model.latent_dim
@@ -402,11 +434,15 @@ else:
         if arm == "learned" and not SUFFIX:
             reported = json.loads((run_dir / settings.output / "report.json").read_text())["returns"]["learned_planner"]
             if abs(reported["discounted_return"] - returns.mean()) > 1e-6:
-                raise RuntimeError(f"Replay is not faithful: {returns.mean()} vs {reported['discounted_return']}.")
+                # Held-out values stay out of the message: a stage's failure excerpt must carry no result (C-v).
+                numbers = (f": {returns.mean()} vs {reported['discounted_return']}"
+                           if settings.seed == WumpusAnalysisSettings().seed else " (values withheld off the development set)")
+                raise RuntimeError(f"Replay is not faithful{numbers}.")
             print("  replay reproduces report.json", flush=True)
         out = game_outcomes(episodes.rewards)
         np.savez(run_dir / settings.output / f"exact_play_{arm}{SUFFIX}.npz", returns=returns,
                  rewards=episodes.rewards.cpu().numpy(), actions=episodes.actions.cpu().numpy(),
+                 analysis_seed=settings.seed, simulations=SIMS,          # section 8: the readout checks both
                  **{k: float(v) for k, v in out.items()})
         base_file = run_dir / settings.output / f"exact_play_learned{SUFFIX}.npz"
         if arm != "learned" and base_file.exists():

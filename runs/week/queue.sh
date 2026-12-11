@@ -25,6 +25,14 @@
 #   While the gate waits on PAUSE, or the queue is idle under PAUSE, runs/week/PAUSED_ACK exists: no queue step is
 #   running, so the owner of PAUSE can start its timing run. (PAUSE alone only stops NEW steps; a running seed can
 #   take ~3 h.) The gate logs when a wait starts and how long it lasted.
+# - jepa CPU jobs outside the queue (added 2026-12-11; the CPU checks of PROTOCOL C-w and the BA-POMCP campaign run
+#   beside the GPU queue on CPUs 0-1) go through runs/week/cpu_job.sh. It claims runs/week/CPU_BUSY (label, its pid,
+#   then its command's process group, start) before it looks for a PAUSE a last time, and holds it while its command
+#   runs. PAUSED_ACK promises that NO jepa process is running, so it is written only while no live CPU_BUSY exists
+#   (its pid or its group alive) and no GPU_BUSY names a live process other than the caller (ack_pause; a step run by
+#   hand outside the queue counts, a review of 2026-12-11), and STATUS names the job. The gate does not wait on
+#   CPU_BUSY: GPU steps and one CPU job run side by side within the agreed allowance. A CPU_BUSY whose pid and group
+#   are both gone is stale and ignored.
 # - Polling is 60 s (it was 30 min idle and 5 min in the gate: a new or re-armed stage started up to 33 min late).
 # - Status for people and for the other projects' sessions: runs/week/STATUS is rewritten every minute (state,
 #   stage, stage pid, since, expected end, the GPU step, PAUSE, memory, GPU, load). runs/week/machine.log gets one
@@ -62,6 +70,38 @@ MANIFEST=reports/2026-11-14_submission_audit/MANIFEST.sha256
 
 qlog() { echo "[$(date '+%F %T')] $*" >> $W/queue.log; }
 
+# cpu_busy: true while runs/week/CPU_BUSY names a live pid or a process group with a live member (a jepa CPU job of
+# runs/week/cpu_job.sh, or the command it started; header).
+cpu_busy() {
+  local cpid cgid
+  [ -e $W/CPU_BUSY ] || return 1
+  cpid=$(sed -n 's/.* pid=\([0-9][0-9]*\).*/\1/p' $W/CPU_BUSY | head -1)
+  cgid=$(sed -n 's/.* group=\([0-9][0-9]*\).*/\1/p' $W/CPU_BUSY | head -1)
+  { [ -n "$cpid" ] && kill -0 "$cpid" 2>/dev/null; } || { [ -n "$cgid" ] && kill -0 -- -"$cgid" 2>/dev/null; }
+}
+
+# gpu_busy_other: true while runs/week/GPU_BUSY names a live process other than the caller (a GPU step run by hand,
+# or another stage's), or holds no pid and is younger than 6 h (as the gate reads it).
+gpu_busy_other() {
+  local bpid
+  [ -e $W/GPU_BUSY ] || return 1
+  bpid=$(sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' $W/GPU_BUSY | head -1)
+  if [ -n "$bpid" ]; then
+    [ "$bpid" != "$$" ] && kill -0 "$bpid" 2>/dev/null
+  else
+    [ -n "$(find $W/GPU_BUSY -mmin -360 2>/dev/null)" ]
+  fi
+}
+
+# ack_pause: PAUSED_ACK exists exactly while PAUSE does and no jepa process runs (the caller runs no step; header).
+ack_pause() {
+  if [ -e $W/PAUSE ] && ! cpu_busy && ! gpu_busy_other; then
+    [ -e $W/PAUSED_ACK ] || echo "no jepa queue step or CPU job is running since $(date '+%F %T')" > $W/PAUSED_ACK
+  else
+    rm -f $W/PAUSED_ACK
+  fi
+}
+
 gate() {
   local t0 said=0 mem gpu why bpid
   t0=$(date +%s)
@@ -80,11 +120,7 @@ gate() {
       elif [ -n "$(find $W/GPU_BUSY -mmin -360 2>/dev/null)" ]; then why="GPU_BUSY without a pid, younger than 6 h"
       fi
     fi
-    if [ -e $W/PAUSE ]; then
-      [ -e $W/PAUSED_ACK ] || echo "no jepa queue step is running since $(date '+%F %T')" > $W/PAUSED_ACK
-    else
-      rm -f $W/PAUSED_ACK
-    fi
+    ack_pause
     if [ -z "$why" ]; then
       rm -f $W/.gate
       [ $said = 1 ] && qlog "gate passed after $(( ($(date +%s) - t0) / 60 )) min"
@@ -114,10 +150,10 @@ gstep() {
   done
   return $rc
 }
-export -f gate gstep qlog
+export -f gate gstep qlog cpu_busy gpu_busy_other ack_pause
 
 heartbeat() {
-  local qpid=$1 n=0 stalled=0 st stage since exp spid mem gpu util load end busy
+  local qpid=$1 n=0 stalled=0 st stage since exp spid mem gpu util load end busy cpu
   exec 9>&-   # the heartbeat must not hold the queue's lock: a killed queue frees it at once
   while kill -0 $qpid 2>/dev/null; do
     mem=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
@@ -129,6 +165,7 @@ heartbeat() {
     # Epoch arithmetic: GNU date reads "<time> + 42 minutes" as a time-zone offset and fails.
     [ -n "$exp" ] && [ -n "$since" ] && end=$(date -d "@$(( $(date -d "$since" +%s) + $(awk -v h="$exp" 'BEGIN {print int(h * 3600)}') ))" '+%F %T' 2>/dev/null)
     busy=none; [ -e $W/GPU_BUSY ] && busy=$(head -1 $W/GPU_BUSY)
+    cpu=none; cpu_busy && cpu=$(head -1 $W/CPU_BUSY)
     {
       echo "project=jepa_ipomdp"
       echo "updated=$(date '+%F %T')"
@@ -140,13 +177,14 @@ heartbeat() {
       echo "expected_end=${end:-unknown}"
       echo "gate_waiting_on=$([ -e $W/.gate ] && head -1 $W/.gate || echo nothing)"
       echo "gpu_step=$busy"
+      echo "cpu_job=$cpu"
       echo "pause=$([ -e $W/PAUSE ] && echo "yes ($(head -1 $W/PAUSE))" || echo no)"
       echo "paused_ack=$([ -e $W/PAUSED_ACK ] && echo yes || echo no)"
       echo "mem_available_mb=$mem"
       echo "gpu_used_mib=$gpu"
       echo "gpu_util_pct=$util"
       echo "load=$load"
-      echo "contract=PAUSE stops new jepa steps; PAUSED_ACK means none is running; GPU_BUSY names the jepa GPU step; only jepa writes STATUS, GPU_BUSY, PAUSED_ACK"
+      echo "contract=PAUSE stops new jepa steps and CPU jobs; PAUSED_ACK means none is running; GPU_BUSY names the jepa GPU step, CPU_BUSY the jepa CPU job; only jepa writes STATUS, GPU_BUSY, CPU_BUSY, PAUSED_ACK"
     } > $W/STATUS.tmp && mv $W/STATUS.tmp $W/STATUS
     n=$((n + 1))
     if [ "$st" = running ] && [ $((n % 10)) = 0 ] && [ ! -e $W/.gate ]; then
@@ -177,11 +215,7 @@ while :; do
   if [ -z "$next" ]; then
     [ $idle_said = 0 ] && { qlog "no pending stage; idle"; idle_said=1; }
     set_state "idle||||"
-    if [ -e $W/PAUSE ]; then
-      [ -e $W/PAUSED_ACK ] || echo "no jepa queue step is running since $(date '+%F %T')" > $W/PAUSED_ACK
-    else
-      rm -f $W/PAUSED_ACK
-    fi
+    ack_pause
     sleep $POLL 9>&-
     continue
   fi

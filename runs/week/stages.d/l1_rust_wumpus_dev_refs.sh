@@ -19,6 +19,12 @@
 # - The code state is the reruns' (runs/week/rerun_guard.sh's commit and extension, the same checks as l0), blocking
 #   kernel launches as in l0, the process tree pinned to CPUs 0-1, one GPU process at a time.
 # - A failed step stops the stage; rerun by `rm runs/week/failed/l1_rust_wumpus_dev_refs` (finished steps are skipped).
+# - 2026-12-11: the first attempt (12-10) failed at step 6 only: the CPU-played heuristic rows of the exact planner's
+#   games.npz equalled the GPU-analysed ones to 3.4e-13, not bit for bit (discounted_returns is a float64 matmul on the
+#   rewards' device), and the aggregate pairs with np.array_equal. exact_planner_play.py now plays those rows on the
+#   CUDA device (its header, section 3), so step 4 is a GPU step (gstep, the GPU visible; the planner itself still on
+#   two CPU threads at nice 19). Re-armed by deleting runs/references/wumpus_exact_planner_rust/seed12345/games.npz and
+#   $O/exact_planner.done: the four chunk files stay, so only the games.npz is rebuilt, then step 6 runs.
 # TIMEOUT_HOURS=8
 # EXPECTED_HOURS=2.5
 cd /home/andyj1810/projects/jepa_ipomdp || exit 1
@@ -58,14 +64,13 @@ step constants "median constant" .venv/bin/python reports/2026-12-02_rust_migrat
   12345 analysis $O/median_constant.json $DEV/seed0 $DEV/seed1
 step baseline "baseline seed 0" .venv/bin/python reports/2026-10-19_eval_protocol/recurrent_dqn_baseline.py r2d2_rust_dev 0
 
-# The exact-belief planner on the CPU (no GPU_BUSY: it holds no device). The gate is checked first, as for a GPU step.
+# The exact-belief planner on two CPU threads, and its pairing rows on the GPU (since 2026-12-11; header): a GPU step.
 if [ ! -e $O/exact_planner.done ]; then
-  gate
   start=$(date +%s)
-  CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 RAYON_NUM_THREADS=2 nice -n 19 .venv/bin/python \
-    reports/2026-10-19_eval_protocol/exact_planner_play.py 12345 > $O/exact_planner.log 2>&1 \
+  gstep "l1 exact planner" $O/exact_planner.log env OMP_NUM_THREADS=1 RAYON_NUM_THREADS=2 nice -n 19 .venv/bin/python \
+    reports/2026-10-19_eval_protocol/exact_planner_play.py 12345 \
     || { echo "the exact planner's play failed: read $O/exact_planner.log"; exit 1; }
-  echo "exact planner, 512 games, 2 threads: $(( $(date +%s) - start )) s" >> $O/cost.log
+  echo "exact planner, 512 games, 2 threads (chunks on file are skipped): $(( $(date +%s) - start )) s" >> $O/cost.log
   touch $O/exact_planner.done
 fi
 

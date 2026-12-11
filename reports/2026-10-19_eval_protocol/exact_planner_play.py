@@ -12,13 +12,20 @@
 #      section 6).
 #
 # 2. Usage:
-#      uv run reports/2026-10-19_eval_protocol/exact_planner_play.py <analysis_seed>
+#      uv run reports/2026-10-19_eval_protocol/exact_planner_play.py <analysis_seed> [--sims=<N>]
 #    Writes runs/references/wumpus_exact_planner_rust/seed<analysis_seed>/chunk<k>.npz per 128 games
 #    and, once all four exist, games.npz with keys "exact_planner.return" / ".won" / ".died" and
 #    "reference_risk0.4.return" (the heuristic on the same rows: the pairing check that
-#    aggregate_games runs against every training seed's games.npz), plus "analysis_seed".
+#    aggregate_games runs against every training seed's games.npz), plus "analysis_seed" and
+#    "simulations".
 #    Re-running skips finished chunks, so an interrupted play resumes per chunk (chunk files are written to a
 #    .partial name and renamed, so a file that exists is complete).
+#    - --sims=<N> (added 2026-12-11 for PROTOCOL C-v, the internal review's item M5c): the same planner with N
+#      simulations per decision instead of the frozen 1000, written to its own directory
+#      runs/references/wumpus_exact_planner_rust_sims<N>/seed<analysis_seed>/ with the same keys, so a games.npz
+#      of one budget can never be taken for the other's. N = 50 is the learned planner's budget: the equal-budget
+#      reference row. Nothing else of the configuration changes.
+#    - The GPU must be visible (section 3, the pairing rows); the planner itself runs on the CPU threads.
 #
 # 3. Configuration (frozen on development games; planning/wumpus_exact_model.py, header 4):
 #    full_info leaves, 1000 simulations, no rollouts, c_puct 1.25, observation prune 1e-3,
@@ -33,21 +40,31 @@
 #      (rust/ipomdp-core/src/wumpus.rs), on the CPU with RAYON_NUM_THREADS threads. The play of 2026-10-19 by the
 #      torch planner of tag python-final (193 s per decision of 128 games on the GPU, ~11 h per play) stays in
 #      runs/references/wumpus_exact_planner/; this script writes beside it, never over it.
-#      Usage on the shared machine: RAYON_NUM_THREADS=4 CUDA_VISIBLE_DEVICES= uv run ... (about 1 GB of memory,
-#      the full-information table).
-#    - The simulator runs on the CPU, ALWAYS (no device choice). Its layouts come from its device's torch
-#      generator, so these games are not the GPU-drawn games of the 2026-10-19 play or of a GPU-analysed training
-#      seed: until the simulator itself is in Rust (migration phase 2, device-independent draws) such a games.npz
-#      does not pair with this one, and the aggregate's pairing check on the heuristic's rows refuses it loudly.
+#      Usage on the shared machine: RAYON_NUM_THREADS=2 OMP_NUM_THREADS=1 uv run ... with the GPU visible (about
+#      1 GB of host memory, the full-information table, plus the CUDA context of the pairing rows).
+#    - The planner's simulator runs on the CPU, ALWAYS (no device choice). Since the migration the simulator draws
+#      its layouts from keyed per-row streams (domain/wumpus.py, header 4), so the CPU simulator plays the SAME
+#      games as the GPU simulator of every training seed's analysis: the development stage l1 (2026-12-10) found
+#      the heuristic's per-game returns of the two equal to 3.4e-13. (Until 2026-12-11 this bullet said the
+#      opposite: it described the device generators of python-final.)
+#    - The pairing rows (fixed 2026-12-11, after l1's pairing step failed on that 3.4e-13): the heuristic's
+#      "reference_risk0.4.return" is the key that aggregate._check_pairing compares with np.array_equal against
+#      every training seed's games.npz. The analysis (experiments/wumpus.py) plays the heuristic on the CUDA
+#      device, and discounted_returns is a float64 matmul on the rewards' device, so the CPU sum differed from
+#      the GPU sum in the last bits although the games and the actions were the same. The heuristic is therefore
+#      played here exactly as the analysis plays it: a WumpusWorld and a 512-row simulator on the CUDA device,
+#      the same stream, the same agent. The script refuses to start without a CUDA device rather than write rows
+#      that cannot pair (no fallback). The exact planner's own rows stay CPU sums; they are paired by position,
+#      never compared for equality.
 #
 # 4. Blindness:
 #    - On a held-out analysis seed this script prints progress only, never a return: the number
-#      is read once, in the registered aggregate of claim C-a (PROTOCOL.md).
+#      is read once, in the registered readout (PROTOCOL.md C-a, C-o and C-v).
 # ==============================================================================
 
+import argparse
 import os
 from pathlib import Path
-import sys
 import time
 
 import numpy as np
@@ -59,21 +76,33 @@ from ipomdp.experiments.wumpus import WumpusAnalysisSettings
 from ipomdp.planning.wumpus_exact_model import ExactWumpusPlanner
 from ipomdp.training import discounted_returns, play_episodes, stream_seed
 
-SIMS, LEAF, ROLLOUTS, C_PUCT, PRUNE = 1000, "full_info", 0, 1.25, 1e-3
+FROZEN_SIMS, LEAF, ROLLOUTS, C_PUCT, PRUNE = 1000, "full_info", 0, 1.25, 1e-3
 MAX_STEPS, CHUNK_ROWS, RISK = 50, 128, 0.4
 
-seed = int(sys.argv[1])
-dev = torch.device("cpu")
+parser = argparse.ArgumentParser(description="One play of the frozen exact-belief planner (section 2).")
+parser.add_argument("seed", type=int, help="the analysis seed")
+parser.add_argument("--sims", type=int, default=FROZEN_SIMS,
+                    help=f"simulations per decision (default: the frozen {FROZEN_SIMS}; section 2)")
+args = parser.parse_args()
+seed, sims = args.seed, args.sims
+if sims < 1:
+    raise ValueError(f"--sims must be at least 1, got {sims}.")
+if not torch.cuda.is_available():
+    raise RuntimeError("The pairing rows are played on the CUDA device, as the analysis plays them (section 3): "
+                       "run with the GPU visible.")
+dev, analysis_dev = torch.device("cpu"), torch.device("cuda")
 settings = WumpusAnalysisSettings(seed=seed)
 world = WumpusWorld(dev)
-out = Path("runs/references/wumpus_exact_planner_rust") / f"seed{seed}"
+home = "wumpus_exact_planner_rust" if sims == FROZEN_SIMS else f"wumpus_exact_planner_rust_sims{sims}"
+out = Path("runs/references") / home / f"seed{seed}"
 out.mkdir(parents=True, exist_ok=True)
 if settings.episodes % CHUNK_ROWS:
     raise ValueError(f"{settings.episodes} games do not split into chunks of {CHUNK_ROWS}.")
+print(f"exact-belief planner, analysis seed {seed}, {sims} simulations per decision -> {out}", flush=True)
 
 
-def simulator() -> WumpusSimulator:
-    return WumpusSimulator(world, settings.episodes, MAX_STEPS, stream_seed(settings.seed, 1), dev)
+def simulator(world: WumpusWorld, device: torch.device) -> WumpusSimulator:
+    return WumpusSimulator(world, settings.episodes, MAX_STEPS, stream_seed(settings.seed, 1), device)
 
 
 class Rows:
@@ -106,10 +135,10 @@ for chunk in range(settings.episodes // CHUNK_ROWS):
         continue
     print(f"[{time.strftime('%H:%M:%S')}] chunk {chunk}: rows {chunk * CHUNK_ROWS}-{(chunk + 1) * CHUNK_ROWS - 1}",
           flush=True)
-    planner = ExactWumpusPlanner(world, CHUNK_ROWS, SIMS, MAX_STEPS, LEAF, ROLLOUTS, C_PUCT, PRUNE,
+    planner = ExactWumpusPlanner(world, CHUNK_ROWS, sims, MAX_STEPS, LEAF, ROLLOUTS, C_PUCT, PRUNE,
                                  seed=stream_seed(seed, 2))
     actor = Rows(planner, chunk * CHUNK_ROWS, CHUNK_ROWS, settings.episodes)
-    episodes, _ = play_episodes(simulator(), actor)
+    episodes, _ = play_episodes(simulator(world, dev), actor)
     rewards = episodes.rewards[actor.rows]
     won, died = game_outcome_flags(rewards)
     partial = path.with_name(f"{path.stem}.partial.npz")       # atomic: a crash never leaves a truncated chunk
@@ -120,11 +149,16 @@ for chunk in range(settings.episodes // CHUNK_ROWS):
     del planner, actor, episodes
 
 chunks = [np.load(out / f"chunk{chunk}.npz") for chunk in range(settings.episodes // CHUNK_ROWS)]
-reference, _ = play_episodes(simulator(), WumpusReferenceAgent(world, settings.episodes, RISK))
-np.savez(out / "games.npz",
+# The pairing rows on the analysis device, as experiments/wumpus.py plays them (section 3).
+analysis_world = WumpusWorld(analysis_dev)
+reference, _ = play_episodes(simulator(analysis_world, analysis_dev),
+                             WumpusReferenceAgent(analysis_world, settings.episodes, RISK))
+partial = out / "games.partial.npz"
+np.savez(partial,
          **{"exact_planner.return": np.concatenate([c["returns"] for c in chunks]),
             "exact_planner.won": np.concatenate([c["won"] for c in chunks]),
             "exact_planner.died": np.concatenate([c["died"] for c in chunks]),
-            f"reference_risk{RISK}.return": discounted_returns(reference.rewards, world.discount).cpu().numpy(),
-            "analysis_seed": np.int64(seed)})
+            f"reference_risk{RISK}.return": discounted_returns(reference.rewards, analysis_world.discount).cpu().numpy(),
+            "analysis_seed": np.int64(seed), "simulations": np.int64(sims)})
+os.replace(partial, out / "games.npz")
 print(f"games: {out / 'games.npz'}", flush=True)

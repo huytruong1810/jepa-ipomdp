@@ -1,0 +1,21 @@
+[2026-12-11 11:45:32] C-v readout rehearsal: start
+synthetic tree under /home/andyj1810/projects/jepa_ipomdp/runs/wumpus/readout_rehearsal_20261211/runs built in 0 s
+a file missing
+  ok: exit 2, nothing printed, no readout.json
+an EPR file of another set
+  ok: exit 3, nothing printed, the stderr line names played()
+an exception whose message holds a decimal number
+  ok: exit 3, nothing printed, the message withheld
+the full read
+  ok: exit 0 and readout.json written (stderr: '')
+  ok: the four blocks of readout.json
+  ok: the raw return left out of C-v.5
+  ok: EPR's deaths constant in both designs, no interval
+  ok: the constant quantity printed as such
+  ok: seeds 5-9 found at best.pt's collection, their rows equal
+  ours.return: sd seed 54.7 (generated 60), game 296.7 (300), residual 198.5 (200); df 11.2
+  ok: the variance components oriented (seeds are rows, games columns)
+  ok: the all-zero table's crossed interval is NaN
+the full read took 29 s; peak RSS of this process 754 MB; its output is in /home/andyj1810/projects/jepa_ipomdp/runs/wumpus/readout_rehearsal_20261211/readout_rehearsal.log
+REHEARSAL PASSED
+[2026-12-11 11:46:04] C-v readout rehearsal: exit 0

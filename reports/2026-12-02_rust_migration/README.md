@@ -439,4 +439,30 @@ The reruns repeat registered designs on the migrated code, frozen at commit `f89
     - EPR on seed 0: the smoke passes (the hybrid model with no exact parts plays the stock planner's actions bit for bit on the Rust tree), the learned replay reproduces report.json, and EPR scores 404.2 against 275.9, paired +128.2 +- 30.5, with no deaths (unfinished 63.7% -> 50.8%).
     - The exact-belief planner scores 486.9 (won 61.7%, died 1.6%) and the baseline 68.7 on seed 0.
     - Costs: EPR 41 min per seed and set; the baseline 13.4 min; the exact planner 7.9 min for 512 games on two threads; the constants 49 s; peak memory 2.7 GB.
-  - **l1 failed at its last step, the pairing check, and the failure is understood.** The exact planner's file carries the heuristic's per-game returns computed on the CPU, while the sweep's carry them computed on the GPU. They are the same games: largest difference 3.4e-13, which is summation order. `aggregate.py`'s `_check_pairing` requires `np.array_equal`. The baseline pairs exactly. Fix, outside the frozen `src/`: `exact_planner_play.py` computes the heuristic's pairing rows on the analysis device. Not done yet.
+  - **l1 failed at its last step, the pairing check, and the failure is understood.** The exact planner's file carries the heuristic's per-game returns computed on the CPU, while the sweep's carry them computed on the GPU. They are the same games: largest difference 3.4e-13, which is summation order. `aggregate.py`'s `_check_pairing` requires `np.array_equal`. The baseline pairs exactly. Fix, outside the frozen `src/`: `exact_planner_play.py` computes the heuristic's pairing rows on the analysis device. Written 2026-12-11. Re-armed, the stage writes the exact planner's file again from its stored chunks, with the heuristic's rows played anew on the GPU (seconds), and reruns the pairing; the planner itself is not replayed.
+- **Prepared 2026-12-11 for the held-out rerun (C-v) and the checks C-w; no run of either has started.** On 2026-12-11 the readout's `--check` reproduced all 46 values of C-o, and its rehearsal passed (logs beside the readout).
+  - **Tools, all outside the frozen tree:**
+    - `exact_planner_play.py --sims N` writes the exact planner at another budget to its own directory (the equal-budget row at N = 50).
+    - `wumpus_returns_play.py` plays an analysis's returns without its probes, on any set and checkpoint; `--check` compares it with a full analysis.
+    - `wumpus_analyze_checkpoint.py` runs the full analysis at the last checkpoint (`final_retrain.pt`, written by `final_retrain_checkpoint.py`).
+    - `exact_model_play.py --analysis-seed= --output=` plays EPR and the learned planner, at any budget (`--sims=`), on any set.
+    - `wumpus_rerun_readout.py` is the crossed readout. Its cited interval is over training seeds × games, with seeds × sets beside it.
+    - `wumpus_rerun_readout_rehearsal.py` runs the whole read, its failure paths included, at the real size on synthetic files.
+  - **A review of these stages and the readout (2026-12-11, before any of them ran) found:**
+    - a syntax error in `wumpus_analyze_checkpoint.py`;
+    - a crash in C-v.5 after every held-out value would have printed: Welch's interval on a quantity that is constant in both designs, such as EPR's deaths;
+    - a failure message that carried a held-out return;
+    - stages that did not check that the scripts they call are committed;
+    - a sweep loop that ran sweep.py 55 times instead of 10.
+
+    All are fixed:
+    - the read prints nothing until every value is computed;
+    - a constant quantity is reported without an interval;
+    - every play names its set and budget, and the readout checks both;
+    - failure excerpts drop every decimal number;
+    - each stage refuses to start unless its scripts are committed and unchanged.
+  - **Stages:**
+    - `l2_rust_wumpus_dev_tools` runs every new tool end to end on development data before C-v is registered: the returns check, the last checkpoint equal to `best.pt` where both are collection 100, a second set with its pairings, and N = 50 and its pairing.
+    - `m0_rust_wumpus_heldout` (exact planner on five sets, then training and the set-1 analysis of seeds 5-14, about 40 GPU-hours) and `m1_rust_wumpus_heldout_plays` (everything else, about 48) are drafts until C-v is registered.
+    - `l3_tiger_latest` and `l4_wumpus_value_checks` are C-w's GPU checks.
+  - **BA-POMCP:** the UCB constant is fixed in the compiled core as H (max R - min R) = 2200 (`ba_pomcp.rs`). The tuned arm therefore waits for a code change after C-v; the published arm can rerun on the frozen code.

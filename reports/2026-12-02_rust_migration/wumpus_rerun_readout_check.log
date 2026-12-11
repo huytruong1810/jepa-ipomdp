@@ -1,0 +1,31 @@
+[2026-12-11 11:45:27] C-v readout --check: start
+
+=== stored (C-o, the Python code): training seeds 5-14 (10 seeds x 512 games)
+references on these games (one play per analysis seed; per-game means)
+  random -420.2, heuristic 579.9, exact_planner 493.9
+C-o.1 the recipe
+  return per game: +202.97; per seed +246.5, +229.8, +204.6, +132.7, +164.6, +190.5, +249.1, +230.0, +209.9, +172.1
+      Student-t 95% on the per-seed means [+175.73, +230.20] (the interval C-o cited); hierarchical bootstrap [+177.45, +227.82]; crossed bootstrap [+165.32, +240.31]
+  games won 29.2%, died 1.9%, unfinished 68.9%; per seed won 33.2, 32.6, 29.5, 22.1, 25.8, 26.2, 32.8, 33.0, 28.9, 27.7; died 0.2, 3.1, 1.8, 2.1, 2.9, 0.0, 1.0, 3.1, 1.2, 3.3
+  recipe minus the heuristic (risk 0.4), paired: -376.89; per seed -333.4, -350.1, -375.3, -447.2, -415.2, -389.4, -330.8, -349.9, -370.0, -407.8
+      Student-t 95% on the per-seed means [-404.13, -349.66] (the interval C-o cited); hierarchical bootstrap [-402.94, -351.85]; crossed bootstrap [-418.05, -335.54]
+  recipe minus the exact-belief planner, paired: -290.91; per seed -247.4, -264.1, -289.3, -361.2, -329.2, -303.4, -244.8, -263.9, -284.0, -321.8
+      Student-t 95% on the per-seed means [-318.15, -263.68] (the interval C-o cited); hierarchical bootstrap [-316.43, -265.89]; crossed bootstrap [-329.00, -252.26]
+C-o.2 the model-free baseline
+  recipe minus the baseline, paired: +143.01; per seed +216.9, +185.0, +145.4, +77.9, +50.8, +142.2, +193.3, +169.8, +120.8, +128.0
+      Student-t 95% on the per-seed means [+106.12, +179.89] (the interval C-o cited); hierarchical bootstrap [+110.55, +174.92]; crossed bootstrap [+105.70, +180.38]
+C-o.3 the exact one-step model in play (EPR)
+  EPR minus the learned planner, paired: +180.04; per seed +184.1, +203.2, +136.2, +138.3, +176.2, +236.4, +147.2, +197.3, +235.7, +145.8
+      Student-t 95% on the per-seed means [+152.79, +207.29] (the interval C-o cited); hierarchical bootstrap [+155.24, +205.69]; crossed bootstrap [+148.13, +213.58]
+  EPR deaths 0.00% (per seed 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00); the gain is positive on 10 of 10 seeds
+C-o.4 the probes of the latent (MLP probe; mean over seeds, per-seed values beside it)
+  probe.cell_random_pct: 76.12; per seed 77.19, 76.68, 79.24, 68.02, 78.61, 78.74, 83.07, 79.29, 75.31, 65.08; Student-t 95% [72.2, 80.05]
+  probe.heading_random_pct: 82.63; per seed 86.03, 85.21, 85.99, 72.45, 86.79, 86.12, 86.33, 84.61, 86.27, 66.45; Student-t 95% [77.54, 87.71]
+  probe.pit_error: 0.05818; per seed 0.05568, 0.05874, 0.05715, 0.06569, 0.05931, 0.05513, 0.05232, 0.05548, 0.056, 0.0663; Student-t 95% [0.05492, 0.06144]
+  probe.cell_agent_pct: 88.21; per seed 86.69, 83.51, 91.23, 87.62, 91.92, 89.21, 90.1, 90.53, 89.19, 82.11; Student-t 95% [85.88, 90.54]
+  probe.heading_agent_pct: 91.84; per seed 92.1, 89.24, 92.96, 90.74, 93.26, 93.68, 93.34, 93.88, 92.55, 86.65; Student-t 95% [90.18, 93.5]
+  probe.pit_error_agent: 0.03722; per seed 0.03952, 0.04722, 0.03082, 0.03329, 0.02635, 0.03714, 0.0365, 0.03834, 0.03636, 0.04667; Student-t 95% [0.03262, 0.04182]
+  constant predictors of the pit hazard on random histories: median 0.07226, mean 0.08252 (runs/wumpus/w7/median_constant.json)
+
+CHECK PASSED: 46 of 46 values of C-o (runs/wumpus/w11/readout.json, all ten seeds) come out again
+[2026-12-11 11:45:32] C-v readout --check: exit 0
