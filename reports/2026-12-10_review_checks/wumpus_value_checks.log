@@ -1,0 +1,42 @@
+
+== runs/sweeps/rust_wumpus_dev/seed0 best.pt (collection 100), set 12345, 512 games: the replay equals analysis/games.npz bit for bit (175 s)
+  glitter latents: 182 in 182 games (V* = 999)
+    V (double) +1039.45 (median +1039.64; V_A +1037.75, V_B +1041.15); V - 999 +40.45; share above 999 1.000
+    R(z, GRAB) +998.48 (exact 999); P(GAME_OVER | z, GRAB) 1.0000; V(the game-over child of GRAB) +44.05 (exact 0)
+    THE TEST: V +1039.45 beside Q1(z, GRAB) = R + gamma sum_o P V(child) +1042.10 (as the tree forms it +1042.09); V - Q1 -2.65, |V - Q1| +3.35
+    V - 999 = reward error -0.52 + backed-up child +43.61 + Bellman residual -2.65
+    best other action's Q1 +1030.40; GRAB is the argmax of Q1 at 1.000; the agent grabbed at 1.000
+    heads at glitter latents: errors A +38.75, B +42.15; Pearson 0.655; same sign 1.000 (n 182)
+    heads at GRAB's game-over child: errors A +43.99, B +44.10; Pearson 0.837; same sign 1.000 (n 182)
+  post-game latents (V* = 0): first +44.05 (won +44.05, died +44.05; n 186); later +43.96, |V| max 44.21 (n 6739)
+    heads, first: errors A +43.993, B +44.101; Pearson 0.810; same sign 1.000
+    heads, later: errors A +43.956, B +43.964; Pearson 0.605; same sign 1.000
+  live latents 18861: R(z, GRAB) without GLITTER -1.01 (exact -1); FORWARD's game-over branch kept (P >= delta) at 0.485, its child's V +44.11 (exact 0), weight gamma P V in Q1(FORWARD) +19.38
+    heads at FORWARD's game-over child: errors A +44.04, B +44.19; Pearson 0.818; same sign 1.000 (n 9152)
+  two-hot bins: 255 over +-100100; 0: [0.0, 0.1] spacing 0.09; 999: [981.6, 1074.9] spacing 93.25; -1001: [-1074.9, -981.6] spacing 93.25
+  live actions, all (512 games, 18861 actions): FORWARD 0.304, TURN_LEFT 0.137, TURN_RIGHT 0.053, GRAB 0.401, SHOOT 0.105; idle GRAB (no GLITTER) 0.392, idle SHOOT (arrow spent) 0.090
+  live actions, won (182 games, 2428 actions): FORWARD 0.503, TURN_LEFT 0.186, TURN_RIGHT 0.072, GRAB 0.128, SHOOT 0.112; idle GRAB (no GLITTER) 0.053, idle SHOOT (arrow spent) 0.067
+  live actions, died (4 games, 133 actions): FORWARD 0.459, TURN_LEFT 0.301, TURN_RIGHT 0.113, GRAB 0.023, SHOOT 0.105; idle GRAB (no GLITTER) 0.023, idle SHOOT (arrow spent) 0.075
+  live actions, unfinished (326 games, 16300 actions): FORWARD 0.273, TURN_LEFT 0.128, TURN_RIGHT 0.050, GRAB 0.445, SHOOT 0.104; idle GRAB (no GLITTER) 0.445, idle SHOOT (arrow spent) 0.093
+  delta = 0 against delta = 0.001, paired over 512 games: +7.86 [-2.82, +18.55]; games changed 155 (first changed decision {'n': 155, 'mean': 19.470967741935485, 'median': 16.0, 'min': 1.0, 'max': 49.0}); return 275.9 -> 283.8, won 0.355 -> 0.367, died 0.008 -> 0.010 (199 s)
+
+== runs/sweeps/rust_wumpus_dev/seed1 best.pt (collection 100), set 12345, 512 games: the replay equals analysis/games.npz bit for bit (196 s)
+  glitter latents: 168 in 168 games (V* = 999)
+    V (double) +1032.98 (median +1033.41; V_A +1033.73, V_B +1032.24); V - 999 +33.98; share above 999 1.000
+    R(z, GRAB) +998.60 (exact 999); P(GAME_OVER | z, GRAB) 1.0000; V(the game-over child of GRAB) +34.66 (exact 0)
+    THE TEST: V +1032.98 beside Q1(z, GRAB) = R + gamma sum_o P V(child) +1032.92 (as the tree forms it +1032.92); V - Q1 +0.06, |V - Q1| +2.44
+    V - 999 = reward error -0.40 + backed-up child +34.32 + Bellman residual +0.06
+    best other action's Q1 +1023.46; GRAB is the argmax of Q1 at 1.000; the agent grabbed at 1.000
+    heads at glitter latents: errors A +34.73, B +33.24; Pearson 0.693; same sign 1.000 (n 168)
+    heads at GRAB's game-over child: errors A +34.55, B +34.77; Pearson 0.895; same sign 1.000 (n 168)
+  post-game latents (V* = 0): first +33.91 (won +34.66, died +30.32; n 203); later +30.99, |V| max 36.08 (n 6970)
+    heads, first: errors A +33.817, B +34.010; Pearson 0.930; same sign 1.000
+    heads, later: errors A +30.942, B +31.048; Pearson 0.990; same sign 1.000
+  live latents 18630: R(z, GRAB) without GLITTER -1.00 (exact -1); FORWARD's game-over branch kept (P >= delta) at 0.235, its child's V +30.44 (exact 0), weight gamma P V in Q1(FORWARD) +7.59
+    heads at FORWARD's game-over child: errors A +30.40, B +30.48; Pearson 0.927; same sign 1.000 (n 4385)
+  two-hot bins: 255 over +-100100; 0: [0.0, 0.1] spacing 0.09; 999: [981.6, 1074.9] spacing 93.25; -1001: [-1074.9, -981.6] spacing 93.25
+  live actions, all (512 games, 18630 actions): FORWARD 0.278, TURN_LEFT 0.201, TURN_RIGHT 0.077, GRAB 0.264, SHOOT 0.180; idle GRAB (no GLITTER) 0.255, idle SHOOT (arrow spent) 0.163
+  live actions, won (168 games, 2258 actions): FORWARD 0.452, TURN_LEFT 0.278, TURN_RIGHT 0.088, GRAB 0.114, SHOOT 0.069; idle GRAB (no GLITTER) 0.039, idle SHOOT (arrow spent) 0.026
+  live actions, died (35 games, 922 actions): FORWARD 0.470, TURN_LEFT 0.358, TURN_RIGHT 0.075, GRAB 0.047, SHOOT 0.051; idle GRAB (no GLITTER) 0.047, idle SHOOT (arrow spent) 0.015
+  live actions, unfinished (309 games, 15450 actions): FORWARD 0.241, TURN_LEFT 0.180, TURN_RIGHT 0.075, GRAB 0.299, SHOOT 0.204; idle GRAB (no GLITTER) 0.299, idle SHOOT (arrow spent) 0.192
+  delta = 0 against delta = 0.001, paired over 512 games: +7.29 [-11.12, +25.69]; games changed 208 (first changed decision {'n': 208, 'mean': 19.01923076923077, 'median': 14.0, 'min': 1.0, 'max': 49.0}); return 203.8 -> 211.1, won 0.328 -> 0.328, died 0.068 -> 0.057 (205 s)

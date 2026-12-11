@@ -539,6 +539,13 @@
 - **Reading:** the advantage reading rests on BA-POMCP minus ours (Welch) alone. If it contains zero, we claim no advantage over a tuned BA-POMCP.
 - **When:** after C-v, which ends the code freeze the required exploration argument needs. Cost: about 26 CPU-hours of development and at most 20 for the arms. The cores are to be agreed with the ipomcp project.
 
+**Addendum 2026-12-11 13:30: C-w's A4 is read (development data; PROTOCOL "C-w result, A4"), and C-v's first stage, m0, started at 13:22.**
+- **The value at the Wumpus gold is one error, consistently backed up.** V - Q1(z, GRAB) is -2.65 and +0.06, beside V - 999 of +40 and +34 (development seeds 0 and 1). The error is the post-game value: a finished game is valued +34 to +44 instead of 0. That holds at the game-over children of GRAB and FORWARD and at every post-game latent.
+- **The double value's two heads share the error:** the same sign at every latent whose truth is exact, Pearson 0.61 to 0.99. The review asked for this correlation before the paper presents the double value as a remedy; at these states the double value does not decorrelate the errors. How the paper words this is the audit session's decision.
+- **The reward head is exact where the answer is known** (R(z, GRAB) without GLITTER: -1.01 and -1.00). The two-hot bins are 0.09 apart at 0, so the post-game error is not a matter of the bins' resolution.
+- **delta = 0 changes no detectable return** (+7.9 [-2.8, +18.6] and +7.3 [-11.1, +25.7] per game), as predicted, so the review's withdrawal of M7c stands.
+- **Idle GRABs** are 30% to 45% of the actions in the unfinished games.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 

@@ -971,6 +971,42 @@ Every interval is Student-t 95% over the ten training seeds of a sweep. "Last" i
   - One favours `best.pt`: the stored decoder's linear probe on the agent's histories, +0.00055 [+0.00002, +0.00108], from 0.0178.
 - **Cost:** the stage took 60 minutes on the GPU (40 analyses, about 1.5 minutes each). The readout took 4 s on one CPU thread.
 
+## C-w result, A4: the learned value at the Wumpus gold (DEVELOPMENT data, read at once 2026-12-11 13:22; `reports/2026-12-10_review_checks/wumpus_value_checks.log`, `runs/wumpus/review_checks/value_checks/seed{0,1}.json`; stage l4_wumpus_value_checks at code state f89acab; development seeds 0 and 1 of `rust_wumpus_dev`, `best.pt`, development set 12345, 512 games each): ONE ERROR, CONSISTENTLY BACKED UP: A FINISHED GAME IS VALUED 34 TO 44, NOT 0
+
+The two numbers of each pair are seeds 0 and 1. V is the double value, the mean of its heads A and B.
+
+- **Exact check passed:** on both seeds the replayed games of the learned planner equal `analysis/games.npz` bit for bit (175 s and 196 s).
+- **The test, at the latents where the agent stands on the gold** (GLITTER, V* = 999; 182 and 168 latents, one per won game):
+  - V is +1039.45 and +1032.98, so V - 999 is +40.45 and +33.98; every one of these latents is valued above 999.
+  - R(z, GRAB) is 998.48 and 998.60 (exact 999), and P(GAME_OVER | z, GRAB) is 1.0000. **The game-over child of GRAB is valued +44.05 and +34.66 (exact 0).**
+  - Q1(z, GRAB) = R + gamma sum_o P V(child) is +1042.10 and +1032.92. **V - Q1(z, GRAB) is -2.65 and +0.06**, with mean |V - Q1| of 3.35 and 2.44.
+  - The decomposition V - 999 = reward error + backed-up child + Bellman residual is -0.52 + 43.61 - 2.65 on seed 0 and -0.40 + 34.32 + 0.06 on seed 1.
+  - GRAB is the argmax of Q1 at every glitter latent, and the agent grabbed at every one (the next action's Q1 is +1030.40 and +1023.46).
+  - **Reading, as registered:** V and Q1(z, GRAB) agree, beside V - 999. The value at the gold is a consistent backup of one error, the value after the game, which is not 0. It is not two errors that cancel.
+- **After the game (V* = 0):**
+  - The first post-game latent is valued +44.05 (n 186) and +33.91 (n 203). By outcome, won and died are +44.05 and +44.05 on seed 0, and +34.66 and +30.32 on seed 1.
+  - The later post-game latents are +43.96 and +30.99 (n 6,739 and 6,970), with |V| at most 44.21 and 36.08.
+- **The double value's two heads, where the truth is exact:**
+  - Both heads carry the error: at the glitter latents A +38.75 and B +42.15 on seed 0, A +34.73 and B +33.24 on seed 1.
+  - Their errors have the same sign at every such latent (share 1.000 in every class).
+  - Pearson correlation of the errors: 0.66 and 0.69 at the glitter latents; 0.84 and 0.90 at GRAB's game-over child; 0.81 and 0.93 at the first post-game latents; 0.61 and 0.99 at the later ones; 0.82 and 0.93 at FORWARD's game-over child.
+  - The double value does not decorrelate these errors.
+- **The reward head where the answer is known:** R(z, GRAB) without GLITTER is -1.01 and -1.00 (exact -1) over 18,861 and 18,630 live latents.
+- **FORWARD's game-over branch:**
+  - The observation prune keeps it (P >= delta) at 48.5% and 23.5% of the live latents.
+  - Its child is valued +44.11 and +30.44 (exact 0).
+  - Where it is kept, it adds gamma P V = +19.38 and +7.59 to Q1(z, FORWARD) on average.
+- **The two-hot bins:** 255 over +-100,100. They are 0.09 apart at 0 and 93.25 apart at 999 ([981.6, 1074.9]) and at -1001.
+- **The live actions** over all 512 games:
+  - Seed 0: FORWARD 0.304, TURN_LEFT 0.137, TURN_RIGHT 0.053, GRAB 0.401 and SHOOT 0.105. Of these, idle GRABs (no GLITTER) are 0.392 and idle SHOOTs (arrow spent) 0.090.
+  - Seed 1: 0.278, 0.201, 0.077, 0.264 and 0.180, with idle GRABs 0.255 and idle SHOOTs 0.163.
+  - Idle GRABs are 0.445 and 0.299 of the actions in the unfinished games (326 and 309 of 512), and 0.053 and 0.039 in the won games.
+- **delta = 0 against delta = 0.001**, paired over the 512 games (Student-t over games):
+  - The return changes by +7.86 [-2.82, +18.55] and +7.29 [-11.12, +25.69].
+  - The win share goes 0.355 -> 0.367 and 0.328 -> 0.328; the death share goes 0.008 -> 0.010 and 0.068 -> 0.057.
+  - **No change in the return is detected, as expected.** Individual games do change (155 and 208 of them, at their first changed decision on average at steps 19.5 and 19.0), because one changed decision changes the rest of a game.
+- **Cost:** 789 s on the GPU for both seeds (one process, at most 2.25 GB of host memory); the stage took 13 minutes.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 
