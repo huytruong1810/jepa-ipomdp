@@ -1,6 +1,5 @@
 #!/bin/bash
-# DRAFT, 2026-12-11. NOT A STAGE YET: it lives outside runs/week/stages.d/ and does not end in .sh, so the queue cannot
-# start it. It is launched with m0, in the same command line as m0's move and commit (m0's header).
+# A stage of the week queue since 2026-12-11, queued with m0 once C-v was registered (it was a draft until then).
 #
 # PROTOCOL.md C-v, part 2 of 2 (part 1: stage m0_rust_wumpus_heldout, which must have passed): every play of the crossed
 # design beyond m0's training runs and set-1 analyses, in this order (what later steps rely on first, EPR last):

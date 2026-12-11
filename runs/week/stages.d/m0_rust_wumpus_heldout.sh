@@ -1,11 +1,6 @@
 #!/bin/bash
-# DRAFT, 2026-12-11 (the single-set draft of 2026-12-09 rewritten to the crossed design). NOT A STAGE YET: it lives
-# outside runs/week/stages.d/ and does not end in .sh, so the queue cannot start it. To launch: stages l1 and l2 pass,
-# register C-v in PROTOCOL.md (draft reports/2026-12-02_rust_migration/wumpus_heldout_C-v_DRAFT.md) and commit, tell
-# the ipomcp project the hours and footprint, then move both stages into the queue and commit in ONE command line:
-# `git mv <this> runs/week/stages.d/m0_rust_wumpus_heldout.sh && git mv runs/week/m1_rust_wumpus_heldout_plays.sh.draft
-# runs/week/stages.d/m1_rust_wumpus_heldout_plays.sh && git commit` (both are tracked by then; the queue starts a stage
-# at its next poll once the gate passes, and PINNED refuses a stage file absent from HEAD).
+# A stage of the week queue since 2026-12-11, queued with m1 once C-v was registered after stages l1 and l2 passed (it
+# was a draft until then; the single-set draft of 2026-12-09 was rewritten to the crossed design on 2026-12-11).
 #
 # PROTOCOL.md C-v, part 1 of 2 (part 2: stage m1_rust_wumpus_heldout_plays): the held-out Wumpus design of C-a/C-o rerun
 # on the migrated code, crossed: training seeds 5-14 x analysis sets 20261019 (set 1, C-o's), 20261210, 20261211,
