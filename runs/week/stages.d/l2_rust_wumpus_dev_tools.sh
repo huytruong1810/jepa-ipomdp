@@ -1,9 +1,5 @@
 #!/bin/bash
-# DRAFT, 2026-12-11. NOT A STAGE YET: it lives outside runs/week/stages.d/ and does not end in .sh, so the queue cannot
-# start it. To launch: syntax-check it and commit it (`git add -f`: runs/ is gitignored), re-arm l1
-# (`rm runs/week/failed/l1_rust_wumpus_dev_refs` FIRST, so the queue takes l1 before this stage), then move it into
-# stages.d and commit in ONE command line, `git mv <this> runs/week/stages.d/l2_rust_wumpus_dev_tools.sh && git commit`:
-# the queue starts a stage at its next poll once the gate passes, and PINNED refuses a stage file absent from HEAD.
+# A stage of the week queue since 2026-12-11 (queued behind the re-armed l1; it was a draft until then).
 #
 # Rust migration, phase 7: the tools that PROTOCOL C-v adds to the held-out design (the crossed design of the
 # ruling of 2026-12-09 and the rulings of 2026-12-11; draft reports/2026-12-02_rust_migration/wumpus_heldout_C-v_DRAFT.md),
