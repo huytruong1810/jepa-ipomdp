@@ -502,6 +502,23 @@
 - **~~Correction to C-r~~ WITHDRAWN 2026-12-11.** The note claimed PROTOCOL line 604 misstated BA-POMCP's UCB constant. It did not: "20 (max R - min R)" is the product 2200, and that is the published constant (Katt, Oliehoek & Amato 2017, Table 1; `ba_pomcp.py`, section 4). So the baseline runs as published, and its weak result on the continuing Tiger is explained in that module's section 4b. The user's hold on the C-r rerun stands until the user changes it. The reviewer's ask is now: the published arm plus a tuned arm beside it (the true-model row already exists). **User ruling 2026-12-11: the hold is lifted.** C-r is rerun on the Rust implementation with the published arm unchanged plus a tuned arm, whose constant and budget are chosen on development seeds; it will be registered before its first run.
 - **For the paper (the audit seat's or the user's call):** no Tiger, I-Tiger or Wumpus number should be moved into the paper until C-u's open questions and C-v are settled. The reviewer's text items (M1, M6, M7d, minor) are listed in its file.
 
+**Addendum 2026-12-11 07:10: the five checks are registered as C-w and the BA-POMCP published arm as C-x; C-v is drafted to the crossed design; the BA-POMCP tuned arm waits for the code freeze to end.** Nothing has been read, and no paper number moves.
+- **C-w** (PROTOCOL, after C-u) registers the ordered checks A1-A4 and A8 before any of them ran on its data. Each has a script, its quantities, a stated reading and no pass rule.
+  - A1: the untrained-filter probe control on C-u.1's 20 Tiger runs.
+  - A2: the regret-sum estimator on the same runs over five evaluation sets. It runs on the JEPA sweep only if one run and set takes more than 10 minutes on one thread.
+  - A3: all 40 Tiger runs at their last checkpoint, paired with `best.pt`'s reports of C-u.1 and C-u.4 (GPU queue, about 1.3 h).
+  - A4: the learned value at the Wumpus gold, the GRAB reward, idling and a delta = 0 replay, on development seeds 0-1 (GPU queue, about 0.3 h). The count of pruned terminal branches is dropped by agreement with the reviewer: the death penalty enters through the edge reward, which is never pruned.
+  - A8: two references that do not model agent j, on the level-1 and level-2 folds: the paper's level-0 type, and the best of the sixteen growl counters, which uses the creaks. Their exact values go against the certified brackets, and their returns go against the learned planner on C-u.2's episodes. At the steps where the reference agent and that counter would act differently, it records whose action the learned planner takes. Predicted before any run: the counter's, in all four arms, each decided by a Student-t interval over its ten runs. The counters' values at level 1 were seen before (best 15.3567, 1.196 under the lower bound).
+  - The registration is committed once the CPU checks have passed, after the other project's quiet window of 12-11.
+- **C-v**, the Wumpus held-out rerun, is drafted in full (`reports/2026-12-02_rust_migration/wumpus_heldout_C-v_DRAFT.md`). It follows the crossed ruling of 12-09 and the rulings of 12-11.
+  - EPR plays on all five sets.
+  - The last checkpoint is played on all five sets, with probes on set 1. The probes at `best.pt` are on set 1 only.
+  - The draft adopts these review comments: the learned planner at 1 and 10 simulations, EPR minus the exact planner at 50 simulations, and the crossed interval over seeds × games as the one to cite, with seeds × sets beside it.
+  - About 88 GPU-hours in two stages. It is registered after two development stages pass: l1 (the pairing fix: the heuristic's rows are played on the GPU, as in the analysis) and l2 (every new tool end to end on development data).
+- **C-r:** BA-POMCP's UCB constant is fixed in the compiled core as H (max R - min R). Tuning it needs a code change, which the freeze of the reruns forbids until C-v is done.
+  - The published arm is registered as **C-x** (PROTOCOL, after C-w): C-r word for word on the Rust core, with C-s.2 at level 1 and the Tiger comparisons against C-u's rerun agents. It can run during C-v: about 4 CPU-hours, on the CPUs jepa already uses.
+  - The tuned arm is registered on its own before its first tuning run, after C-v. Its outline is fixed in C-x so that reading the published arm first cannot steer it.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
