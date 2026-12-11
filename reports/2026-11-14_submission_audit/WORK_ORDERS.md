@@ -523,6 +523,15 @@
 - **C-v**, the held-out Wumpus rerun on the migrated code, crossed over five analysis sets, was registered after the development stages passed. l1 passed its pairing check: the heuristic's rows, now played on the GPU, equal the analysed sweep's. l2 ran every new tool end to end on development data. Its cost line holds their times: about 83 GPU-hours, 40 in m0 (training and the set-1 analyses) and 43 in m1 (every other play, 34 of them EPR). The earlier estimate of 88 counted the sweep's whole per-seed overhead for each last-checkpoint analysis, which takes about 5 minutes. m0 and m1 run behind C-w's GPU checks A3 and A4.
 - **C-w:** the readout's check against the stored C-o design passed (all 46 values), and so did the rehearsals of A1, A2 and A8. A2's first registered job took 268 s, so A2 covers both sweeps (logged in the change log). A8's references passed both built-in checks on their first full run. The CPU checks run one at a time (about 10 to 14 CPU-hours); each readout runs once, after all its runs.
 
+**Addendum 2026-12-11 13:15: C-w's A3 is read (PROTOCOL "C-w result, A3").** It compares the last checkpoint (collection 40) with `best.pt` on all 40 Tiger runs, on C-u.1's episodes. No ledger number changes. What the paper cites is the audit session's decision.
+- **The learned planner's gap, last minus best, contains zero in every sweep:**
+  - migrated code: +0.18 [-0.26, +0.61] JEPA, +0.02 [-0.09, +0.13] decoder;
+  - stored runs: +0.10 [-0.01, +0.21] JEPA, +0.08 [-0.06, +0.23] decoder.
+  - By the registered reading, selecting by the best evaluation does not drive the Tiger headline. All four differences favour the last checkpoint.
+- **At the last checkpoint the migrated arms are closer to the optimal agent:** JEPA -0.055 [-0.128, +0.018] (at `best.pt` -0.23 [-0.66, +0.19], C-u.1), decoder -0.089 [-0.169, -0.009].
+- **C-u.1's JEPA seed 7** is -1.79 at `best.pt` (collection 15) and -0.03 at its last checkpoint, inside the other seeds' spread (-0.33 to +0.02). By the registered reading its loss at `best.pt` is a selection effect. C-u.4 could narrow that run only to "training or selection".
+- **No change between the checkpoints:** the decoded-belief agents' gaps do not differ between the two. The probes are as good or slightly better at the last checkpoint (descriptive).
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 

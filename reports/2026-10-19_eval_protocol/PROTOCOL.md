@@ -891,6 +891,36 @@ Bracket [13.2627, 14.2574], width 0.995; the reference agent scores 14.646 on th
 - C-s.2 is not read here (C-u.2).
 - **C-u.2 is complete:** four arms, forty seeds, no driver-fault rerun in any stage (`runs/week/aborted.log`).
 
+## C-w result, A3: the last checkpoint on the canonical Tiger (read once 2026-12-11 13:10; `reports/2026-12-10_review_checks/tiger_latest_checkpoint.log`, `runs/tiger/rerun/latest/readout.json`; stage l3_tiger_latest at code state f89acab, 40 runs, analysis seed 12345, 512 episodes, no driver-fault rerun): SELECTION DOES NOT DRIVE THE HEADLINE; SEED 7'S LOSS IS A SELECTION EFFECT
+
+Every interval is Student-t 95% over the ten training seeds of a sweep. "Last" is collection 40, the end of training.
+
+- **Exact checks passed** (the readout raises otherwise):
+  - the settings;
+  - the optimal agent's return is equal in both reports of every run;
+  - every last report is at collection 40;
+  - the learned planner's return is equal in the nine runs whose `best.pt` is collection 40 too (C-u.1 JEPA seeds 3, 4, 6 and 9; C-u.1 decoder seeds 3, 4 and 9; seed 7 of each stored sweep).
+  - The stage also checked that the 40 `best.pt` reports were unchanged (sha256). Every `best.pt` interval below equals C-u.1's and C-u.4's to their two decimals.
+- **The learned planner's gap to the optimal agent** (`best.pt`; last; last minus best):
+  - C-u.1 JEPA (migrated code): -0.234 [-0.659, +0.191]; -0.055 [-0.128, +0.018]; **+0.179 [-0.255, +0.613]**.
+  - C-u.1 decoder (migrated code): -0.112 [-0.252, +0.029]; -0.089 [-0.169, -0.009]; **+0.023 [-0.086, +0.131]**.
+  - Stored JEPA runs (`polyak`, Python code, analysed as in C-u.4): -0.126 [-0.227, -0.026]; -0.028 [-0.088, +0.033]; **+0.098 [-0.011, +0.208]**.
+  - Stored decoder runs (`decoder`, Python code, analysed as in C-u.4): -0.101 [-0.211, +0.010]; -0.018 [-0.106, +0.070]; **+0.083 [-0.062, +0.227]**.
+  - **Reading, as registered: last minus best contains zero in every sweep, so selecting by the best evaluation does not drive the Tiger headline.**
+  - Descriptive: all four differences are positive, so the last checkpoint is, if anything, the better one. Its interval is also the narrower one in each sweep.
+- **C-u.1's JEPA seed 7** (`best.pt` at collection 15, the earliest of the 40 runs):
+  - Its gap is -1.787 at `best.pt` and -0.026 at the last checkpoint, a difference of +1.761.
+  - The other nine seeds' gaps at their last checkpoint lie between -0.325 and +0.019.
+  - **Reading, as registered: seed 7's gap at its last checkpoint lies within the other seeds' spread, so its loss at `best.pt` is a selection effect.**
+- **The decoded-belief agents' gaps, last minus best** (in the order C-u.1 JEPA, C-u.1 decoder, stored JEPA, stored decoder). All eight intervals contain zero.
+  - MLP probe: +0.037 [-0.136, +0.211], +0.040 [-0.124, +0.203], -0.141 [-0.334, +0.053] and -0.068 [-0.201, +0.065].
+  - Linear probe: +0.515 [-0.336, +1.366], -0.445 [-1.352, +0.462], +0.054 [-1.024, +1.131] and +0.396 [-1.379, +2.171].
+- **The probes' mean L1 and KL, last minus best** (linear and MLP, random and agent histories; no reading was registered):
+  - In the C-u.1 sweeps, all 16 intervals contain zero.
+  - In the stored sweeps, 10 of 16 exclude zero. Nine of them favour the last checkpoint: for example, the MLP probe's mean L1 on random histories moves by -0.00022 [-0.00042, -0.00002] for JEPA and -0.00029 [-0.00044, -0.00014] for the decoder, from `best.pt` values of 0.0036 and 0.0034.
+  - One favours `best.pt`: the stored decoder's linear probe on the agent's histories, +0.00055 [+0.00002, +0.00108], from 0.0178.
+- **Cost:** the stage took 60 minutes on the GPU (40 analyses, about 1.5 minutes each). The readout took 4 s on one CPU thread.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 
