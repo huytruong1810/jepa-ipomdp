@@ -1,0 +1,9 @@
+certified bracket [16.5526, 19.6692] (lower: unseeded HSVI, 1000 trials, epsilon 0.5, commit ab24e11; upper: information relaxation, delay 2 (reports/2026-12-02_rust_migration/itiger_level1_benchmark.log, ab24e11)); reference agent 15.702 on the 256 paired episodes
+
+itiger/main: return -9.582; gap to the reference agent -25.285 [-28.635, -21.934] (Student-t over 10 runs); per run [-19.239, -23.526, -32.921, -19.437, -20.514, -29.435, -28.745, -23.769, -27.785, -27.474]
+  mean return against the bracket: -9.582 in [16.5526, 19.6692]
+  learning curve (mean over runs, per 2,000 steps): -19.28, -14.19, -9.65, -11.48, -14.12, -11.34, -8.19, -11.35, -9.20, -7.21
+
+itiger/known_t: return -16.871; gap to the reference agent -32.573 [-38.464, -26.682] (Student-t over 10 runs); per run [-40.645, -28.907, -20.315, -40.208, -23.365, -24.257, -30.887, -42.721, -34.026, -40.403]
+  mean return against the bracket: -16.871 in [16.5526, 19.6692]
+  learning curve (mean over runs, per 2,000 steps): 4.82, -7.35, -13.35, -18.50, -19.22, -12.38, -11.31, -19.85, -20.91, -18.07

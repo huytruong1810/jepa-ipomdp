@@ -1180,6 +1180,75 @@ The node-blind reference is the same counter at both levels: t2.restart_from_gro
 - **Descriptive:** the share of episodes with at least one step off argmax Q* is 0.78 (JEPA) and 0.62 (decoder) for the decoded MLP agents, 1.00 for the linear ones, and 0.14 and 0.11 for the learned planners.
 - **Cost:** 1.6 min (JEPA) and 2.1 min (decoder) per run and set on one CPU thread, plus one probe fit per run; the readout took 14 s.
 
+## C-x result: the BA-POMCP campaign of C-r on the migrated code (read once 2026-12-12 02:03; logs beside their scripts in `reports/2026-10-19_eval_protocol/`: `ba_pomcp_tiger_readout_rust.log`, `ba_pomcp_itiger_readout_rust.log` and `<sweep>_paired_readout.log` for the four sweeps; runner at 4871b52 on the reruns' code state f89acab): OURS AHEAD OF EVERY BA-POMCP ARM ON BOTH DOMAINS, AS IN C-r
+
+All 540 jobs finished (Tiger: 4 arms x 10 runs x 9 parts; the Interactive Tiger: 2 x 10 x 9), and the campaign logs hold no error. Intervals are Student-t 95% over the 10 runs, or over the 10 training seeds for ours. C-r's numbers are given beside, but they come from other episodes (see "Post hoc" below).
+
+**Tiger.** The optimal agent scores 20.071 on the 256 paired episodes of simulator seed 11. Gap to the optimal agent, per episode:
+
+| Arm | Return | Gap to optimal | BA-POMCP minus ours, JEPA (Welch) | C-r's gap |
+|---|---|---|---|---|
+| ours, JEPA (`rust_tiger_jepa`, N = 50) | 20.04 | -0.029 [-0.148, +0.091] | | -0.087 [-0.237, +0.062] (C-q.3) |
+| ours, decoder (`rust_tiger_decoder`, N = 50) | 19.95 | -0.123 [-0.263, +0.016] | | |
+| main (paper prior, EXPECTED_MDP, 1000 simulations) | 13.56 | -6.514 [-7.549, -5.480] | -6.486 [-7.523, -5.448] | -6.756 [-8.408, -5.104] |
+| matched (50 simulations) | -21.65 | -41.724 [-43.731, -39.717] | -41.695 [-43.704, -39.687] | -40.987 [-42.598, -39.375] |
+| uniform rollouts (1000) | 7.67 | -12.404 [-13.173, -11.635] | -12.375 [-13.148, -11.602] | -13.898 [-14.929, -12.866] |
+| weak prior (1.25 / 0.75) | -92.51 | -112.581 [-271.981, +46.819] | -112.552 [-271.952, +46.848] | -61.215 [-183.484, +61.054] |
+
+- **Against the decoder sweep,** BA-POMCP minus ours is: main -6.391 [-7.430, -5.353], matched -41.601 [-43.610, -39.592], uniform -12.280 [-13.055, -11.506], weak -112.458 [-271.857, +46.942].
+- **The weak arm:** eight runs lie at -2.6 to -9.1; runs 1 and 5 lie at -537.0 and -533.7.
+- **Learning curves** (mean over runs, per 2,000 environment steps):
+  - main stays between 9.24 and 16.30, with 15.21 in the first block and 12.44 in the last;
+  - ours, the greedy evaluations during training: -19.88 at 32,000 steps, 18.67 at 96,000 and 19.85 at 160,000.
+
+**Interactive Tiger, level 1.** The certified bracket of V*(b0) is [16.5526, 19.6692] (`runs/benchmarks/rust/itiger_level1.pt`), and the reference agent scores 15.702 on the 256 paired episodes. Gap to the reference agent, per episode:
+
+| Arm | Return | Gap to the reference agent | BA-POMCP minus ours, JEPA / decoder (Welch) | C-r's gap; for ours, C-s.2's |
+|---|---|---|---|---|
+| ours, JEPA (`rust_itiger_l1_jepa`) | 14.33 | -1.373 [-1.469, -1.278] | | -2.999 [-3.085, -2.913] |
+| ours, decoder (`rust_itiger_l1_decoder`) | 14.25 | -1.449 [-1.831, -1.067] | | -2.512 [-2.764, -2.260] |
+| main (T uninformed, O oriented, EXPECTED_MDP, 1000) | -9.58 | -25.285 [-28.635, -21.934] | -23.911 [-27.263, -20.560] / -23.835 [-27.195, -20.476] | -30.411 [-33.433, -27.388] |
+| known_t (T known as well; the upper reference) | -16.87 | -32.573 [-38.464, -26.682] | -31.200 [-37.091, -25.309] / -31.124 [-37.020, -25.229] | -34.809 [-39.712, -29.906] |
+
+- **The bracket:** both BA-POMCP arms' mean returns lie 26 to 33 below its lower end.
+- **Learning curves:**
+  - main rises from -19.28 in the first block to -7.21 in the last;
+  - known_t falls from +4.82 to -18.07, as in C-r (-5.06 to -13.83). C-r's diagnostics put this down to its model becoming right under a search that cannot plan the fold.
+- **Cost:**
+  - the BA-POMCP campaign took 5.7 h on one thread: Tiger 1.7 h, the Interactive Tiger 4.0 h, against the registered estimate of about 4 CPU-hours;
+  - our Tiger plays took 84 to 90 s per seed;
+  - BA-POMCP's evaluation processes peaked at 1.9 GB.
+
+**Reading.**
+- **Ahead on both domains:** our agent ends ahead of every BA-POMCP arm on both domains.
+  - On Tiger, by 6.5 per episode at BA-POMCP's published budget, and by 41.7 at our budget of 50.
+  - On the Interactive Tiger, by 23.9 against the main arm.
+  - Ours is told neither the states nor the rewards. BA-POMCP is told the states (on the Interactive Tiger, the interactive state space) and the rewards.
+- **Not sample-matched,** as in C-r: BA-POMCP plays its final policy after 20,000 learning steps, while ours trains for 256,000 steps and is at -19.88 after 32,000.
+- **C-x reproduces C-r:**
+  - the same ranking of the arms;
+  - every BA-POMCP arm far below ours;
+  - the weak prior's mirrored-model failure;
+  - known_t below main, with a falling learning curve.
+
+**Post hoc** (written after the read, not registered; `reports/2026-10-19_eval_protocol/cx_post_hoc.py` and `.log`):
+1. **The episodes moved.** The migrated simulator draws other episodes from seed 11. The optimal agent scores 20.071 here and 22.375 in C-r, and the reference agent 15.702 and 16.306. So C-x and C-r are not paired.
+2. **The weak arm's failures are the mirrored model, as in C-r.** Read from the runs' agent files:
+   - Runs 1 and 5 converged to a listening accuracy of 0.150 and 0.154 on every particle, like C-r's run 9 (0.148).
+   - The other 38 runs of the four arms learned 0.840 to 0.858 (truth 0.85).
+   - Without the mirrored runs, the weak arm's gap is -6.89 over its eight other runs; C-r's nine other runs gave -7.17.
+3. **C-x against C-r, per arm** (Welch on the per-run gaps, C-x minus C-r):
+   - Tiger: main +0.24 [-1.59, +2.08], matched -0.74 [-3.14, +1.66], uniform +1.49 [+0.29, +2.70], weak -51.4 [-238.8, +136.1];
+   - the Interactive Tiger: main +5.13 [+0.93, +9.32], known_t +2.24 [-4.90, +9.37].
+   - **The episode-set noise.** These intervals leave out the noise of the shared episode set, which every run of a campaign plays. It can be estimated from C-x's per-episode gaps, as the component common to the ten runs. By that estimate, one set of 256 episodes moves an arm's mean gap with a standard deviation of 0.51 (main), 1.75 (matched), 1.19 (uniform), 1.45 (Interactive Tiger main) and 1.80 (known_t).
+   - **Counting that noise for both campaigns,** the Interactive Tiger main's +5.13 is 1.79 standard deviations, uniform's +1.49 is 0.84, and every other arm's difference is smaller.
+   - **The implementations:** the migration's in-distribution checks found no difference between them (`reports/2026-12-02_rust_migration/compare_ba_pomcp.log`). Those checks include the Interactive Tiger's root decision at b0 under both priors and its particle update.
+4. **Our Interactive Tiger gap moved with the episodes.** Our gap to the reference agent is -1.37 (JEPA) and -1.45 (decoder) here, against C-s.2's -3.00 and -2.51. Two things changed: the arms were retrained on the migrated code (C-u.2; C-u.5 found no difference between the implementations' trained agents), and the episodes differ.
+   - The same estimate gives our gap an episode-set standard deviation of 1.08 (JEPA) and 1.06 (decoder). That is about 11 and 3 times the half-widths of the seed intervals.
+   - The shifts from C-s.2 (1.63 and 1.06) are 1.1 and 0.7 standard deviations of a difference between two sets.
+   - On Tiger, the episode-set standard deviation of our gap is 0.05 (JEPA) and 0.04 (decoder), so there the seed intervals hold.
+   - **For the paper:** an Interactive Tiger gap to the reference agent measured on one set of 256 episodes, here and in C-s.2, carries about ±2.1 (95%) of episode-set noise that its seed interval does not show. The difference to BA-POMCP, about 24, is not in question.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 

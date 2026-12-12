@@ -1,0 +1,6 @@
+certified bracket [16.55258, 19.66921] (lower: unseeded HSVI, 1000 trials, epsilon 0.5, commit ab24e11; upper: information relaxation, delay 2 (reports/2026-12-02_rust_migration/itiger_level1_benchmark.log, ab24e11))
+reference agent of runs/benchmarks/rust/itiger_level1.pt: 15.702 on the 256 paired episodes of simulator seed 11
+ours (runs/sweeps/rust_itiger_l1_jepa, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; told neither the states nor the rewards): return 14.329; gap to the reference agent of runs/benchmarks/rust/itiger_level1.pt -1.373 [-1.469, -1.278] (Student-t over 10 seeds); per seed [-1.286, -1.351, -1.403, -1.536, -1.294, -1.36, -1.663, -1.356, -1.232, -1.252]
+  BA-POMCP main (told the interactive state space and the rewards): gap -25.285 [-28.635, -21.934] over 10 runs; minus ours -23.911 [-27.263, -20.560] (Welch, 9.0 df)
+  BA-POMCP known_t (told the interactive state space and the rewards): gap -32.573 [-38.464, -26.682] over 10 runs; minus ours -31.200 [-37.091, -25.309] (Welch, 9.0 df)
+cost of the play per seed: 110 s on one CPU thread (model build included), peak RSS 884 MB

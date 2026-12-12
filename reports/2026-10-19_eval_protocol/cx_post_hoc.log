@@ -1,0 +1,26 @@
+1. Tiger: learned listening accuracy per run (particle mean, min, max; truth 0.85)
+   main     [(0.845, 0.845, 0.846), (0.855, 0.854, 0.855), (0.847, 0.846, 0.847), (0.848, 0.847, 0.849), (0.85, 0.85, 0.851), (0.846, 0.846, 0.846), (0.85, 0.849, 0.85), (0.849, 0.848, 0.849), (0.849, 0.849, 0.85), (0.856, 0.856, 0.856)]
+   matched  [(0.845, 0.844, 0.845), (0.856, 0.855, 0.856), (0.84, 0.839, 0.841), (0.841, 0.84, 0.841), (0.847, 0.845, 0.848), (0.841, 0.84, 0.843), (0.847, 0.847, 0.848), (0.857, 0.855, 0.857), (0.857, 0.856, 0.858), (0.843, 0.842, 0.844)]
+   uniform  [(0.852, 0.852, 0.853), (0.851, 0.851, 0.852), (0.846, 0.846, 0.847), (0.851, 0.851, 0.851), (0.853, 0.853, 0.854), (0.846, 0.845, 0.846), (0.846, 0.846, 0.846), (0.854, 0.853, 0.854), (0.842, 0.842, 0.843), (0.85, 0.85, 0.85)]
+   weak     [(0.855, 0.854, 0.855), (0.15, 0.15, 0.151), (0.842, 0.842, 0.843), (0.858, 0.858, 0.859), (0.849, 0.849, 0.85), (0.154, 0.153, 0.154), (0.847, 0.846, 0.847), (0.848, 0.847, 0.848), (0.851, 0.85, 0.851), (0.846, 0.845, 0.846)]
+
+3. The episode-set standard deviation of each mean gap (component common to all runs), C-x
+   BA-POMCP tiger/main     gap    -6.514; per-episode sd  26.55; episode-set sd 0.513
+   BA-POMCP tiger/matched  gap   -41.724; per-episode sd  57.18; episode-set sd 1.752
+   BA-POMCP tiger/uniform  gap   -12.404; per-episode sd  33.64; episode-set sd 1.193
+   BA-POMCP tiger/weak     gap  -112.581; per-episode sd 216.05; episode-set sd 0.000
+   ours rust_tiger_jepa          gap    -0.029; per-episode sd   7.47; episode-set sd 0.053; reference agent 20.071 per episode
+   ours rust_tiger_decoder       gap    -0.123; per-episode sd   3.17; episode-set sd 0.036; reference agent 20.071 per episode
+   BA-POMCP itiger/main     gap   -25.285; per-episode sd  39.22; episode-set sd 1.446
+   BA-POMCP itiger/known_t  gap   -32.573; per-episode sd  54.75; episode-set sd 1.801
+   ours rust_itiger_l1_jepa      gap    -1.373; per-episode sd  17.51; episode-set sd 1.084; reference agent 15.702 per episode
+   ours rust_itiger_l1_decoder   gap    -1.449; per-episode sd  17.84; episode-set sd 1.062; reference agent 15.702 per episode
+
+2. C-x minus C-r per arm (Welch on the per-run gaps; not paired: other episodes), and the difference in standard deviations once the episode set's noise is counted for both campaigns (section 3)
+   tiger/main         +0.242 [  -1.594,   +2.077] (Welch, 15.1 df, p 0.783); with the episode sets: +0.21 sd
+   tiger/matched      -0.737 [  -3.136,   +1.661] (Welch, 17.2 df, p 0.526); with the episode sets: -0.27 sd
+   tiger/uniform      +1.494 [  +0.292,   +2.696] (Welch, 16.6 df, p 0.018); with the episode sets: +0.84 sd
+   tiger/weak        -51.366 [-238.842, +136.111] (Welch, 16.9 df, p 0.571); with the episode sets: -0.58 sd
+   itiger/main        +5.126 [  +0.932,   +9.320] (Welch, 17.8 df, p 0.019); with the episode sets: +1.79 sd
+   itiger/known_t     +2.236 [  -4.899,   +9.371] (Welch, 17.4 df, p 0.518); with the episode sets: +0.53 sd
+   weak prior without its catastrophic runs (gap above -100): C-x -6.891 over 8 runs; C-r -7.168 over 9 runs

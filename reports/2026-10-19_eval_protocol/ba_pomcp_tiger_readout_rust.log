@@ -1,0 +1,20 @@
+optimal agent on the 256 paired episodes: 20.071 (certified error 9.8e-04)
+ours (runs/sweeps/rust_tiger_jepa, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], the learned planner at its trained budget): gap -0.029 [-0.148, +0.091]; per seed [-0.065, -0.028, -0.114, 0.0, 0.096, -0.291, 0.0, 0.333, -0.186, -0.034]
+
+tiger/main: return 13.557; gap to the optimal agent -6.514 [-7.549, -5.480] (Student-t over 10 runs); per run [-7.689, -5.974, -5.775, -6.573, -9.162, -6.525, -4.207, -5.136, -6.105, -8.0]
+  BA-POMCP minus ours: -6.486 [-7.523, -5.448] (Welch, 9.2 df)
+  learning curve (mean over runs, per 2,000 steps): 15.21, 12.00, 11.68, 15.11, 16.30, 11.43, 11.37, 14.06, 9.24, 12.44
+
+tiger/matched: return -21.653; gap to the optimal agent -41.724 [-43.731, -39.717] (Student-t over 10 runs); per run [-41.51, -46.206, -37.669, -39.231, -42.594, -38.834, -40.069, -42.093, -45.004, -44.03]
+  BA-POMCP minus ours: -41.695 [-43.704, -39.687] (Welch, 9.1 df)
+  learning curve (mean over runs, per 2,000 steps): -15.51, -25.43, -22.32, -14.80, -19.21, -22.09, -18.44, -20.84, -23.89, -21.74
+
+tiger/uniform: return 7.667; gap to the optimal agent -12.404 [-13.173, -11.635] (Student-t over 10 runs); per run [-11.706, -12.977, -12.331, -11.916, -11.4, -11.084, -14.653, -12.565, -13.517, -11.888]
+  BA-POMCP minus ours: -12.375 [-13.148, -11.602] (Welch, 9.4 df)
+  learning curve (mean over runs, per 2,000 steps): 5.79, 4.27, 9.04, 7.41, 11.27, 4.67, 8.47, 9.85, 6.01, 6.25
+
+tiger/weak: return -92.510; gap to the optimal agent -112.581 [-271.981, +46.819] (Student-t over 10 runs); per run [-8.232, -537.027, -2.582, -9.058, -8.812, -533.654, -7.345, -5.217, -9.054, -4.827]
+  BA-POMCP minus ours: -112.552 [-271.952, +46.848] (Welch, 9.0 df)
+  learning curve (mean over runs, per 2,000 steps): -13.53, -91.96, -93.95, -88.50, -89.62, -92.81, -92.36, -90.57, -93.15, -92.95
+
+ours, greedy evaluation during training (mean over seeds): 32000: -19.88, 64000: -12.55, 96000: 18.67, 128000: 19.95, 160000: 19.85, 192000: 20.76, 224000: 19.56, 256000: 19.46

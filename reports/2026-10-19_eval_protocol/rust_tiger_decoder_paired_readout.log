@@ -1,0 +1,7 @@
+exact optimal agent: 20.071 on the 256 paired episodes of simulator seed 11
+ours (runs/sweeps/rust_tiger_decoder, seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; told neither the states nor the rewards): return 19.948; gap to the exact optimal agent -0.123 [-0.263, +0.016] (Student-t over 10 seeds); per seed [-0.536, 0.079, 0.0, 0.0, -0.344, -0.027, -0.217, -0.188, 0.0, 0.0]
+  BA-POMCP main (told the states and the rewards): gap -6.514 [-7.549, -5.480] over 10 runs; minus ours -6.391 [-7.430, -5.353] (Welch, 9.3 df)
+  BA-POMCP matched (told the states and the rewards): gap -41.724 [-43.731, -39.717] over 10 runs; minus ours -41.601 [-43.610, -39.592] (Welch, 9.1 df)
+  BA-POMCP uniform (told the states and the rewards): gap -12.404 [-13.173, -11.635] over 10 runs; minus ours -12.280 [-13.055, -11.506] (Welch, 9.6 df)
+  BA-POMCP weak (told the states and the rewards): gap -112.581 [-271.981, +46.819] over 10 runs; minus ours -112.458 [-271.857, +46.942] (Welch, 9.0 df)
+cost of the play per seed: 84 s on one CPU thread (model build included), peak RSS 826 MB

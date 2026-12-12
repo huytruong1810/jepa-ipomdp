@@ -584,6 +584,14 @@
 - **When:** on the CPU after C-x, about 6 to 7 CPU-hours from about midnight. Each part is read once.
 - **Amended before any run (21:41), on four comments of the internal review:** C-z.2 prints a one-sided 95% upper bound on the loss and states that it supports no equivalence claim. It also names its exact zeros in last minus best. C-z.1 cites the agent's own count of decisions off argmax, prints a replay count, and splits the difference from A1 in both orders with no shares. For the paper: Tiger's near-optimality reads "loses at most X per episode (95% upper confidence bound)", not "matches".
 
+**Addendum 2026-12-12 02:11: C-x is read (PROTOCOL "C-x result"). Ours is ahead of every BA-POMCP arm on both domains, as in C-r.**
+- **Tiger:** gaps to the optimal agent: ours -0.029 [-0.148, +0.091] (JEPA) and -0.123 [-0.263, +0.016] (decoder); BA-POMCP main -6.514 [-7.549, -5.480]. BA-POMCP minus ours is -6.49 [-7.52, -5.45], and -41.7 at our budget of 50.
+- **Interactive Tiger, level 1:** gaps to the reference agent: ours -1.373 and -1.449; BA-POMCP main -25.285. BA-POMCP minus ours is -23.9 [-27.3, -20.6].
+- **For the paper:**
+  - Seed 11 gives other episodes on the migrated code than in C-r: the optimal agent scores 20.071 there, the reference agent 15.702.
+  - An Interactive Tiger gap to the reference agent on one set of 256 episodes carries about ±2.1 of episode-set noise beyond its seed interval (post hoc). Our gap moved from C-s.2's -3.00 / -2.51 to -1.37 / -1.45 with the episodes.
+  - Post hoc, the weak prior's two catastrophic runs are the mirrored model, like C-r's run 9.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
