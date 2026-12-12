@@ -1090,6 +1090,11 @@ The node-blind reference is the same counter at both levels: t2.restart_from_gro
   - Training lowers those errors 4- to 7-fold, makes the MLP probe's suboptimal decisions 19 to 30 times rarer, and cuts the decoded-belief agent's loss by 2.1 to 2.4.
   - Every trained-minus-untrained interval excludes zero, in both sweeps.
 - **Cost:** 8.7 min (JEPA) and 10.5 min (decoder) per run on one CPU thread; the readout took 10 s.
+- **Note added after the read (2026-12-11 20:00, raised by the internal review; no number changes): which probe and which histories.**
+  - The decision quantities above use the probe fitted on the agent's histories, scored on the agent's held-out histories, as the analysis's bounds do (`tiger_untrained_control.py`, `fits["agent"]` on `data["agent"]`).
+  - The decoded-belief agent plays with the probe fitted on random histories, on its own trajectories, as `analyze_beliefs` does (`fits["random"]`).
+  - In A2 that agent takes at least one action off argmax Q* on the exact belief in 78% (JEPA) and 62% (decoder) of its 100-step episodes. So at least 0.78% and 0.62% of its decisions are off argmax, 5 to 7 times the MLP rates above (0.14% and 0.09%).
+  - The two rates describe different probes on different histories: quote each with its probe and its histories.
 
 ## C-w result, A2: the regret-sum estimator on the canonical Tiger (read once 2026-12-11 19:52; `reports/2026-12-10_review_checks/tiger_regret_sum.log`; both sweeps under the scope rule, change log 2026-12-11; plays on the CPU at commits 734a546 and 98049b6, the same script, on code state f89acab; per sweep 10 runs x 5 episode sets x 512 episodes, the sets of C-u.1 and C-q.9): THE PREDICTION HOLDS: THE REGRET SUM REMOVES THE SET EFFECT AND AGREES WITH THE PAIRED GAP
 

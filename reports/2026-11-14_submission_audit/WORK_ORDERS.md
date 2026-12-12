@@ -567,6 +567,17 @@
   - For the paper (the audit session decides): the regret sum is the low-noise estimator for the decoded-belief agents' gaps on Tiger. One set alone can make the decoded MLP agent beat the optimal agent on the paired return (+0.46 and +0.89 on set 20261129).
 - **C-w is complete:** A1, A2, A3, A4 and A8 are read. The C-x CPU runner started at 19:50.
 
+**Addendum 2026-12-11 20:00: which probe each Tiger decision number uses (raised by the internal review; PROTOCOL "C-w result, A1", the note at its end).**
+- **Two different probes.** The suboptimal-decision rate, one-step regret and value error (the analysis's bounds, and A1) use the probe fitted on the planner's histories, scored on the planner's held-out histories. The decoded-belief agent, whose return gap is reported, plays with the probe fitted on random histories, on its own trajectories.
+- **A support shift in small.** In A2 that agent goes off argmax Q* at least once in 78% (JEPA) and 62% (decoder) of its 100-step episodes. That is at least 0.78% and 0.62% of its decisions, 5 to 7 times the 0.14% and 0.09% of the planner-fit probe on the planner's histories. It is the same kind of shift as on Wumpus.
+- **For the paper (the audit session decides):**
+  - state each rate with its probe and its histories;
+  - check that no bound computed with one probe is paired with a return played with the other;
+  - the regret sum (A2) is the Tiger estimator with the least noise, and it depends far less than the paired return on decisions flipped by the device the probe was fitted on.
+- **Proposed, not ordered (the user decides):**
+  - (a) the random-fit probe's decisions scored on the decoded agent's own histories, minutes of CPU per run;
+  - (b) A2's regret sum at the last checkpoint, beside A3's paired gap, about 3 CPU-hours after C-x.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
