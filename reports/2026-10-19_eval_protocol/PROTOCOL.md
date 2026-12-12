@@ -1330,6 +1330,89 @@ The weak arm's interval is the spread of its runs either way: [-271.99, +46.82].
 - **BA-POMCP:** every arm's crossed interval stays far below ours on both domains. The 24-point margin on the Interactive Tiger is not in question.
 - **For the paper** (the internal review's advice): cite the Interactive Tiger gaps with the crossed interval and the registered one beside it. Tiger's keep the registered interval, with the crossed one beside it.
 
+## C-z result: two follow-ups of C-w on the canonical Tiger (read once 2026-12-12 11:42; `reports/2026-12-10_review_checks/tiger_decoded_decisions.log` and `tiger_regret_sum_latest.log`; plays on the CPU through `runs/week/cz_cpu_jobs.sh` from 02:01 to 11:41 on 2026-12-12, at commits 813aa44 (C-z.1, JEPA) and 259ff99 (the other three jobs), whose four scripts are those of 813aa44, on code state f89acab)
+
+Every interval is Student-t 95% over the ten training seeds of a sweep unless it is marked crossed. The crossed ones are C-q.9's analysis over runs x episode sets, with Satterthwaite df.
+
+### C-z.1: the decoded-belief agent's decisions on its own histories (C-u.1's 20 runs at `best.pt`, analysis seed 12345, 512 episodes)
+
+- **Checks passed in every run:**
+  - the planner-fit probe on the planner's held-out histories reproduces A1's trained decision row, and the decoded agents' paired return gap reproduces A1's;
+  - the share of episodes with a decision off argmax reproduces A2's at set 12345;
+  - the per-step regrets agree with A2's per-episode sums.
+- **The replay (amended):** in every run and for both probes, none of the 51,200 decisions decodes at the replayed latent to another action than the one played (expected count 0). So the replayed cells describe the agent's own decisions.
+- **The decoded-belief agent's error rate, as registered: its share of decisions off argmax Q*, on the exact belief, over the T decisions it took per episode:**
+
+  | Probe | Sweep | Decisions off argmax Q* | One-step regret per decision | Episodes with one or more | A1's rate (planner-fit probe, planner's held-out histories, T + 1 beliefs per episode) |
+  |---|---|---|---|---|---|
+  | MLP | JEPA | 0.0175 [0.0143, 0.0207] | 0.0130 [0.0106, 0.0154] | 0.781 [0.722, 0.840] | 0.00140 [0.00097, 0.00183] |
+  | MLP | decoder | 0.0129 [0.0052, 0.0206] | 0.0096 [0.0036, 0.0156] | 0.605 [0.476, 0.735] | 0.00088 [0.00058, 0.00117] |
+  | linear | JEPA | 0.164 [0.135, 0.194] | 0.169 [0.125, 0.212] | 1.000 in every run | 0.0165 [0.0134, 0.0196] |
+  | linear | decoder | 0.164 [0.139, 0.189] | 0.158 [0.125, 0.191] | 1.000 in every run | 0.0172 [0.0120, 0.0224] |
+
+  - The MLP agents' error rates are 12.5 (JEPA) and 14.7 (decoder) times A1's rate, and the linear agents' are 10.0 and 9.6 times.
+  - **Implied by A2, and it holds in every run:** the share of decisions off argmax is at least the share of episodes with one, divided by 100. For the MLP agents the ratio of the means is 2.2 (JEPA) and 2.1 (decoder), so an episode with an error holds about two of them.
+  - The decoder sweep's MLP interval is wide because of seed 7 (0.042, against 0.004 to 0.015 in the other nine seeds).
+- **The difference from A1's cell to the agent's own,** in both orders, as registered (no shares). It is given for the suboptimal-decision rate, counted by error_bounds over the T + 1 beliefs at the replayed latents:
+
+  | Probe | Sweep | Total | Probe first: probe, then histories | Histories first: histories, then probe | Interaction |
+  |---|---|---|---|---|---|
+  | MLP | JEPA | +0.01612 | +0.01297, +0.00315 | +0.00229, +0.01383 | -0.00086 [-0.00136, -0.00037] |
+  | MLP | decoder | +0.01204 | +0.01019, +0.00185 | +0.00163, +0.01041 | -0.00022 [-0.00067, +0.00023] |
+  | linear | JEPA | +0.14794 | +0.11349, +0.03445 | +0.02906, +0.11888 | -0.00539 [-0.01831, +0.00753] |
+  | linear | decoder | +0.14699 | +0.11673, +0.03025 | +0.03303, +0.11396 | +0.00277 [-0.01185, +0.01740] |
+
+  - In both orders and in all four rows, the probe step is the larger one, 3.3 to 6.4 times the histories step.
+  - The probe fitted on random histories already errs at 0.0144 (JEPA) and 0.0111 (decoder) on the planner's held-out histories, against 0.0007 and 0.0004 on random held-out histories.
+  - The planner-fit probe shows the mirror image: on random held-out histories it errs at 0.0067 and 0.0075, against 0.0014 and 0.0009 on the planner's.
+  - Other metrics (log):
+    - For the MLP probe, the probe step is also the larger in both orders for the one-step regret, the value error and the belief L1.
+    - For the linear probe it is the larger for the one-step regret. For the value error and the belief L1, which step is larger depends on the order.
+  - The interaction's interval excludes zero in the JEPA MLP row above, and for the value error in all four rows.
+- **Reading, as registered:**
+  - The decoded-belief agent's share of decisions off argmax is its error rate and the number to cite: 1.75% (JEPA) and 1.29% (decoder) of its decisions with the MLP probe, and 16.4% in both sweeps with the linear probe.
+  - A1's rates (0.14% and 0.088%) describe the planner-fit probe on the planner's held-out histories: the probe, not the agent whose return gap is reported.
+  - For the decision rate, the difference lies mostly in the probe and in small part in the agent's own histories, in both orders. It is not split into shares.
+- **Cost:** 11.7 (JEPA) and 11.5 (decoder) minutes per run on one CPU thread, against the registered estimate of 5 to 9. The readout took 7 s.
+
+### C-z.2: A2's regret sum at the last checkpoint (A3's 20 last-checkpoint runs at collection 40, five episode sets of 512)
+
+- **Checks passed:**
+  - every last-checkpoint row is at collection 40;
+  - in the seven runs whose `best.pt` is also collection 40 (JEPA seeds 3, 4, 6 and 9; decoder seeds 3, 4 and 9), every value of every agent on every set equals A2's exactly;
+  - the identity check, with largest |z| 2.42 (JEPA's decoded linear agent) and 2.37 (the decoder's decoded MLP agent);
+  - the backup check of the certified value set, to 1.4e-14 at 1,027 beliefs.
+- **Each agent minus the optimal agent, at the last checkpoint and at `best.pt`.**
+  - The values are regret sums, crossed.
+  - The loss bound is the one-sided 95% upper confidence bound on the loss per episode, Student-t over the per-seed means over the sets (df 9). The crossed bound equals it within 0.001 in every row.
+
+  | Agent | Sweep | Last checkpoint | Loss bound, last | Loss bound, `best.pt` (A2) | Last minus best (crossed) |
+  |---|---|---|---|---|---|
+  | learned planner | JEPA | -0.008 [-0.018, +0.002] | 0.016 | 0.309 | +0.127 [-0.091, +0.344] |
+  | learned planner | decoder | -0.020 [-0.040, +0.001] | 0.036 | 0.042 | +0.006 [-0.007, +0.018] |
+  | decoded MLP | JEPA | -0.360 [-0.464, -0.257] | 0.444 | 0.336 | -0.062 [-0.162, +0.039] |
+  | decoded MLP | decoder | -0.250 [-0.338, -0.161] | 0.322 | 0.412 | +0.034 [-0.040, +0.108] |
+  | decoded linear | JEPA | -3.202 [-3.841, -2.564] | 3.720 | 4.579 | +0.530 [-0.299, +1.359] |
+  | decoded linear | decoder | -4.279 [-5.384, -3.174] | 5.174 | 4.933 | -0.135 [-0.566, +0.297] |
+
+  - **Last minus best is exactly 0 by construction** in the seven runs named under the checks, so its intervals rest on six JEPA runs and seven decoder runs.
+  - In the JEPA sweep, the learned planner's last minus best is +0.962 in seed 7 and +0.239 in seed 8, whose `best.pt` are collections 15 and 25. In the other eight seeds it lies between -0.034 and +0.053.
+  - **The paired return gaps** are printed beside each row in the log.
+    - As in A2, their crossed intervals are 6 to 11 times wider for the planners and the decoded MLP agents.
+    - Two of those beside rows are degenerate: the decoder sweep's last minus best for the decoded MLP agent (Satterthwaite df 0.2, an interval of +/-1416) and for the learned planner (df 0.4, +/-14.6).
+    - In both, the two variance components are estimated at 0, and the moment combination, with its subtracted residual term, leaves almost no df. Their per-set Student-t intervals, printed beside them, all contain zero.
+    - The cited regret-sum rows have df 9.0 to 9.1.
+- **Descriptive:** the share of episodes with at least one step off argmax Q* at the last checkpoint:
+  - 0.024 (JEPA) and 0.091 (decoder) for the learned planners, against A2's 0.14 and 0.11 at `best.pt`;
+  - 0.80 and 0.58 for the decoded MLP agents;
+  - 1.00 for the linear ones.
+- **Reading, as registered:**
+  - At the last checkpoint, the learned planner loses at most 0.016 per episode to the optimal agent in the JEPA sweep, and at most 0.036 in the decoder sweep (one-sided 95% upper confidence bounds). That is 0.08% and 0.19% of V*(b0) = 19.37.
+    - These are bounds on a loss. No margin was fixed, so there is no equivalence claim.
+  - Last minus best contains zero for every agent in both sweeps. So `best.pt`'s selection does not change the planner's distance from the optimal agent detectably, which agrees with A3.
+  - The JEPA bound at `best.pt` (0.309) is about 19 times the bound at the last checkpoint. Most of it comes from seed 7's early `best.pt`, A3's selection effect.
+- **Cost:** 2.8 (JEPA) and 2.9 (decoder) minutes per run and set on one CPU thread, plus 2.9 and 3.2 minutes per probe fit, against the registered estimate of 1.6 to 2.1 plus a fit. The readout took 3 s.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 

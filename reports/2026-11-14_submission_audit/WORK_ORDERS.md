@@ -593,7 +593,7 @@
   - Post hoc, the weak prior's two catastrophic runs are the mirrored model, like C-r's run 9.
 
 
-**Addendum 2026-12-12 10:50: the internal review on C-x, and the crossed intervals (PROTOCOL "C-x and C-s.2, post hoc").**
+**Addendum 2026-12-12 10:46: the internal review on C-x, and the crossed intervals (PROTOCOL "C-x and C-s.2, post hoc").**
 - **The Interactive Tiger gaps with a crossed seeds x episodes interval** (post hoc, no run; `paired_crossed_intervals.py`):
   - C-x's -1.373 (JEPA) has the crossed interval [-3.509, +0.763], and -1.449 (decoder) has [-3.567, +0.669]. So on one set of episodes the planner is not shown below the reference agent.
   - C-s.2's gaps still exclude 0.
@@ -610,6 +610,32 @@
   - It would give the planner's value without sampling the reference agent. With the certified bracket, that bounds its loss to the optimum from below (about 1.1 at level 1).
   - It would also re-estimate A8's level-2 return rows, which rest on one episode set.
   - It needs a replay of the analysis episodes, and it waits for a ruling.
+
+**Addendum 2026-12-12 11:49: C-z is read (PROTOCOL "C-z result"); A13 is registered as C-aa and runs; the internal review's notes on the Interactive Tiger interval and on the literature.**
+- **The decoded-belief agent's error rate (C-z.1), for the paper.**
+  - The number to cite is the agent's own share of decisions off argmax Q*: 1.75% [1.43, 2.07] (JEPA) and 1.29% [0.52, 2.06] (decoder) with the MLP probe, and 16.4% with the linear probe in both sweeps.
+  - A1's 0.14% and 0.088% count the planner-fit probe on the planner's held-out histories. They describe that probe on the planner's distribution, not the agent whose return gap is reported. A1's "19 and 30 times rarer than untrained" holds for that cell only; there is no untrained counterpart of the agent's own rate.
+  - In both orders of the split, the larger step is the probe (fitted on random histories), and the agent's own histories add a small part.
+- **The learned planner at the last checkpoint (C-z.2), for the paper.**
+  - It loses at most 0.016 per episode (JEPA) and 0.036 (decoder) to the optimal agent: one-sided 95% upper confidence bounds by the regret sum, with no equivalence claim, since no margin was fixed.
+  - At `best.pt` the JEPA bound is 0.309, mostly because seed 7's `best.pt` is collection 15. Last minus best contains zero for every agent.
+  - To decide for the Tiger row: the last checkpoint has no selection and the tighter bound; `best.pt` is what the earlier tables report.
+- **What the Interactive Tiger crossed interval measures** (the internal review, on the post hoc of 2026-12-12).
+  - In C-x's crossed analysis the run component is 0.000 (JEPA) and 0.408 (decoder), against an episode sd of about 17, and the planners play the growl counter at 99.84% to 99.95% of their steps (A8).
+  - So the interval is in effect the standard error, over the 256 episodes, of the counter-like play minus the reference agent: it measures the episode set, not the training seeds. The paper should say so.
+  - C-aa replaces the sampled reference with the counter's exact value.
+- **A13 is ordered (ruling of 2026-12-12) and registered as C-aa (`443eef7`).** Its runner started behind C-z. The references passed at 11:42; the first play was stopped at 11:46 by the ipomcp project's PAUSE, and it starts again when the PAUSE is gone.
+- **Literature notes of the internal review (2026-12-12), for the paper's text.** They are its reading of the papers; the recent ones were not checked here.
+  - (a) Narrow novelty claim E.1. One-oracle-component-at-a-time attribution exists for fully observed latent planners: H. Li, "Where Does Latent Planning Fail?" (NeurIPS 2026 workshop); Min et al., arXiv 2610.05550; also Jia et al., arXiv 2611.25347.
+    - Claim only the belief-space version: an exact filter and observation model inside the belief tree, with the error read as a value-of-information term.
+    - Cite Li and Min as the fully observed counterparts.
+  - (b) Taufeeque et al. (arXiv 2407.15421, the recurrent network that plays Sokoban) find a causal plan representation. A sentence saying otherwise is wrong.
+  - (c) arXiv 2611.02047 shows R^2 >= 0.83 at initialisation, which supports reporting KL and L1 against an untrained filter instead of R^2.
+    - Its write construction is a fitted belief-to-activation encoder, not inverted probes, and it is the one C-q.2 uses. One sentence citing it defends C-q.2.
+  - (d) Its factorisation does not apply to the Interactive Tiger. Agent i sees neither j's actions nor j's growls: that is the coarse-grained case, in which the belief is entangled. So "separate subspaces for the side and j's node" is not a prediction.
+    - An optional j-node test would first measure the entanglement on the exact filter, then probe and write in the joint belief. It is not ordered.
+  - (e) arXiv 2611.28919's bound is on latent cost, not task regret. Its near-tie optimism argument (sigma sqrt(2 log L)) belongs beside C-g.
+  - (f) Cite IPOMDP-Net (AAAI 2019) and arXiv 2602.17737 (AAMAS 2026) beside the Interactive Tiger claims. The certified bracket remains ours.
 
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
