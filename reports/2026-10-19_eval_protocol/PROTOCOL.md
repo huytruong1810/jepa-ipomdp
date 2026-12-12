@@ -390,6 +390,56 @@ Every Wumpus screen, threshold and design choice up to 2026-10-18 was read on tr
   - **Cost:** about 6 to 7 CPU-hours in all, one job at a time, from about midnight on 2026-12-11.
     - C-z.1: about 5 to 9 minutes per run (A1's per-run cost with one filter instead of two), so 2 to 3 hours for the 20 runs.
     - C-z.2: A2's cost, about 1.6 to 2.1 minutes per run and set plus one probe fit per run, so 3.5 to 4 hours.
+- **C-aa (A13: the Interactive Tiger agents' value by a regret sum against the best growl counter; proposed by the internal review after the post hoc of 2026-12-12 and ordered on the ruling of that day; registered 2026-12-12, before any run of a learned agent at any size).** It runs on the CPU at the agreed footprint (one job, one thread, CPUs 0-1, nice 19), after C-z, through `runs/week/caa_cpu_jobs.sh`. It is read once, by its readout, after all its runs.
+  - **Why:**
+    - On one set of episodes, the Interactive Tiger's paired gaps to the reference agent carry about ±2.1 of episode-set noise at level 1 (section "C-x and C-s.2, post hoc"). So one set does not show where the learned agents stand.
+    - The learned planners play the best node-blind growl counter at 99.84% to 99.95% of all steps (A8), and the counter's value on the fold is exact (one linear solve, `policy_graph.evaluate`).
+    - A2's identity, with the counter in the optimum's place, gives each agent's value with noise only from the steps at which it leaves the counter.
+  - **Script:** `reports/2026-12-10_review_checks/itiger_counter_regret_sum.py`, drafted by the internal review and reviewed here; its header holds the design (sections 1-8).
+  - **The identity** (header section 2; exact for any history-dependent policy):
+    - V^c(b, n) = b . V[n] and Q^c(b, n, a) = b . Qc[n, a], with V the counter's exact value vectors on the fold, and Qc[n, a] = R_a + gamma sum_o T_a O_a(o) V[delta(n, a, o)].
+    - delta covers every action by A8's tracker rule: an opening restarts the count at 0; listening moves it by the growl and the creak rule, clipped. It must equal the counter's own successor law at the counter's own action. The graph's rows at other actions are self-loops, a placeholder that never enters its value, and are not used.
+    - Per episode, with A_t = V^c(b_t, n_t) - Q^c(b_t, n_t, a_t):
+      - Y = V^c(b_0, n_0) - sum_{t<T} gamma^t A_t is unbiased for the exact value of the composite policy "the agent for the 100-step window, then the counter";
+      - X = Y - gamma^T V^c(b_T, n_T) is unbiased for the window return E[G_T].
+    - A_t is exactly 0 wherever the agent takes the counter's action.
+  - **Episode sets:**
+    - set A, both levels: C-u.2's 512 analysis episodes (stream 5 of analysis seed 20261124);
+    - set B, level 1 only: C-x's 256 paired episodes (simulator seed 11).
+  - **Agents per run** (best.pt, CPU, one thread):
+    - **The learned planner.** On set A it is built as the analysis builds it, and its CPU decisions may differ from the GPU analysis's at a near-tie. On set B it is built as `paired_episodes.py` builds it, and its returns must equal `paired_seed11.npz["learned"]` bit for bit.
+    - **The decoded-belief agent** with the MLP probe, fitted as the analysis fits it, on the CPU. The uniform agent that plays the fit set draws from a device-dependent generator, and the analysis ran on the GPU. So the CPU fit set holds other random histories of the same law, and the agent is a fresh draw of the analysis's decoded agent, not a replay. A8's +0.68 came from one draw per run as well.
+    - **References**, once per level and set: the reference agent and the counter.
+  - **Checks** (each raises):
+    - The reference agent reproduces the C-u.2 reports on set A to 1e-9, and every level-1 paired file's reference returns on set B bit for bit.
+    - The counter reproduces A8's node-blind return on set A to 1e-9.
+    - The evaluation residual |Qc[n, pi_c(n)] - V[n]| is at most 1e-9 at every (n, s).
+    - The tabulated nodes equal A8's CountTracker's at every step of every history, and the executed controller's on its own episodes, where every A_t vanishes.
+    - V^c(b_0, n_0) equals the counter's exact value to 1e-12.
+    - |mean (G - X)| lies within 5 standard errors for every agent, run and set.
+  - **Quantities** (`readout`, once, after the references and all 40 runs exist), per level, set, arm and agent. Each has a Student-t 95% interval over the ten runs and, beside it, the crossed interval over runs x episodes, the one cited for the Interactive Tiger:
+    - the composite's value E[Y], and E[Y] - V^c(b_0, n_0);
+    - the composite's loss to the optimum: at least L - E[Y] and at most U - E[Y], with one-sided 95% bounds, using the certified bracket of the benchmark file;
+    - on the window, the agent minus the counter and minus the reference agent, by X and by G, with the per-episode standard deviation of each;
+    - the largest identity |z|, and the shares of steps and of episodes off the counter's action;
+    - on set A, the replayed mean returns beside the reports' (not checked).
+  - **Expectations stated before any run** (no pass rule):
+    - E1: for the JEPA planners, the regret sum's per-episode standard deviation of "agent minus reference agent" is a small fraction of the plain gap's.
+    - E2: the planners' composites lose at least about 1.1 (level 1) and 1.0 (level 2) to the optimum. The counter lies 1.196 and 1.037 below L, and A8 put the planners 0.07 to 0.24 below the counter on one set.
+    - E3: no expectation on the sign of the decoder arm's decoded agent minus the counter at level 2.
+  - **Reading:**
+    - The paper's Interactive Tiger rows take the composite's certified loss and the regret-sum window gaps with their crossed intervals, with the plain gaps beside them.
+    - For A9 (ruling of 2026-12-12): suppose the decoder arm's decoded agent minus the counter at level 2 has its crossed interval above 0 by the regret sum. Then the latent's information about agent j is usable, and A9 asks why the planner does not use it. If the interval contains 0, A8's +0.68 is not supported.
+    - The certificate is about the composite. The agent's own infinite-horizon value differs from E[Y] by gamma^T E[W_T - V^c(b_T, n_T)] (gamma^T = 0.0059), which is not bounded here.
+  - **Seen before this registration:**
+    - every number of A8, C-x, the post hoc of 2026-12-12, C-u.2 and C-s;
+    - the draft's self-test on 128 scratch episodes of simulator seed 424242, with four agents that are not learned;
+    - the rehearsal's check and timing fields: the references at full size into a scratch folder, and plays at 8 and 64 episodes. At 8 episodes the identity check raised once (level 1, JEPA planner, set A, z = 5.0), a small-sample effect of the plain return's skew; at 64 episodes the same run passed with |z| <= 1.9.
+    - No A13 quantity of a learned agent at any size.
+  - **Cost:** about 5 to 7 CPU-hours, one job at a time, after C-z (from about 11:40 on 2026-12-12). That is the draft's estimate of 9 to 12 minutes per level-1 run and 6 to 9 per level-2 run.
+    - In the rehearsal, a level-1 run at 64 episodes took 271 s (the planner 106 s on set B and 98 s on set A, the probe fit 52 s), sharing the two CPUs with C-z's job and the GPU queue's process.
+    - The references took 98 s.
+  - **Rules:** no pass threshold. The readout runs once, after all the runs, refuses a partial set, and writes its log beside its script. The references and the plays print timings and check results only.
 
 ## Confirmatory results (read once, 2026-10-20 22:20)
 Recipe: whole-buffer retrain + double value, training seeds 5-9, analysis seed 20261019, 512 games each (`runs/sweeps/wumpus_retrain_heldout/aggregate_analysis_heldout.json`, log `runs/wumpus/heldout_confirmatory_readout.log`). Intervals are hierarchical-bootstrap 95% (seeds, then games); gaps are per-game paired.
@@ -1298,6 +1348,7 @@ Any change after the first held-out read is logged here with its date and reason
 - Addition (2026-12-11): C-z registers two follow-ups of C-w on the canonical Tiger, proposed by the internal review after A1 and A2 were read and ordered on the ruling of that day: the decoded-belief agent's decisions on its own histories, split by probe and histories (C-z.1), and A2's regret sum at the last checkpoint with last minus best (C-z.2). Both were registered before any run at any size.
 - Addition (2026-12-11 21:41, before any C-z run): C-z is amended on four comments of the internal review on its registered text. C-z.2 prints one-sided 95% upper confidence bounds on the loss to the optimal agent and states that it supports no equivalence claim, since no margin was fixed in advance. Its last minus best names the runs that are exact zeros by construction. C-z.1 cites the agent's own count of decisions off argmax as its error rate, prints whether the replay reproduces the agent's decisions, and splits the difference from A1 into the probe and the histories in both orders with the interaction, giving no shares.
 - Addition (2026-12-12, post hoc; after C-x and C-s.2 were read): the paired gaps of C-x and C-s.2 are printed with a crossed seeds x episodes interval beside the registered one (`paired_crossed_intervals.py`; section "C-x and C-s.2, post hoc"). No registered number changes.
+- Addition (2026-12-12): C-aa registers A13 (ordered on the ruling of that day): the Interactive Tiger agents' value by a regret sum against the best growl counter, on C-u.2's analysis episodes at both levels and C-x's paired episodes at level 1. It was registered before any run of a learned agent at any size.
 
 ## Deviations and post hoc analyses (submission audit, 2026-11-14)
 Found by the audit in `reports/2026-11-14_submission_audit/` (`AUDIT_LOG.md`; every number below is recomputed from the per-game files by `ledger.py`, table in `statistics.md`). Nothing above this section was edited.
