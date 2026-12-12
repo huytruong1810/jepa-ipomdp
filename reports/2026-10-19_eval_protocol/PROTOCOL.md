@@ -1052,6 +1052,85 @@ The node-blind reference is the same counter at both levels: t2.restart_from_gro
   - At level 2, the reference agent's rule applied to the decoder arm's decoded belief beats the counter by 0.68 [0.47, 0.90], while that arm's planner is 0.24 [0.04, 0.44] below it.
 - **Cost:** 14 s per level for the references; 83 s (level 1) and 70 s (level 2) per run for the decisions, on one CPU thread; the readout 5 s.
 
+## C-w result, A1: the untrained-filter control on the canonical Tiger (read once 2026-12-11 19:51; `reports/2026-12-10_review_checks/tiger_untrained_control.log`; plays on the CPU at commits 4871b52 to 98049b6, whose script is that of 734a546, on code state f89acab; C-u.1's 20 runs at `best.pt`, analysis seed 12345, 512 episodes): TRAINING ADDS A LARGE AND CONSISTENT GAIN OVER THE UNTRAINED FILTER, ON EVERY QUANTITY AND IN BOTH SWEEPS
+
+- **The control.** The untrained filter is each run's initial acting filter, rebuilt from its configuration and seed.
+  - Its initialisation does not depend on the representation, so it is the same network in both sweeps, and its numbers on the random histories are equal in the two.
+  - On the agent histories they differ slightly, because each sweep's own trained agent made those histories.
+- **Probes** (Student-t 95% over the ten seeds; held-out histories). Every trained-minus-untrained interval lies below zero.
+
+  | Probe, histories, metric | JEPA trained | JEPA untrained | decoder trained | decoder untrained |
+  |---|---|---|---|---|
+  | MLP, random, mean L1 | 0.0038 [0.0033, 0.0043] | 0.0241 [0.0227, 0.0255] | 0.0033 [0.0030, 0.0036] | 0.0241 [0.0227, 0.0255] |
+  | MLP, agent, mean L1 | 0.0043 [0.0039, 0.0047] | 0.0174 [0.0153, 0.0195] | 0.0037 [0.0034, 0.0041] | 0.0174 [0.0151, 0.0196] |
+  | linear, random, mean L1 | 0.0225 [0.0198, 0.0251] | 0.1289 [0.1178, 0.1400] | 0.0204 [0.0185, 0.0224] | 0.1289 [0.1178, 0.1400] |
+  | linear, agent, mean L1 | 0.0166 [0.0146, 0.0187] | 0.0550 [0.0507, 0.0593] | 0.0161 [0.0141, 0.0181] | 0.0548 [0.0501, 0.0595] |
+  | MLP, random, mean KL | 0.00004 [0.00003, 0.00006] | 0.00166 [0.00152, 0.00181] | 0.00003 [0.00002, 0.00004] | 0.00166 [0.00152, 0.00181] |
+
+  - Training lowers the mean L1 by a factor of 3.3 to 7.3 and the KL by an order of magnitude or more.
+- **Decisions on the decoded belief** (exact Q*, the agent's held-out histories):
+  - MLP probe, suboptimal-decision rate: JEPA 0.00140 [0.00097, 0.00183] trained against 0.02626 [0.02074, 0.03177] untrained; decoder 0.00088 [0.00058, 0.00117] against 0.02646 [0.02103, 0.03190]. That is 19 and 30 times rarer.
+  - MLP probe, one-step regret: 0.00098 against 0.01851 (JEPA) and 0.00062 against 0.01862 (decoder).
+  - Linear probe, suboptimal-decision rate: 0.0165 against 0.1110 (JEPA) and 0.0172 against 0.1085 (decoder).
+- **The decoded-belief agent minus the optimal agent** (paired returns, stream 5):
+
+  | Probe | Sweep | Trained | Untrained | Trained minus untrained |
+  |---|---|---|---|---|
+  | MLP | JEPA | -1.299 [-1.506, -1.093] | -3.387 [-3.960, -2.815] | 2.088 [1.421, 2.755] |
+  | MLP | decoder | -1.023 [-1.205, -0.841] | -3.387 [-3.960, -2.815] | 2.364 [1.689, 3.039] |
+  | linear | JEPA | -4.092 [-5.175, -3.009] | -38.501 [-39.262, -37.739] | 34.409 [33.048, 35.769] |
+  | linear | decoder | -4.264 [-5.499, -3.028] | -38.501 [-39.262, -37.739] | 34.237 [32.579, 35.895] |
+
+  - The untrained linear probe's agent loses the same 39.003 in eight of the ten runs.
+- **Reproduction.** The trained values are recomputed on the CPU and printed beside C-u.1's stored GPU reports.
+  - The probe errors agree to the fourth decimal.
+  - The decoded-belief agents' paired returns differ by up to 0.17 on average: MLP -1.299 against -1.133 (JEPA) and -1.023 against -0.956 (decoder). A probe fitted on another device flips a few decisions near a threshold, and the paired return amplifies them; A2 measures how noisy that estimator is.
+- **Reading, as registered: training adds a large gain on every quantity, in both sweeps.** Everything the trained probes gain over the untrained ones is what training adds.
+  - The untrained filter already decodes the belief to a mean L1 of 0.017 to 0.024 with the MLP probe, and its decoded-belief agent loses 3.4 to the optimal agent.
+  - Training lowers those errors 4- to 7-fold, makes the MLP probe's suboptimal decisions 19 to 30 times rarer, and cuts the decoded-belief agent's loss by 2.1 to 2.4.
+  - Every trained-minus-untrained interval excludes zero, in both sweeps.
+- **Cost:** 8.7 min (JEPA) and 10.5 min (decoder) per run on one CPU thread; the readout took 10 s.
+
+## C-w result, A2: the regret-sum estimator on the canonical Tiger (read once 2026-12-11 19:52; `reports/2026-12-10_review_checks/tiger_regret_sum.log`; both sweeps under the scope rule, change log 2026-12-11; plays on the CPU at commits 734a546 and 98049b6, the same script, on code state f89acab; per sweep 10 runs x 5 episode sets x 512 episodes, the sets of C-u.1 and C-q.9): THE PREDICTION HOLDS: THE REGRET SUM REMOVES THE SET EFFECT AND AGREES WITH THE PAIRED GAP
+
+- **Checks passed:**
+  - the identity E[X] = V(b0) for every agent and run (largest |z| 2.42);
+  - the one-step backup of the certified value set at 1,027 beliefs, to 1e-5.
+- **The set effect** (the standard deviation of the episode-set effect in C-q.9's crossed analysis):
+
+  | Agent minus optimal | Sweep | Paired gap, set sd | Regret sum, set sd |
+  |---|---|---|---|
+  | decoded MLP | JEPA | 0.639 | 0.009 |
+  | decoded MLP | decoder | 0.770 | 0.008 |
+  | decoded linear | JEPA | 0.474 | 0.000 |
+  | decoded linear | decoder | 0.420 | 0.034 |
+  | learned planner | JEPA | 0.000 | 0.001 |
+  | learned planner | decoder | 0.000 | 0.000 |
+
+  - For the decoded-belief agents, the regret sum's set sd is 0% to 8% of the paired gap's. The first part of the prediction holds.
+- **Crossed means** (grand mean, Satterthwaite 95%):
+
+  | Agent minus optimal | Sweep | Paired gap | Regret sum |
+  |---|---|---|---|
+  | decoded MLP | JEPA | -0.526 [-1.324, +0.272] | -0.299 [-0.345, -0.252] |
+  | decoded MLP | decoder | -0.451 [-1.411, +0.509] | -0.284 [-0.442, -0.125] |
+  | decoded linear | JEPA | -3.236 [-4.340, -2.133] | -3.732 [-4.777, -2.687] |
+  | decoded linear | decoder | -3.550 [-4.629, -2.470] | -4.144 [-5.118, -3.171] |
+  | learned planner | JEPA | -0.109 [-0.343, +0.124] | -0.135 [-0.350, +0.080] |
+  | learned planner | decoder | -0.003 [-0.127, +0.120] | -0.025 [-0.046, -0.004] |
+
+  - The two intervals overlap in all six rows, and the regret sum's mean lies inside the paired gap's interval in all six. The second part of the prediction holds in this reading.
+  - In the stricter reading (each mean inside the other's interval), it fails in three rows. There the paired gap's mean lies outside the regret sum's narrow interval: decoded MLP JEPA by 0.18, decoded MLP decoder by 0.009, and the decoder's learned planner by 0.001.
+- **What the regret sum adds:**
+  - The per-episode sd falls from 13.2-13.8 to 0.43-0.44 for the decoded MLP agents, from 28.7-28.9 to 2.4-3.1 for the linear ones, and from 4.4-7.0 to 0.11-0.66 for the learned planners.
+  - It resolves gaps that the paired return cannot:
+    - the decoded MLP agents' loss, -0.299 and -0.284, both intervals below zero;
+    - the decoder learned planner's -0.025 [-0.046, -0.004].
+  - Within one set, the paired gap can even favour the decoded MLP agent over the optimal agent: set 20261129 gives +0.460 [0.167, 0.753] (JEPA) and +0.886 [0.552, 1.220] (decoder), where the regret sum gives -0.311 and -0.297.
+  - The residual and truncation term is at most 0.006 in absolute value in every row, so the regret sum is almost entirely the sum of exact advantages along the agent's own trajectory.
+- **Descriptive:** the share of episodes with at least one step off argmax Q* is 0.78 (JEPA) and 0.62 (decoder) for the decoded MLP agents, 1.00 for the linear ones, and 0.14 and 0.11 for the learned planners.
+- **Cost:** 1.6 min (JEPA) and 2.1 min (decoder) per run and set on one CPU thread, plus one probe fit per run; the readout took 14 s.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 

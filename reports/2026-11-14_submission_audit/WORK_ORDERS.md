@@ -552,6 +552,21 @@
 - **The decoder arms are the partial exception.** They take the reference agent's action at 5.9% and 20.2% of D. At level 2, the reference agent's rule applied to the decoder's decoded belief beats the counter by 0.68 [0.47, 0.90], while that arm's planner does not.
 - **For the paper (the audit session decides the wording):** the learned agent does not act on a model of the other agent; it learns the best counting policy. The decoder's latent carries j's node (C-s.3), but its planner mostly does not use it. This bears on how contribution (2) is stated.
 
+**Addendum 2026-12-11 19:54: C-w's A1 and A2 are read (PROTOCOL "C-w result, A1" and "C-w result, A2"), which completes C-w.**
+- **A1, the untrained-filter control: training adds a large, consistent gain in both Tiger sweeps; every trained-minus-untrained interval excludes zero.**
+  - The run's own untrained filter already decodes the belief to a mean L1 of 0.017 to 0.024 with the MLP probe, and its decoded-belief agent loses 3.4 to the optimal agent.
+  - Training lowers the probe errors 4- to 7-fold and makes the MLP probe's suboptimal decisions 19 to 30 times rarer. It improves the decoded-belief agent by 2.1 [1.4, 2.8] (JEPA) and 2.4 [1.7, 3.0] (decoder).
+  - For the paper (the audit session decides the wording): probe numbers on Tiger are best stated beside this control, since an untrained GRU decodes much of the belief.
+- **A2, the regret-sum estimator: the registered prediction holds.**
+  - For the decoded-belief agents, the regret sum's episode-set sd is 0.000 to 0.034, against 0.42 to 0.77 for the paired return gap.
+  - The regret sum's crossed mean lies inside the paired gap's interval in all six rows. In three rows the paired gap's noisy mean lies just outside the regret sum's narrow interval.
+  - It resolves what the paired gap cannot:
+    - the decoded MLP agents' loss: -0.30 [-0.35, -0.25] (JEPA) and -0.28 [-0.44, -0.13] (decoder), where the paired gap gives intervals of about 1.6 to 1.9 points that contain zero;
+    - the decoder learned planner's -0.025 [-0.046, -0.004].
+  - Per-episode sd falls about 30-fold for the decoded MLP agents.
+  - For the paper (the audit session decides): the regret sum is the low-noise estimator for the decoded-belief agents' gaps on Tiger. One set alone can make the decoded MLP agent beat the optimal agent on the paired return (+0.46 and +0.89 on set 20261129).
+- **C-w is complete:** A1, A2, A3, A4 and A8 are read. The C-x CPU runner started at 19:50.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 

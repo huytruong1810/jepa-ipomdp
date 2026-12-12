@@ -1,0 +1,208 @@
+
+=== A2, runs/sweeps/rust_tiger_jepa: the agents' return gap to the optimal agent by two estimators (10 runs x 5 episode sets [12345, 20261127, 20261128, 20261129, 20261130], 512 episodes each; commits ['734a546', '98049b6'])
+  identity check (section 2), largest |z| per agent: {'optimal': 1.1192306518820692, 'decoded_mlp': 1.6158978505127737, 'decoded_linear': 2.4214686711423186, 'learned_planner': 1.8050386478976415}
+
+  decoded_mlp - optimal
+    paired_gap
+      episode set 12345     -1.299 [-1.506, -1.093]
+      episode set 20261127  -0.601 [-0.766, -0.436]
+      episode set 20261128  -0.794 [-0.967, -0.621]
+      episode set 20261129  0.460 [0.167, 0.753]
+      episode set 20261130  -0.396 [-0.593, -0.198]
+      crossed: -0.526 [-1.324, 0.272] (Satterthwaite df 4.1); sd run 0.108, episode set 0.639, residual 0.276
+    regret_sum_gap
+      episode set 12345     -0.286 [-0.335, -0.237]
+      episode set 20261127  -0.296 [-0.344, -0.247]
+      episode set 20261128  -0.305 [-0.350, -0.259]
+      episode set 20261129  -0.311 [-0.356, -0.266]
+      episode set 20261130  -0.296 [-0.340, -0.252]
+      crossed: -0.299 [-0.345, -0.252] (Satterthwaite df 9.7); sd run 0.064, episode set 0.009, residual 0.010
+    advantage_term
+      episode set 12345     -0.286 [-0.335, -0.237]
+      episode set 20261127  -0.295 [-0.343, -0.247]
+      episode set 20261128  -0.304 [-0.350, -0.259]
+      episode set 20261129  -0.311 [-0.356, -0.266]
+      episode set 20261130  -0.296 [-0.340, -0.252]
+      crossed: -0.298 [-0.345, -0.252] (Satterthwaite df 9.7); sd run 0.064, episode set 0.009, residual 0.010
+    correction_term
+      episode set 12345     -0.000 [-0.000, -0.000]
+      episode set 20261127  -0.001 [-0.001, -0.000]
+      episode set 20261128  -0.000 [-0.001, -0.000]
+      episode set 20261129  -0.000 [-0.000, 0.000]
+      episode set 20261130  -0.000 [-0.001, -0.000]
+      crossed: -0.000 [-0.001, -0.000] (Satterthwaite df 9.2); sd run 0.000, episode set 0.000, residual 0.000
+    per-episode sd, pooled over runs and sets, paired_gap: 13.175
+    per-episode sd, pooled over runs and sets, regret_sum_gap: 0.427
+    share of episodes with a step off argmax Q: 0.7802
+
+  decoded_linear - optimal
+    paired_gap
+      episode set 12345     -4.092 [-5.175, -3.009]
+      episode set 20261127  -2.955 [-3.834, -2.076]
+      episode set 20261128  -2.846 [-4.060, -1.631]
+      episode set 20261129  -3.034 [-4.249, -1.818]
+      episode set 20261130  -3.255 [-4.270, -2.240]
+      crossed: -3.236 [-4.340, -2.133] (Satterthwaite df 11.7); sd run 1.432, episode set 0.474, residual 0.515
+    regret_sum_gap
+      episode set 12345     -3.734 [-4.778, -2.689]
+      episode set 20261127  -3.721 [-4.717, -2.724]
+      episode set 20261128  -3.731 [-4.794, -2.668]
+      episode set 20261129  -3.760 [-4.797, -2.724]
+      episode set 20261130  -3.716 [-4.805, -2.627]
+      crossed: -3.732 [-4.777, -2.687] (Satterthwaite df 9.0); sd run 1.460, episode set 0.000, residual 0.083
+    advantage_term
+      episode set 12345     -3.729 [-4.773, -2.685]
+      episode set 20261127  -3.715 [-4.711, -2.719]
+      episode set 20261128  -3.726 [-4.788, -2.663]
+      episode set 20261129  -3.756 [-4.791, -2.720]
+      episode set 20261130  -3.710 [-4.799, -2.622]
+      crossed: -3.727 [-4.771, -2.683] (Satterthwaite df 9.0); sd run 1.459, episode set 0.000, residual 0.082
+    correction_term
+      episode set 12345     -0.005 [-0.006, -0.004]
+      episode set 20261127  -0.005 [-0.006, -0.004]
+      episode set 20261128  -0.005 [-0.007, -0.004]
+      episode set 20261129  -0.005 [-0.006, -0.003]
+      episode set 20261130  -0.006 [-0.007, -0.005]
+      crossed: -0.005 [-0.006, -0.004] (Satterthwaite df 11.9); sd run 0.001, episode set 0.001, residual 0.001
+    per-episode sd, pooled over runs and sets, paired_gap: 28.661
+    per-episode sd, pooled over runs and sets, regret_sum_gap: 3.096
+    share of episodes with a step off argmax Q: 1.0000
+
+  learned_planner - optimal
+    paired_gap
+      episode set 12345     -0.193 [-0.513, 0.126]
+      episode set 20261127  -0.011 [-0.353, 0.331]
+      episode set 20261128  -0.014 [-0.394, 0.366]
+      episode set 20261129  -0.132 [-0.443, 0.178]
+      episode set 20261130  -0.196 [-0.465, 0.073]
+      crossed: -0.109 [-0.343, 0.124] (Satterthwaite df 7.1); sd run 0.284, episode set 0.000, residual 0.357
+    regret_sum_gap
+      episode set 12345     -0.137 [-0.364, 0.089]
+      episode set 20261127  -0.133 [-0.343, 0.078]
+      episode set 20261128  -0.120 [-0.303, 0.063]
+      episode set 20261129  -0.157 [-0.417, 0.104]
+      episode set 20261130  -0.126 [-0.321, 0.069]
+      crossed: -0.135 [-0.350, 0.080] (Satterthwaite df 9.0); sd run 0.300, episode set 0.001, residual 0.044
+    advantage_term
+      episode set 12345     -0.137 [-0.364, 0.089]
+      episode set 20261127  -0.133 [-0.343, 0.078]
+      episode set 20261128  -0.120 [-0.303, 0.063]
+      episode set 20261129  -0.157 [-0.417, 0.104]
+      episode set 20261130  -0.126 [-0.321, 0.069]
+      crossed: -0.135 [-0.350, 0.080] (Satterthwaite df 9.0); sd run 0.300, episode set 0.001, residual 0.044
+    correction_term
+      episode set 12345     -0.000 [-0.000, 0.000]
+      episode set 20261127  0.000 [-0.000, 0.000]
+      episode set 20261128  -0.000 [-0.000, 0.000]
+      episode set 20261129  0.000 [-0.000, 0.000]
+      episode set 20261130  0.000 [0.000, 0.000]
+      crossed: 0.000 [-0.000, 0.000] (Satterthwaite df 1.7); sd run 0.000, episode set 0.000, residual 0.000
+    per-episode sd, pooled over runs and sets, paired_gap: 7.034
+    per-episode sd, pooled over runs and sets, regret_sum_gap: 0.662
+    share of episodes with a step off argmax Q: 0.1436
+
+  cost: 1.6 min per run and set on one CPU thread (plus the probe fit once per run)
+
+=== A2, runs/sweeps/rust_tiger_decoder: the agents' return gap to the optimal agent by two estimators (10 runs x 5 episode sets [12345, 20261127, 20261128, 20261129, 20261130], 512 episodes each; commits ['98049b6'])
+  identity check (section 2), largest |z| per agent: {'optimal': 1.1192306518820692, 'decoded_mlp': 1.6528825271641412, 'decoded_linear': 2.048172193033667, 'learned_planner': 1.2894979030970015}
+
+  decoded_mlp - optimal
+    paired_gap
+      episode set 12345     -1.023 [-1.205, -0.841]
+      episode set 20261127  -0.550 [-0.793, -0.306]
+      episode set 20261128  -0.963 [-1.173, -0.752]
+      episode set 20261129  0.886 [0.552, 1.220]
+      episode set 20261130  -0.605 [-0.794, -0.417]
+      crossed: -0.451 [-1.411, 0.509] (Satterthwaite df 4.1); sd run 0.139, episode set 0.770, residual 0.303
+    regret_sum_gap
+      episode set 12345     -0.275 [-0.437, -0.114]
+      episode set 20261127  -0.281 [-0.444, -0.118]
+      episode set 20261128  -0.286 [-0.441, -0.131]
+      episode set 20261129  -0.297 [-0.456, -0.138]
+      episode set 20261130  -0.280 [-0.433, -0.126]
+      crossed: -0.284 [-0.442, -0.125] (Satterthwaite df 9.0); sd run 0.221, episode set 0.008, residual 0.010
+    advantage_term
+      episode set 12345     -0.275 [-0.436, -0.114]
+      episode set 20261127  -0.281 [-0.444, -0.118]
+      episode set 20261128  -0.286 [-0.441, -0.131]
+      episode set 20261129  -0.297 [-0.456, -0.138]
+      episode set 20261130  -0.279 [-0.433, -0.126]
+      crossed: -0.284 [-0.442, -0.125] (Satterthwaite df 9.0); sd run 0.221, episode set 0.008, residual 0.010
+    correction_term
+      episode set 12345     -0.000 [-0.000, 0.000]
+      episode set 20261127  -0.000 [-0.000, 0.000]
+      episode set 20261128  -0.000 [-0.000, -0.000]
+      episode set 20261129  0.000 [-0.000, 0.000]
+      episode set 20261130  -0.000 [-0.001, 0.000]
+      crossed: -0.000 [-0.000, 0.000] (Satterthwaite df 5.3); sd run 0.000, episode set 0.000, residual 0.000
+    per-episode sd, pooled over runs and sets, paired_gap: 13.827
+    per-episode sd, pooled over runs and sets, regret_sum_gap: 0.436
+    share of episodes with a step off argmax Q: 0.6214
+
+  decoded_linear - optimal
+    paired_gap
+      episode set 12345     -4.264 [-5.499, -3.028]
+      episode set 20261127  -3.287 [-4.179, -2.395]
+      episode set 20261128  -3.391 [-4.533, -2.248]
+      episode set 20261129  -3.090 [-4.279, -1.902]
+      episode set 20261130  -3.717 [-4.696, -2.737]
+      crossed: -3.550 [-4.629, -2.470] (Satterthwaite df 11.3); sd run 1.414, episode set 0.420, residual 0.589
+    regret_sum_gap
+      episode set 12345     -4.093 [-5.055, -3.131]
+      episode set 20261127  -4.135 [-5.083, -3.186]
+      episode set 20261128  -4.209 [-5.204, -3.214]
+      episode set 20261129  -4.140 [-5.105, -3.176]
+      episode set 20261130  -4.145 [-5.146, -3.144]
+      crossed: -4.144 [-5.118, -3.171] (Satterthwaite df 9.0); sd run 1.360, episode set 0.034, residual 0.076
+    advantage_term
+      episode set 12345     -4.089 [-5.050, -3.127]
+      episode set 20261127  -4.130 [-5.078, -3.182]
+      episode set 20261128  -4.203 [-5.198, -3.209]
+      episode set 20261129  -4.135 [-5.100, -3.171]
+      episode set 20261130  -4.139 [-5.140, -3.139]
+      crossed: -4.139 [-5.112, -3.166] (Satterthwaite df 9.0); sd run 1.360, episode set 0.033, residual 0.076
+    correction_term
+      episode set 12345     -0.005 [-0.005, -0.004]
+      episode set 20261127  -0.005 [-0.006, -0.004]
+      episode set 20261128  -0.005 [-0.006, -0.004]
+      episode set 20261129  -0.005 [-0.006, -0.004]
+      episode set 20261130  -0.006 [-0.007, -0.005]
+      crossed: -0.005 [-0.006, -0.004] (Satterthwaite df 12.4); sd run 0.001, episode set 0.001, residual 0.001
+    per-episode sd, pooled over runs and sets, paired_gap: 28.854
+    per-episode sd, pooled over runs and sets, regret_sum_gap: 2.413
+    share of episodes with a step off argmax Q: 1.0000
+
+  learned_planner - optimal
+    paired_gap
+      episode set 12345     -0.023 [-0.159, 0.114]
+      episode set 20261127  0.042 [-0.130, 0.215]
+      episode set 20261128  -0.017 [-0.207, 0.173]
+      episode set 20261129  0.029 [-0.141, 0.198]
+      episode set 20261130  -0.047 [-0.197, 0.104]
+      crossed: -0.003 [-0.127, 0.120] (Satterthwaite df 7.2); sd run 0.158, episode set 0.000, residual 0.168
+    regret_sum_gap
+      episode set 12345     -0.025 [-0.046, -0.003]
+      episode set 20261127  -0.024 [-0.042, -0.005]
+      episode set 20261128  -0.026 [-0.048, -0.003]
+      episode set 20261129  -0.026 [-0.050, -0.003]
+      episode set 20261130  -0.026 [-0.047, -0.005]
+      crossed: -0.025 [-0.046, -0.004] (Satterthwaite df 8.9); sd run 0.029, episode set 0.000, residual 0.005
+    advantage_term
+      episode set 12345     -0.025 [-0.046, -0.003]
+      episode set 20261127  -0.024 [-0.042, -0.005]
+      episode set 20261128  -0.026 [-0.048, -0.003]
+      episode set 20261129  -0.026 [-0.050, -0.003]
+      episode set 20261130  -0.026 [-0.047, -0.005]
+      crossed: -0.025 [-0.046, -0.004] (Satterthwaite df 8.9); sd run 0.030, episode set 0.000, residual 0.005
+    correction_term
+      episode set 12345     0.000 [-0.000, 0.000]
+      episode set 20261127  -0.000 [-0.000, 0.000]
+      episode set 20261128  -0.000 [-0.000, 0.000]
+      episode set 20261129  0.000 [-0.000, 0.000]
+      episode set 20261130  0.000 [-0.000, 0.000]
+      crossed: 0.000 [-0.000, 0.000] (Satterthwaite df 2.2); sd run 0.000, episode set 0.000, residual 0.000
+    per-episode sd, pooled over runs and sets, paired_gap: 4.362
+    per-episode sd, pooled over runs and sets, regret_sum_gap: 0.112
+    share of episodes with a step off argmax Q: 0.1061
+
+  cost: 2.1 min per run and set on one CPU thread (plus the probe fit once per run)
