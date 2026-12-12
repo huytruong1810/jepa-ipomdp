@@ -1249,6 +1249,37 @@ All 540 jobs finished (Tiger: 4 arms x 10 runs x 9 parts; the Interactive Tiger:
    - On Tiger, the episode-set standard deviation of our gap is 0.05 (JEPA) and 0.04 (decoder), so there the seed intervals hold.
    - **For the paper:** an Interactive Tiger gap to the reference agent measured on one set of 256 episodes, here and in C-s.2, carries about ±2.1 (95%) of episode-set noise that its seed interval does not show. The difference to BA-POMCP, about 24, is not in question.
 
+## C-x and C-s.2, post hoc: the paired gaps with a crossed seeds x episodes interval (2026-12-12, written after both reads on the internal review's advice; `reports/2026-10-19_eval_protocol/paired_crossed_intervals.py` and `.log`)
+
+Every seed of ours and every run of BA-POMCP plays the same 256 paired episodes of simulator seed 11.
+- **The registered interval** (Student-t over the per-run means) treats those episodes as fixed.
+- **The crossed interval** treats runs and episodes as two crossed random factors: C-q.9's function on the runs x 256 table of per-episode gaps, with Satterthwaite's df.
+  - Episodes are independent within a set, so the episode factor has 255 df. The same argument made the crossed seeds x games interval C-v's cited one.
+  - Before anything is printed, the script checks that the files reproduce every readout's per-run values.
+
+| Paired gap, per episode | Registered (Student-t over the 10 runs) | Crossed seeds x episodes (post hoc) | SD that one set of 256 adds |
+|---|---|---|---|
+| Tiger, ours JEPA (C-x) | -0.029 [-0.148, +0.091] | [-0.197, +0.139] | 0.05 |
+| Tiger, ours decoder (C-x) | -0.123 [-0.263, +0.016] | [-0.276, +0.029] | 0.04 |
+| Tiger, BA-POMCP main / matched / uniform (C-x) | -6.514 / -41.724 / -12.404 | [-7.905, -5.124] / [-45.615, -37.833] / [-14.851, -9.956] | 0.51 / 1.75 / 1.19 |
+| Interactive Tiger, ours JEPA (C-x) | -1.373 [-1.469, -1.278] | [-3.509, +0.763] | 1.08 |
+| Interactive Tiger, ours decoder (C-x) | -1.449 [-1.831, -1.067] | [-3.567, +0.669] | 1.06 |
+| Interactive Tiger, ours JEPA (C-s.2: Python code, other episodes) | -2.999 [-3.085, -2.913] | [-5.536, -0.462] | 1.29 |
+| Interactive Tiger, ours decoder (C-s.2) | -2.512 [-2.764, -2.260] | [-4.756, -0.267] | 1.13 |
+| Interactive Tiger, BA-POMCP main / known_t (C-x) | -25.285 / -32.573 | [-29.500, -21.070] / [-39.197, -25.950] | 1.45 / 1.81 |
+
+The weak arm's interval is the spread of its runs either way: [-271.99, +46.82].
+
+**Reading.**
+- **Tiger:** the crossed intervals of ours are 1.1 and 1.4 times the registered ones, and the reading does not change: neither sweep is shown away from the optimal agent.
+- **Interactive Tiger:** on one set of 256 episodes, the planner's gap to the reference agent carries about ±2.1: -1.37 (JEPA) and -1.45 (decoder), 22 and 5.5 times the registered half-widths.
+  - **So C-x no longer shows the planner below the reference agent.**
+  - C-s.2's gaps, on the Python code's episodes, still exclude 0.
+- **Three other sets agree.** The same ten stored JEPA networks read -1.733, -2.999 and -1.086 on three episode sets: C-s.1's analysis episodes with the first benchmark file, C-s.2's paired episodes, and C-u.5's episodes. Their standard deviation over the three is 0.97, in line with the 1.08 that one set adds here.
+- **The analysis-episode gaps** (C-s.1 and C-u.2 at both levels, 512 episodes each) keep no per-episode file, so no crossed interval can be printed for them. If their per-episode component is the same, they carry about ±1.5 at level 1.
+- **BA-POMCP:** every arm's crossed interval stays far below ours on both domains. The 24-point margin on the Interactive Tiger is not in question.
+- **For the paper** (the internal review's advice): cite the Interactive Tiger gaps with the crossed interval and the registered one beside it. Tiger's keep the registered interval, with the crossed one beside it.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 
@@ -1266,6 +1297,7 @@ Any change after the first held-out read is logged here with its date and reason
 - Addition (2026-12-11): C-y registers the tuned arms of BA-POMCP beside C-x's published arms, before any run of C-x on the migrated code. The constant and the budget are chosen on a grid with development runs and a development episode set, within the outline C-x fixed. N = 50, our planner's budget, is in the grid, with a tuned arm at that budget (the internal review's comment of 2026-12-11).
 - Addition (2026-12-11): C-z registers two follow-ups of C-w on the canonical Tiger, proposed by the internal review after A1 and A2 were read and ordered on the ruling of that day: the decoded-belief agent's decisions on its own histories, split by probe and histories (C-z.1), and A2's regret sum at the last checkpoint with last minus best (C-z.2). Both were registered before any run at any size.
 - Addition (2026-12-11 21:41, before any C-z run): C-z is amended on four comments of the internal review on its registered text. C-z.2 prints one-sided 95% upper confidence bounds on the loss to the optimal agent and states that it supports no equivalence claim, since no margin was fixed in advance. Its last minus best names the runs that are exact zeros by construction. C-z.1 cites the agent's own count of decisions off argmax as its error rate, prints whether the replay reproduces the agent's decisions, and splits the difference from A1 into the probe and the histories in both orders with the interaction, giving no shares.
+- Addition (2026-12-12, post hoc; after C-x and C-s.2 were read): the paired gaps of C-x and C-s.2 are printed with a crossed seeds x episodes interval beside the registered one (`paired_crossed_intervals.py`; section "C-x and C-s.2, post hoc"). No registered number changes.
 
 ## Deviations and post hoc analyses (submission audit, 2026-11-14)
 Found by the audit in `reports/2026-11-14_submission_audit/` (`AUDIT_LOG.md`; every number below is recomputed from the per-game files by `ledger.py`, table in `statistics.md`). Nothing above this section was edited.

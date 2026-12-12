@@ -593,6 +593,25 @@
   - Post hoc, the weak prior's two catastrophic runs are the mirrored model, like C-r's run 9.
 
 
+**Addendum 2026-12-12 10:50: the internal review on C-x, and the crossed intervals (PROTOCOL "C-x and C-s.2, post hoc").**
+- **The Interactive Tiger gaps with a crossed seeds x episodes interval** (post hoc, no run; `paired_crossed_intervals.py`):
+  - C-x's -1.373 (JEPA) has the crossed interval [-3.509, +0.763], and -1.449 (decoder) has [-3.567, +0.669]. So on one set of episodes the planner is not shown below the reference agent.
+  - C-s.2's gaps still exclude 0.
+  - On Tiger the crossed intervals are 1.1 and 1.4 times the registered ones, and nothing changes.
+  - The internal review advises citing the crossed interval for the Interactive Tiger gaps, with the registered one beside it.
+- **Beside the BA-POMCP table in the main text, not in a footnote** (the internal review):
+  - **Not sample-matched.** At BA-POMCP's 20,000 learning steps, ours is at the always-listen level (-19.88 at 32,000). The claim is final performance after 12.8 times the experience. BA-POMCP is told the states and the rewards; ours is not.
+  - **What the Interactive Tiger margin measures.** The 24 points measure POMCP's search on the fold at c = 2200, not model learning: in C-r, the true model at point-mass confidence also lands about 35 below. Lead there with C-y's tuned arm, and quote the true-model level beside the published arm.
+  - **The weak arm.** Report all ten runs, with runs 1 and 5 named as the mirrored model. Give the eight-run mean only beside them, labelled.
+  - **known_t's "an early model opened less often" stays out.** The campaign files keep returns only, not actions, so the open rates cannot be counted without a replay.
+- **C-y:** its development stays as registered (the internal review agrees). If the top settings overlap within their intervals, the paper says so.
+- **Proposed, not ordered (the internal review's A13): an Interactive Tiger regret sum against the best growl counter.**
+  - It is A2's identity, with the counter's exact vectors on the fold in place of the optimum.
+  - It would give the planner's value without sampling the reference agent. With the certified bracket, that bounds its loss to the optimum from below (about 1.1 at level 1).
+  - It would also re-estimate A8's level-2 return rows, which rest on one episode set.
+  - It needs a replay of the analysis episodes, and it waits for a ruling.
+
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).
