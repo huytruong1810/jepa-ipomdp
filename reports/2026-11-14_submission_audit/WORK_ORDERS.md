@@ -637,6 +637,18 @@
   - (e) arXiv 2611.28919's bound is on latent cost, not task regret. Its near-tie optimism argument (sigma sqrt(2 log L)) belongs beside C-g.
   - (f) Cite IPOMDP-Net (AAAI 2019) and arXiv 2602.17737 (AAMAS 2026) beside the Interactive Tiger claims. The certified bracket remains ours.
 
+**Addendum 2026-12-12 11:55: the internal review on C-z. Its three precisions are applied to PROTOCOL "C-z result": the 10 of 16 interaction intervals that exclude zero, listed; the backup check's log; and the planner's set-12345 gap against A3's, reconciled (same episodes, CPU against GPU, near-tie flips).**
+- **Checkpoint convention.** Decide the last checkpoint against `best.pt` once, for both domains, after C-v is read (C-v plays both on all five sets). Do not decide per domain by which bound is tighter.
+  - C-z.2's registration names the last checkpoint as the statement free of selection. So citing 0.016 and 0.036 with `best.pt`'s 0.309 and 0.042 beside them is defensible.
+- **The decoded-belief agent's gap is not the representation's cost.**
+  - In C-z.1 the excess error comes mostly from where the probe was fitted (random histories), and little from the agent's own histories differing from the planner's. The planner-fit probe on the planner's histories errs at 0.14% and 0.088%.
+  - So the paper must not present the decoded agent's return gap as what the representation loses.
+  - Proposed, not ordered: a probe fitted on random plus planner histories. It waits for a ruling.
+- **For the methods: why one shared episode set fails.**
+  - At the last checkpoint, on set 20261129, the seeds-only paired gaps of the decoded MLP agents are +0.433 [0.102, 0.763] (JEPA) and +0.936 [0.598, 1.275] (decoder): "significantly ahead of the optimal agent". On the same episodes the regret sum gives -0.368 and -0.258.
+  - A2 found the same at `best.pt`: +0.460 and +0.886, against -0.311 and -0.297.
+  - It is the clearest example of what the seeds-only interval on one shared set gets wrong, and of what the regret sum fixes.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
