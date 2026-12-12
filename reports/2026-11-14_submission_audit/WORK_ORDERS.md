@@ -578,6 +578,11 @@
   - (a) the random-fit probe's decisions scored on the decoded agent's own histories, minutes of CPU per run;
   - (b) A2's regret sum at the last checkpoint, beside A3's paired gap, about 3 CPU-hours after C-x.
 
+**Addendum 2026-12-11 21:23: C-z is registered (PROTOCOL C-z). The two Tiger follow-ups proposed at 20:00 were ordered on the ruling of 2026-12-11.**
+- **C-z.1:** the decoded-belief agent's decisions on its own histories, split by probe (random-fit or planner-fit) and by histories (random, planner, its own). It checks itself against A1 and A2.
+- **C-z.2:** A2's regret sum at the last checkpoint, and last minus best on the five episode sets. It checks itself against A2 in the seven runs whose `best.pt` is the last checkpoint.
+- **When:** on the CPU after C-x, about 6 to 7 CPU-hours from about midnight. Each part is read once.
+
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
