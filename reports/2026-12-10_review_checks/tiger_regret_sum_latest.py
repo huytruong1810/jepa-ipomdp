@@ -28,6 +28,16 @@
 #    - last minus best, paired per run and set against A2's files (the same streams), the same two ways, with each
 #      seed's mean over the sets;
 #    - the identity check's largest |z|, the pooled per-episode sds and the share of episodes off argmax.
+#    - Per agent, the one-sided 95% upper confidence bound on its loss to the optimal agent (minus the regret-sum gap),
+#      per episode: Student-t over the per-seed means over the sets (df 9), and beside it the crossed analysis's (its
+#      Satterthwaite df), at the last checkpoint and, beside it, at best.pt from A2's files. C-z registers no
+#      equivalence margin (one chosen now would be chosen after A2 and A3 were read), so C-z.2 supports no claim that
+#      the planner matches the optimal agent; it supports "the planner loses at most X per episode (95% upper
+#      confidence bound)". The regret sum is a loss by construction: its main term is minus a discounted sum of
+#      one-step regrets, none negative, and its correction term was within 0.006 of 0 in every row of A2. (Added
+#      before any run, on a comment of the internal review.)
+#    - Last minus best is exactly 0 by construction in the runs whose best.pt is collection 40 too (four JEPA runs,
+#      three decoder runs): its intervals rest on the other six and seven runs, and the readout says so.
 #    - Checks (the readout raises): every last-checkpoint row is at collection 40; in every run whose best.pt is
 #      collection 40 too (C-u.1 JEPA seeds 3, 4, 6 and 9, decoder seeds 3, 4 and 9, as A3 found), every value of every
 #      agent on every set equals A2's exactly (the same networks, probes and streams).
@@ -51,6 +61,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from scipy import stats
 
 HERE = Path(__file__).resolve().parent
 
@@ -94,6 +105,20 @@ def _estimator_lines(label: str, table: np.ndarray, digits: int = 3) -> None:
           f"residual {c['sd_res']:.3f}")
 
 
+def _loss_bound(table: np.ndarray) -> str:
+    """Section 3: one-sided 95% upper confidence bounds on the loss, minus a runs x sets table of gaps."""
+    per_seed = table.mean(axis=1)
+    n = len(per_seed)
+    bound = -(per_seed.mean() - stats.t.ppf(0.95, n - 1) * per_seed.std(ddof=1) / math.sqrt(n))
+    c = A2._crossed(table)
+    if math.isnan(c["half"]):
+        crossed = "crossed: variance of the grand mean estimated at or below 0"
+    else:
+        se = c["half"] / stats.t.ppf(0.975, c["df"])           # A2's half-width is t(0.975, df) times the standard error
+        crossed = f"crossed {-(c['mean'] - stats.t.ppf(0.95, c['df']) * se):.3f} (Satterthwaite df {c['df']:.1f})"
+    return f"{bound:.3f} (Student-t over the per-seed means over the sets, df {n - 1}); {crossed}"
+
+
 def readout() -> None:
     files = {(sweep, seed, e): (OUT / sweep / f"seed{seed}_set{e}.json", BEST_OUT / sweep / f"seed{seed}_set{e}.json")
              for sweep in LATEST for seed in SEEDS for e in SETS}
@@ -120,13 +145,20 @@ def readout() -> None:
               f"commits {sorted({row['commit'][:7] for row in latest.values()})})")
         print(f"  checks passed: every last row at collection {LAST_COLLECTION}; seeds {same}, whose best.pt is collection "
               f"{LAST_COLLECTION} too, equal A2's rows exactly on every set")
-        print(f"  best.pt collections: {[best[(seed, SETS[0])]['checkpoint_collection'] for seed in SEEDS]}")
+        print(f"  best.pt collections: {[best[(seed, SETS[0])]['checkpoint_collection'] for seed in SEEDS]}; last minus "
+              f"best is exactly 0 by construction in seeds {same}, so its intervals rest on the other "
+              f"{len(SEEDS) - len(same)} runs")
         worst = {a: round(max(abs(row["agents"][a]["identity_z"]) for row in latest.values()), 2) for a in AGENTS}
         print(f"  identity check (A2 section 2), largest |z| per agent at the last checkpoint: {worst}")
         for agent in AGENTS[1:]:
             print(f"\n  {agent} - optimal, at the last checkpoint")
             for key, label in ESTIMATORS:
                 _estimator_lines(label, np.array([[latest[(s, e)]["agents"][agent][key] for e in SETS] for s in SEEDS]))
+            print("    one-sided 95% upper confidence bound on the loss to the optimal agent (minus the regret-sum gap), "
+                  "per episode; no equivalence claim (section 3)")
+            for name, rows in (("last checkpoint", latest), ("best.pt, A2's files", best)):
+                gaps = np.array([[rows[(s, e)]["agents"][agent]["regret_sum_gap"] for e in SETS] for s in SEEDS])
+                print(f"      {name}: {_loss_bound(gaps)}")
             print(f"  {agent}: last minus best, paired per run and set")
             for key, label in ESTIMATORS:
                 table = np.array([[latest[(s, e)]["agents"][agent][key] - best[(s, e)]["agents"][agent][key] for e in SETS]

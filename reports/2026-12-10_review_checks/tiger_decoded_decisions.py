@@ -24,6 +24,11 @@
 #      initial_acting_filter is called where A1 calls it, before the histories, so the global generator is in A1's
 #      state (nothing downstream draws from it, as far as the code shows; check (i) would show it).
 #    - New: each decoded agent's own stream-5 episodes, replayed through the same filter (build_probe_dataset).
+#      The replay unrolls whole episodes and decodes all their latents at once, while the agent stepped and decoded
+#      one decision at a time. The decisions at the replayed latents (argmax Q* at the random-fit probe's output, for
+#      t < T) are compared with the actions played, and the number that differ is recorded (expected 0; added before
+#      any run, on a comment of the internal review). Float rounding under the different tensor shapes could flip a
+#      decision at a near tie; a larger count would mean the replayed cells do not describe the agent's decisions.
 #    - Decision quality (error_bounds, over all T + 1 beliefs of every episode, as A1's rates count them): for each
 #      probe kind (linear, MLP), each fit source (random, planner) and each scored history set (random held-out,
 #      planner held-out, the decoded agent's own episodes of that kind). Twelve cells per run.
@@ -46,11 +51,19 @@
 # 4. Quantities (`readout`, once, after all 20 runs; it refuses while any file is missing), per sweep, mean with a
 #    Student-t 95% interval over the ten training seeds and the per-seed values:
 #    - per decoded agent: its decisions off argmax, its mean regret per decision, its episodes with such a step, and
-#      its paired return gap (A1's row, reproduced);
-#    - the 2 x 2 x 3 table of error_bounds' suboptimal-decision rate, one-step regret, value error and belief L1.
-#    - No pass rule. The random-fit probe on the decoded agent's own histories is that agent's error rate; the
-#      planner-fit probe on the planner's held-out histories is A1's; the two cross cells say how much of the
-#      difference the probe and how much the histories carry.
+#      its paired return gap (A1's row, reproduced). Its decisions off argmax is its error rate, the number to cite:
+#      it counts the actions it played, on the exact belief;
+#    - the replay count of section 2, per seed;
+#    - the 2 x 2 x 3 table of error_bounds' suboptimal-decision rate, one-step regret, value error and belief L1. It
+#      counts T + 1 beliefs per episode (the last has no decision) at replayed latents, so it serves the split below
+#      and is not the agent's rate;
+#    - the difference between A1's cell (the planner-fit probe on the planner's held-out histories) and the agent's
+#      own (the random-fit probe on its own histories), split into the probe and the histories in both orders (the
+#      probe first, then the histories; the histories first, then the probe) with the interaction (the difference of
+#      the two probe steps), each paired per seed. No share of the difference is given to either: with an
+#      interaction the shares depend on the order (the readout's split and the citing rule above were added before
+#      any run, on comments of the internal review).
+#    - No pass rule.
 #
 # 5. Use (from the repository root; one thread, the GPU hidden; the C-z runner runs the plays):
 #      CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 nice -n 19 taskset -c 0-1 .venv/bin/python \
@@ -179,6 +192,8 @@ def play(sweep: str, seeds: list[int], episodes: int, out: Path | None) -> None:
                                    "(section 2).")
             histories = {"random": data["random"][1], "agent": data["agent"][1],
                          "decoded": build_probe_dataset(tiger, belief_filter, batch)}
+            replayed = q_values(action_values, fits["random"][kind][0](histories["decoded"].latents)).argmax(-1)
+            replayed = replayed.reshape(episodes, -1)[:, :-1]  # section 2: (B, T), the decisions at z_0..z_{T-1}
             for source in SOURCES:
                 for history, dataset in histories.items():
                     bounds = asdict(error_bounds(solution.value_function, action_values, tiger.discount, dataset.posteriors,
@@ -188,7 +203,9 @@ def play(sweep: str, seeds: list[int], episodes: int, out: Path | None) -> None:
                 "gap": float((discounted_returns(batch.rewards, tiger.discount) - optimal).mean()),
                 "decisions_off_argmax": float(off.double().mean()),
                 "regret_per_decision": float(regrets.mean()),
-                "episodes_with_off_step": float(off.any(1).double().mean())}
+                "episodes_with_off_step": float(off.any(1).double().mean()),
+                "decisions": int(batch.actions.numel()),
+                "replay_mismatches": int((replayed != batch.actions.cpu()).sum())}
         if registered:                                         # section 3, checks (i) to (iii)
             a1 = json.loads((A1.OUT / sweep / f"seed{seed}.json").read_text())
             a2 = json.loads((A2.OUT / sweep / f"seed{seed}_set{CHECK_SET}.json").read_text())
@@ -227,19 +244,38 @@ def readout() -> None:
         print("  checks passed in every run: A1's decision row and decoded gap, A2's episode share at set 12345")
         for kind in KINDS:
             print(f"\n  {kind} probe; the decoded-belief agent acts with the probe fitted on random histories")
-            print("    its own decisions (the T actions per episode, on the exact belief)")
+            print("    its own decisions (the T actions per episode, on the exact belief); decisions off argmax is its error "
+                  "rate, the number to cite")
             for key, label, digits in (("decisions_off_argmax", "decisions off argmax Q*", 5),
                                        ("regret_per_decision", "one-step regret per decision", 5),
                                        ("episodes_with_off_step", "episodes with a decision off argmax", 4),
                                        ("gap", "paired return gap to the optimal agent", 3)):
                 print(A1._line(label, [row["decoded"][kind][key] for row in rows], digits))
+            print(f"    replay (section 2): decisions whose replayed latent decodes to another action than the one played, "
+                  f"of {rows[0]['decoded'][kind]['decisions']} per run: per seed "
+                  f"{[row['decoded'][kind]['replay_mismatches'] for row in rows]}")
             for key in DECISION_KEYS:
-                print(f"    {key} (error_bounds, all T + 1 beliefs per episode)")
+                print(f"    {key} (error_bounds on all T + 1 beliefs per episode at replayed latents; for the split only)")
                 for source in SOURCES:
                     for history in HISTORIES:
-                        mark = {("agent", "agent"): " (A1)", ("random", "decoded"): " (its own)"}.get((source, history), "")
+                        mark = {("agent", "agent"): " (A1)",
+                                ("random", "decoded"): " (its probe)"}.get((source, history), "")
                         label = f"fit {SOURCE_LABEL[source]}, scored {HISTORY_LABEL[history]}{mark}"
                         print(A1._line(label, [row["decisions"][f"{kind}/{source}/{history}"][key] for row in rows], 5))
+                cell = lambda source, history: np.array(  # noqa: E731
+                    [row["decisions"][f"{kind}/{source}/{history}"][key] for row in rows])
+                probe_on_planner = cell("random", "agent") - cell("agent", "agent")
+                probe_on_own = cell("random", "decoded") - cell("agent", "decoded")
+                print("      the difference from A1's cell to its own, in both orders (section 4; no shares)")
+                for label, values in (("total, A1's cell to its own", cell("random", "decoded") - cell("agent", "agent")),
+                                      ("probe first: the probe, on the planner's histories", probe_on_planner),
+                                      ("  then the histories, with the random-fit probe",
+                                       cell("random", "decoded") - cell("random", "agent")),
+                                      ("histories first: the histories, planner-fit probe",
+                                       cell("agent", "decoded") - cell("agent", "agent")),
+                                      ("  then the probe, on its own histories", probe_on_own),
+                                      ("interaction: the two probe steps' difference", probe_on_planner - probe_on_own)):
+                    print("  " + A1._line(label, values.tolist(), 5))
         print(f"\n  cost: {np.mean([row['seconds'] for row in rows]) / 60:.1f} min per run on one CPU thread")
 
 

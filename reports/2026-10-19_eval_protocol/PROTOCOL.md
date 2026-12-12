@@ -353,32 +353,40 @@ Every Wumpus screen, threshold and design choice up to 2026-10-18 was read on tr
     - **Method.** C-u.1's 20 runs at `best.pt`, analysis seed 12345, 512 episodes. A1's trained-filter path is reused unchanged, through A1's own functions: its histories, probes and decoded agents. Each decoded agent's own stream-5 episodes are then replayed through the same filter.
     - **Quantities,** per sweep, Student-t 95% over the ten seeds, per-seed values printed:
       - error_bounds' suboptimal-decision rate, one-step regret, value error and belief L1, over all T + 1 beliefs per episode as in A1. They are given for each probe kind (linear, MLP), each fit source (random, planner) and each scored history set (random held-out, planner held-out, the decoded agent's own);
-      - for each decoded agent, over the T decisions it took per episode: the share off argmax Q* on the exact belief, the mean one-step regret per decision, and the share of episodes with at least one such decision.
+      - for each decoded agent, over the T decisions it took per episode: the share off argmax Q* on the exact belief, the mean one-step regret per decision, and the share of episodes with at least one such decision;
+      - the replay (amended): the decisions at the replayed latents (argmax Q* at the random-fit probe's output, t < T) against the actions played, with the number that differ printed per seed. The expected count is 0. The replay unrolls whole episodes and decodes all their latents at once, while the agent stepped one decision at a time, so float rounding could flip a near tie; a larger count would mean the replayed cells do not describe the agent's decisions;
+      - the split (amended): the difference from A1's cell to the agent's own (the random-fit probe on its own histories), split into the probe and the histories in both orders, the probe first and the histories first, with the interaction (the difference of the two probe steps). Each is paired per seed.
     - **Checks** (each raises):
       - the planner-fit probe on the planner's held-out histories reproduces A1's trained decision row, and the decoded agents' paired return gap reproduces A1's, both to 1e-12;
       - the share of episodes with a decision off argmax reproduces A2's at set 12345 exactly;
       - on every run, the per-step regrets agree with A2's per-episode sums.
     - **Implied by A2:** on each run, the decoded agent's share of decisions off argmax is at least its share of episodes with such a decision divided by 100. **Not predicted:** how much of the difference from A1's rates the probe carries and how much the histories carry.
-    - **Reading** (descriptive):
-      - the random-fit probe on the decoded agent's own histories gives that agent's error rate;
+    - **Reading** (descriptive; amended):
+      - the decoded agent's share of decisions off argmax is its error rate and the number to cite: it counts the actions the agent played, on the exact belief;
       - the planner-fit probe on the planner's held-out histories gives A1's;
-      - the cross cells (the random-fit probe on the planner's histories, the planner-fit probe on the decoded agent's histories) split the difference between the probe and the histories.
+      - the table of error_bounds cells counts T + 1 beliefs per episode, the last with no decision, at replayed latents. It serves only the split of the difference between the probe and the histories;
+      - no share of that difference is given to the probe or to the histories: with an interaction the shares depend on the order, so both orders are printed.
   - **C-z.2, A2's regret sum at the last checkpoint** (`reports/2026-12-10_review_checks/tiger_regret_sum_latest.py`).
     - **Why.** A3 compared the last checkpoint with `best.pt` by the paired return gap on one episode set. The regret sum removes the episode-set effect ("C-w result, A2"), so it gives the sharpest statement of the learned planner's distance from the optimal agent, free of `best.pt`'s selection.
     - **Method.** A2's play, unchanged: the module is loaded, and its run and output paths are pointed at a new folder and at A3's last-checkpoint runs (`runs/tiger/rerun/latest/<sweep>/seed<k>`, collection 40). Everything else is A2's: the same four agents, the probes refitted on the last checkpoint's filter as A2 fits them, the five episode sets, and the identity and backup checks.
     - **Quantities,** per sweep (the regret sum is cited; the paired gap is printed beside it):
       - A2's quantities at the last checkpoint: per agent and estimator, Student-t per set and C-q.9's crossed analysis over runs and sets;
-      - last minus best, paired per run and set against A2's files, the same two ways, with each seed's mean over the sets.
+      - last minus best, paired per run and set against A2's files, the same two ways, with each seed's mean over the sets;
+      - per agent (amended), the one-sided 95% upper confidence bound on its loss to the optimal agent (minus the regret-sum gap), per episode. It is computed by Student-t over the per-seed means over the sets (df 9), with the crossed analysis's bound and its Satterthwaite df beside it. It is given at the last checkpoint and, beside it, at `best.pt` from A2's files.
     - **Checks** (the readout raises):
       - every last-checkpoint row is at collection 40;
       - in the seven runs whose `best.pt` is also collection 40 (C-u.1 JEPA seeds 3, 4, 6 and 9; decoder seeds 3, 4 and 9; "C-w result, A3"), every value of every agent on every set equals A2's exactly.
     - **Reading** (descriptive): the crossed interval of the learned planner's regret sum at the last checkpoint is its distance from the optimal agent at that resolution. Last minus best says whether `best.pt`'s selection changes it.
+      - **No equivalence claim (amended).** No margin was fixed in advance, and one chosen now would be chosen after A2 and A3 were read. So C-z.2 cannot support "the planner matches the optimal agent".
+      - **What it supports, with no margin:** "the planner loses at most X per episode (95% upper confidence bound)", where X is the bound above. The regret sum is a loss by construction: its main term is minus a discounted sum of one-step regrets, none of them negative, and its correction term was within 0.006 of 0 in every row of A2.
+      - **Last minus best (amended)** is exactly 0 by construction in the seven runs named under the checks. Its intervals rest on the other six JEPA runs and seven decoder runs, not on ten comparisons per sweep.
   - **Rules:** as in C-w.
     - No pass threshold.
     - Each readout runs once, after all its runs, refuses a partial set, and writes its log beside its script.
     - Per-seed values are printed, and Student-t 95% on the per-seed values is the interval to cite; C-z.2 also prints the crossed analysis.
     - Rehearsals at 32 episodes with `--out` check the code and are not part of any quantity.
   - **Seen before this registration:** every number of C-w (A1, A2, A3, A4, A8), C-u.1 and C-q.9, including A3's last-checkpoint reports on set 12345 and A2's per-run files. No C-z run at any size.
+  - **Amended before any run (2026-12-11 21:41, on four comments of the internal review on the registered text).** The parts marked "amended" above were added: C-z.2's one-sided bound and its no-equivalence reading, the note on its exact zeros, C-z.1's citing rule, its replay count, and its split in both orders. The quantities registered before are unchanged, and both scripts were rehearsed again before the runner's first job. Seen by then: the two first rehearsals at 32 episodes, written to a scratch folder and read only for their files' keys, and no run at the registered size.
   - **Cost:** about 6 to 7 CPU-hours in all, one job at a time, from about midnight on 2026-12-11.
     - C-z.1: about 5 to 9 minutes per run (A1's per-run cost with one filter instead of two), so 2 to 3 hours for the 20 runs.
     - C-z.2: A2's cost, about 1.6 to 2.1 minutes per run and set plus one probe fit per run, so 3.5 to 4 hours.
@@ -1188,6 +1196,7 @@ Any change after the first held-out read is logged here with its date and reason
 - Addition (2026-12-11): C-v registers the held-out Wumpus rerun on the migrated code, crossed over five analysis sets (20261019 and four new ones) with the last checkpoint beside `best.pt`, before any run on a held-out training seed or a held-out analysis set with the migrated code. The development stages l1 and l2 ran every new tool end to end first (development seeds and sets only); C-v's cost line holds their times.
 - Addition (2026-12-11): C-y registers the tuned arms of BA-POMCP beside C-x's published arms, before any run of C-x on the migrated code. The constant and the budget are chosen on a grid with development runs and a development episode set, within the outline C-x fixed. N = 50, our planner's budget, is in the grid, with a tuned arm at that budget (the internal review's comment of 2026-12-11).
 - Addition (2026-12-11): C-z registers two follow-ups of C-w on the canonical Tiger, proposed by the internal review after A1 and A2 were read and ordered on the ruling of that day: the decoded-belief agent's decisions on its own histories, split by probe and histories (C-z.1), and A2's regret sum at the last checkpoint with last minus best (C-z.2). Both were registered before any run at any size.
+- Addition (2026-12-11 21:41, before any C-z run): C-z is amended on four comments of the internal review on its registered text. C-z.2 prints one-sided 95% upper confidence bounds on the loss to the optimal agent and states that it supports no equivalence claim, since no margin was fixed in advance. Its last minus best names the runs that are exact zeros by construction. C-z.1 cites the agent's own count of decisions off argmax as its error rate, prints whether the replay reproduces the agent's decisions, and splits the difference from A1 into the probe and the histories in both orders with the interaction, giving no shares.
 
 ## Deviations and post hoc analyses (submission audit, 2026-11-14)
 Found by the audit in `reports/2026-11-14_submission_audit/` (`AUDIT_LOG.md`; every number below is recomputed from the per-game files by `ledger.py`, table in `statistics.md`). Nothing above this section was edited.

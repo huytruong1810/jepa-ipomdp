@@ -582,6 +582,7 @@
 - **C-z.1:** the decoded-belief agent's decisions on its own histories, split by probe (random-fit or planner-fit) and by histories (random, planner, its own). It checks itself against A1 and A2.
 - **C-z.2:** A2's regret sum at the last checkpoint, and last minus best on the five episode sets. It checks itself against A2 in the seven runs whose `best.pt` is the last checkpoint.
 - **When:** on the CPU after C-x, about 6 to 7 CPU-hours from about midnight. Each part is read once.
+- **Amended before any run (21:41), on four comments of the internal review:** C-z.2 prints a one-sided 95% upper bound on the loss and states that it supports no equivalence claim. It also names its exact zeros in last minus best. C-z.1 cites the agent's own count of decisions off argmax, prints a replay count, and splits the difference from A1 in both orders with no shares. For the paper: Tiger's near-optimality reads "loses at most X per episode (95% upper confidence bound)", not "matches".
 
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
