@@ -440,6 +440,53 @@ Every Wumpus screen, threshold and design choice up to 2026-10-18 was read on tr
     - In the rehearsal, a level-1 run at 64 episodes took 271 s (the planner 106 s on set B and 98 s on set A, the probe fit 52 s), sharing the two CPUs with C-z's job and the GPU queue's process.
     - The references took 98 s.
   - **Rules:** no pass threshold. The readout runs once, after all the runs, refuses a partial set, and writes its log beside its script. The references and the plays print timings and check results only.
+- **C-ab (the canonical Tiger's decoded-belief agent with a probe fitted on random and planner histories; proposed by the internal review once C-z was read, and ordered on the ruling of 2026-12-12; registered 2026-12-12, before any run of the registered size).** It runs on the CPU at the agreed footprint (one job, one thread, CPUs 0-1, nice 19), after C-aa, through `runs/week/cab_cpu_jobs.sh`. It is read once, by its readout, after all its runs.
+  - **Why:**
+    - C-z.1 put the decoded-belief agent's own error rate at 1.75% (JEPA) and 1.29% (decoder) of its decisions with the MLP probe, 12.5 and 14.7 times A1's planner-fit probe's rate. In both orders of its split, the larger step was the probe's fit set (random histories).
+    - So the decoded agent's loss (A2's regret sum: -0.299 and -0.284 per episode at `best.pt`) may measure the probe's fit set rather than what the representation supports.
+    - A probe fitted on random and planner histories tests that directly: the same latents, the same agent and the same episodes, with only the probe's fit set changed.
+  - **Script:** `reports/2026-12-10_review_checks/tiger_mixed_probe.py`; its header holds the design (sections 1-5).
+  - **Method** (C-u.1's 20 runs at `best.pt`, A2's runs; CPU, one thread):
+    - Histories as A1 and C-z.1 play them (analysis seed 12345): random histories on streams 1 and 2 (a uniform agent on stream 6), and the planner on streams 3 and 4 (streams 7 and 8).
+    - **The mixed fit set:** the first 256 episodes of stream 1 (random) and the first 256 of stream 3 (planner), 512 in all, the random fit set's size.
+      - The MLP fit is full batch, so against the random-fit probe only the fit set's composition changes, not its size or the fit's cost.
+      - The halves are row slices of the full fit sets, so the random half is exactly the first 256 episodes of A2's fit set.
+    - **Probes,** fitted as A2 fits them: 3,000 MLP steps, with the linear fit's generator set first.
+      - The mixed probe is fitted for both kinds.
+      - The random-fit and planner-fit probes are refitted for the linear kind only, as checks. The random-fit MLP agent's values come from A2's and C-z.1's files.
+    - **Agents:** the decoded agents with the mixed probes play stream 5 of A2's five evaluation sets beside the optimal agent. They are scored by A2's estimators (the regret-sum gap and the paired gap) and by C-z.1's decision counts.
+  - **Checks** (each raises):
+    - A2's backup check; the identity |z| <= 5 for every agent, run and set; the per-step regrets against D_adv;
+    - the optimal agent's return equals A2's on every set, to 1e-12 (the same episodes);
+    - the random-fit linear agent's return, paired gap, regret-sum gap and episode share equal A2's decoded_linear row on every set, to 1e-12 (the same fit set, fit path and episodes);
+    - the random-fit and planner-fit linear probes' decision cells on the random and the planner held-out histories equal C-z.1's, to 1e-12 (the same histories).
+  - **Quantities** (`readout`, once, after all 20 runs; it refuses a partial set), per sweep and probe kind:
+    - **the mixed decoded agent minus the optimal agent,** by the regret sum (cited) and the paired gap (beside);
+      - each with Student-t over the per-seed means over the five sets (the interval to cite), Student-t per set, and the crossed analysis over runs and sets (beside);
+      - the one-sided 95% upper confidence bound on its loss (Student-t over the per-seed means over the sets, df 9; the crossed bound beside it), with the random-fit agent's bound from A2's files beside it;
+    - **mixed minus random,** paired per run and set against A2's decoded agents, by both estimators, the same ways, with the per-seed means over the sets;
+    - **on set 12345:** the share of decisions off argmax Q*, the one-step regret per decision and the share of episodes with one or more, beside C-z.1's random-fit values and paired per seed (Student-t over the seeds). Also the mixed agent's share of decisions off argmax over all five sets;
+    - **the probe table:** the mixed, random-fit and planner-fit probes on the random and the planner held-out histories (error_bounds' four decision quantities);
+    - the identity check's largest |z|, and the cost.
+  - **Expectations stated before any run** (no pass rule):
+    - E1: the mixed decoded MLP agents lose less than the random-fit ones in both sweeps: mixed minus random by the regret sum has its cited interval above 0. The basis is C-z.1's split, where the probe's fit set made the larger step in both orders.
+    - E2: on set 12345, the mixed MLP agents' share of decisions off argmax (mean over the seeds) is below half the random-fit agents' (1.75% and 1.29%) in both sweeps.
+    - E3: the mixed MLP probe's suboptimal-decision rate (mean over the seeds) is at most twice the planner-fit probe's (0.0014 and 0.0009) on the planner held-out histories, and at most twice the random-fit probe's (0.0007 and 0.0004) on the random held-out histories. The planner-fit probe errs at 0.0067 and 0.0075 on the random held-out histories, so neither single fit set covers both.
+    - No expectation for the linear probe.
+  - **Reading:**
+    - The mixed decoded MLP agent's loss (its regret sum, with the one-sided bound) is the decoded-belief agent's loss with a probe fitted on both distributions.
+    - A probe bounds what the latent supports from one side only. So the representation's cost is at most the smaller of the two agents' losses.
+    - Mixed minus random is the part of the random-fit agent's loss that the fit set accounts for.
+      - If its interval lies above 0, the paper reports the decoded-belief agent with both probes, and does not present the random-fit agent's loss as the representation's cost.
+      - If it contains 0, the fit set does not detectably limit the agent's value, whatever its decision rate.
+  - **Seen before this registration:**
+    - every number of A1, A2, C-z (including C-z.1's and A2's per-run files) and C-u.1;
+    - the rehearsal's check and timing fields, on `rust_tiger_jepa` seed 0: at 32 episodes into a scratch folder (the identity check only: |z| <= 4.1; 218 s), and at the registered size into a scratch folder (every check of the script's section 3 passed; identity |z| <= 2.1; 1,944 s; peak RSS 1.04 GB). Also the readout's code paths, on synthetic files of random numbers;
+    - No C-ab quantity at any size.
+  - **Cost:** about 3 to 4 CPU-hours: 20 runs, one job at a time, after C-aa (expected to end between about 18:00 and 20:30 on 2026-12-12).
+    - C-z.1 plays the same histories and fits one MLP probe more. It took 11.3 to 12.7 minutes per run as the only CPU job beside the GPU queue's process.
+    - The rehearsal's run at the registered size took 32 minutes (histories 22.5, fits 9.7, cells and plays 0.2). It shared the two CPUs with C-aa's job and the GPU queue's process.
+  - **Rules:** no pass threshold. The readout runs once, after all the runs, refuses a partial set, and writes its log beside its script. The plays print timings and check results only.
 
 ## Confirmatory results (read once, 2026-10-20 22:20)
 Recipe: whole-buffer retrain + double value, training seeds 5-9, analysis seed 20261019, 512 games each (`runs/sweeps/wumpus_retrain_heldout/aggregate_analysis_heldout.json`, log `runs/wumpus/heldout_confirmatory_readout.log`). Intervals are hierarchical-bootstrap 95% (seeds, then games); gaps are per-game paired.
@@ -1441,6 +1488,7 @@ Any change after the first held-out read is logged here with its date and reason
 - Addition (2026-12-11 21:41, before any C-z run): C-z is amended on four comments of the internal review on its registered text. C-z.2 prints one-sided 95% upper confidence bounds on the loss to the optimal agent and states that it supports no equivalence claim, since no margin was fixed in advance. Its last minus best names the runs that are exact zeros by construction. C-z.1 cites the agent's own count of decisions off argmax as its error rate, prints whether the replay reproduces the agent's decisions, and splits the difference from A1 into the probe and the histories in both orders with the interaction, giving no shares.
 - Addition (2026-12-12, post hoc; after C-x and C-s.2 were read): the paired gaps of C-x and C-s.2 are printed with a crossed seeds x episodes interval beside the registered one (`paired_crossed_intervals.py`; section "C-x and C-s.2, post hoc"). No registered number changes.
 - Addition (2026-12-12): C-aa registers A13 (ordered on the ruling of that day): the Interactive Tiger agents' value by a regret sum against the best growl counter, on C-u.2's analysis episodes at both levels and C-x's paired episodes at level 1. It was registered before any run of a learned agent at any size.
+- Addition (2026-12-12): C-ab registers the canonical Tiger's decoded-belief agent with a probe fitted on random and planner histories (proposed by the internal review once C-z was read, and ordered on the ruling of that day), on C-u.1's runs at `best.pt` and A2's five episode sets. It was registered before any run of the registered size, and it changes no earlier claim.
 
 ## Deviations and post hoc analyses (submission audit, 2026-11-14)
 Found by the audit in `reports/2026-11-14_submission_audit/` (`AUDIT_LOG.md`; every number below is recomputed from the per-game files by `ledger.py`, table in `statistics.md`). Nothing above this section was edited.
