@@ -666,7 +666,7 @@
   - A methods example beside Tiger's set 20261129: on set B, the decoder arm's decoded agent minus the reference agent is +0.437 [+0.245, +0.629] by the seeds-only plain return ("significantly ahead") and -0.698 [-0.823, -0.574] by the regret sum on the same episodes.
 
 
-**Addendum 2026-12-13 01:35: C-ab is read (PROTOCOL "C-ab result"). On the canonical Tiger, a probe fitted on random and planner histories removes most of the decoded-belief agent's loss; the random-fit agent's loss is not the representation's cost.**
+**Addendum 2026-12-13 01:28: C-ab is read (PROTOCOL "C-ab result"). On the canonical Tiger, a probe fitted on random and planner histories removes most of the decoded-belief agent's loss; the random-fit agent's loss is not the representation's cost.**
 - **For the paper's Tiger row of the decoded-belief agent** (regret sum; one-sided 95% upper confidence bounds on the loss per episode, no equivalence claim):
   - with the mixed probe (256 random + 256 planner histories): -0.060 [-0.080, -0.041] (JEPA) and -0.042 [-0.056, -0.028] (decoder); it loses at most 0.076 and 0.054, that is 0.39% and 0.28% of V*(b0);
   - with the random-fit probe (A2): at most 0.336 and 0.412.
