@@ -1,0 +1,272 @@
+
+=== C-ab, runs/sweeps/rust_tiger_jepa: the decoded-belief agent with a probe fitted on random and planner histories (best.pt; 10 runs x 5 episode sets [12345, 20261127, 20261128, 20261129, 20261130], 512 episodes each; the mixed fit set is 256 random and 256 planner episodes; commits ['40f4af8'])
+  checks passed in every run: A2's optimal agent and random-fit linear agent on every set, and C-z.1's linear decision cells on both held-out histories, reproduced
+  identity check (A2 section 2), largest |z| per agent: {'optimal': 1.12, 'mixed_mlp': 1.4, 'mixed_linear': 2.05, 'random_linear': 2.42}
+
+  decoded mlp agent, mixed fit set, minus the optimal agent
+    regret sum (cited)
+      episode set 12345     -0.054 [-0.071, -0.036]
+      episode set 20261127  -0.058 [-0.077, -0.039]
+      episode set 20261128  -0.061 [-0.084, -0.039]
+      episode set 20261129  -0.066 [-0.087, -0.045]
+      episode set 20261130  -0.063 [-0.080, -0.045]
+      crossed: -0.060 [-0.080, -0.041] (Satterthwaite df 10.0); sd run 0.027, episode set 0.005, residual 0.005
+      per-seed means over the sets, Student-t (cited): -0.060 [-0.080, -0.041]
+    paired return gap
+      episode set 12345     -0.369 [-0.505, -0.233]
+      episode set 20261127  -0.243 [-0.333, -0.154]
+      episode set 20261128  -0.276 [-0.435, -0.117]
+      episode set 20261129  0.182 [-0.101, 0.464]
+      episode set 20261130  -0.371 [-0.494, -0.247]
+      crossed: -0.215 [-0.505, 0.075] (Satterthwaite df 3.6); sd run 0.000, episode set 0.215, residual 0.251
+      per-seed means over the sets, Student-t (cited): -0.215 [-0.276, -0.155]
+    one-sided 95% upper confidence bound on the loss to the optimal agent (minus the regret-sum gap), per episode; no equivalence claim
+      mixed fit: 0.076 (Student-t over the per-seed means over the sets, df 9); crossed 0.076 (Satterthwaite df 10.0)
+      random fit (A2's files): 0.336 (Student-t over the per-seed means over the sets, df 9); crossed 0.336 (Satterthwaite df 9.7)
+  decoded mlp agent: mixed minus random fit, paired per run and set (the random fit's values from A2's files)
+    regret sum (cited)
+      episode set 12345     0.232 [0.189, 0.276]
+      episode set 20261127  0.238 [0.193, 0.283]
+      episode set 20261128  0.243 [0.199, 0.288]
+      episode set 20261129  0.245 [0.200, 0.290]
+      episode set 20261130  0.234 [0.191, 0.276]
+      crossed: 0.238 [0.195, 0.282] (Satterthwaite df 9.2); sd run 0.061, episode set 0.004, residual 0.011
+      per-seed means over the sets, Student-t (cited): 0.238 [0.195, 0.282]
+      per seed, mean over the sets: [0.196, 0.256, 0.199, 0.231, 0.192, 0.265, 0.148, 0.315, 0.351, 0.23]
+    paired return gap
+      episode set 12345     0.930 [0.727, 1.134]
+      episode set 20261127  0.358 [0.215, 0.500]
+      episode set 20261128  0.518 [0.232, 0.804]
+      episode set 20261129  -0.279 [-0.592, 0.034]
+      episode set 20261130  0.025 [-0.276, 0.326]
+      crossed: 0.310 [-0.258, 0.879] (Satterthwaite df 4.5); sd run 0.157, episode set 0.452, residual 0.324
+      per-seed means over the sets, Student-t (cited): 0.310 [0.157, 0.463]
+      per seed, mean over the sets: [0.159, 0.496, 0.405, 0.522, 0.113, 0.645, -0.06, 0.205, 0.335, 0.285]
+  decoded mlp agent, its own decisions on set 12345 (C-z.1's quantities; the random fit's from C-z.1's files), Student-t over the seeds
+    decisions off argmax Q*
+      mixed fit                   0.00291 [0.00184, 0.00398]  per seed [0.00281, 0.00156, 0.00197, 0.00248, 0.00381, 0.00193, 0.00236, 0.00666, 0.00352, 0.00201]
+      random fit (C-z.1)          0.01749 [0.01428, 0.02071]  per seed [0.01672, 0.01582, 0.01416, 0.01715, 0.01789, 0.02088, 0.01023, 0.02551, 0.0226, 0.01396]
+      mixed minus random          -0.01458 [-0.01715, -0.01201]
+    one-step regret per decision
+      mixed fit                   0.00205 [0.00130, 0.00280]  per seed [0.00201, 0.0011, 0.00139, 0.00174, 0.00268, 0.00136, 0.00166, 0.00468, 0.00247, 0.00141]
+      random fit (C-z.1)          0.01301 [0.01061, 0.01542]  per seed [0.01366, 0.01132, 0.01008, 0.01268, 0.01331, 0.0153, 0.00762, 0.01862, 0.01714, 0.01038]
+      mixed minus random          -0.01096 [-0.01291, -0.00901]
+    episodes with a decision off argmax
+      mixed fit                   0.2146 [0.1468, 0.2825]  per seed [0.2031, 0.125, 0.1562, 0.1875, 0.2812, 0.1523, 0.1816, 0.4473, 0.2559, 0.1562]
+      random fit (C-z.1)          0.7811 [0.7218, 0.8403]  per seed [0.7637, 0.7676, 0.7363, 0.7754, 0.832, 0.8633, 0.6133, 0.8926, 0.8516, 0.7148]
+      mixed minus random          -0.5664 [-0.6255, -0.5073]
+    decisions off argmax Q*, mixed fit, mean over the five sets: 0.00313 [0.00213, 0.00412]
+
+  decoded linear agent, mixed fit set, minus the optimal agent
+    regret sum (cited)
+      episode set 12345     -1.435 [-1.644, -1.226]
+      episode set 20261127  -1.497 [-1.694, -1.301]
+      episode set 20261128  -1.494 [-1.705, -1.283]
+      episode set 20261129  -1.494 [-1.697, -1.291]
+      episode set 20261130  -1.453 [-1.665, -1.240]
+      crossed: -1.475 [-1.681, -1.268] (Satterthwaite df 9.3); sd run 0.287, episode set 0.027, residual 0.033
+      per-seed means over the sets, Student-t (cited): -1.475 [-1.680, -1.269]
+    paired return gap
+      episode set 12345     -1.905 [-2.130, -1.679]
+      episode set 20261127  -1.087 [-1.666, -0.509]
+      episode set 20261128  -0.724 [-1.128, -0.319]
+      episode set 20261129  -0.758 [-1.128, -0.388]
+      episode set 20261130  -1.006 [-1.533, -0.479]
+      crossed: -1.096 [-1.694, -0.498] (Satterthwaite df 3.9); sd run 0.000, episode set 0.437, residual 0.615
+      per-seed means over the sets, Student-t (cited): -1.096 [-1.290, -0.902]
+    one-sided 95% upper confidence bound on the loss to the optimal agent (minus the regret-sum gap), per episode; no equivalence claim
+      mixed fit: 1.641 (Student-t over the per-seed means over the sets, df 9); crossed 1.642 (Satterthwaite df 9.3)
+      random fit (A2's files): 4.579 (Student-t over the per-seed means over the sets, df 9); crossed 4.579 (Satterthwaite df 9.0)
+  decoded linear agent: mixed minus random fit, paired per run and set (the random fit's values from A2's files)
+    regret sum (cited)
+      episode set 12345     2.299 [1.289, 3.309]
+      episode set 20261127  2.223 [1.278, 3.169]
+      episode set 20261128  2.237 [1.210, 3.265]
+      episode set 20261129  2.266 [1.267, 3.266]
+      episode set 20261130  2.263 [1.205, 3.322]
+      crossed: 2.258 [1.251, 3.265] (Satterthwaite df 9.0); sd run 1.407, episode set 0.000, residual 0.095
+      per-seed means over the sets, Student-t (cited): 2.258 [1.251, 3.265]
+      per seed, mean over the sets: [1.753, 1.5, 1.572, 1.055, 0.777, 2.084, 1.263, 4.856, 3.828, 3.891]
+    paired return gap
+      episode set 12345     2.188 [1.122, 3.253]
+      episode set 20261127  1.868 [0.802, 2.934]
+      episode set 20261128  2.122 [0.823, 3.422]
+      episode set 20261129  2.276 [0.970, 3.581]
+      episode set 20261130  2.249 [1.177, 3.321]
+      crossed: 2.140 [1.116, 3.165] (Satterthwaite df 8.2); sd run 1.391, episode set 0.000, residual 0.853
+      per-seed means over the sets, Student-t (cited): 2.140 [1.108, 3.173]
+      per seed, mean over the sets: [0.966, 1.773, 1.278, 0.55, 1.079, 2.121, 1.315, 4.692, 3.723, 3.908]
+  decoded linear agent, its own decisions on set 12345 (C-z.1's quantities; the random fit's from C-z.1's files), Student-t over the seeds
+    decisions off argmax Q*
+      mixed fit                   0.08142 [0.06942, 0.09342]  per seed [0.06686, 0.06518, 0.06201, 0.08951, 0.10219, 0.11373, 0.08262, 0.08322, 0.07008, 0.07881]
+      random fit (C-z.1)          0.16445 [0.13470, 0.19419]  per seed [0.18672, 0.11543, 0.12174, 0.13416, 0.15494, 0.19098, 0.159, 0.23578, 0.12889, 0.21682]
+      mixed minus random          -0.08303 [-0.11112, -0.05493]
+    one-step regret per decision
+      mixed fit                   0.06218 [0.05342, 0.07094]  per seed [0.05022, 0.0499, 0.04655, 0.06679, 0.07747, 0.08426, 0.06117, 0.06802, 0.05655, 0.06084]
+      random fit (C-z.1)          0.16867 [0.12528, 0.21205]  per seed [0.15444, 0.12861, 0.10519, 0.12629, 0.13049, 0.18876, 0.13494, 0.30682, 0.18736, 0.22378]
+      mixed minus random          -0.10649 [-0.14813, -0.06485]
+    episodes with a decision off argmax
+      mixed fit                   0.9996 [0.9987, 1.0005]  per seed [1.0, 1.0, 0.9961, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+      random fit (C-z.1)          1.0000 [1.0000, 1.0000]  per seed [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+      mixed minus random          -0.0004 [-0.0013, 0.0005]
+    decisions off argmax Q*, mixed fit, mean over the five sets: 0.08217 [0.07005, 0.09428]
+
+  probes on held-out histories (error_bounds on the T + 1 beliefs per episode; the random-fit and planner-fit cells from C-z.1's files), Student-t over the seeds
+    mlp probe, scored on the random held-out histories
+      suboptimal_decision_rate  mixed fit 0.00037 [0.00017, 0.00057]  random fit (C-z.1) 0.00071 [0.00042, 0.00101]  planner fit (C-z.1) 0.00674 [0.00250, 0.01097]
+      regret_mean               mixed fit 0.00026 [0.00012, 0.00041]  random fit (C-z.1) 0.00050 [0.00030, 0.00071]  planner fit (C-z.1) 0.00474 [0.00176, 0.00771]
+      value_error_mean          mixed fit 0.03015 [0.02640, 0.03391]  random fit (C-z.1) 0.02566 [0.02195, 0.02938]  planner fit (C-z.1) 0.23170 [0.12911, 0.33430]
+      belief_l1_mean            mixed fit 0.00481 [0.00421, 0.00540]  random fit (C-z.1) 0.00380 [0.00329, 0.00430]  planner fit (C-z.1) 0.10422 [0.06078, 0.14765]
+    mlp probe, scored on the planner held-out histories
+      suboptimal_decision_rate  mixed fit 0.00256 [0.00166, 0.00346]  random fit (C-z.1) 0.01437 [0.01166, 0.01708]  planner fit (C-z.1) 0.00140 [0.00097, 0.00183]
+      regret_mean               mixed fit 0.00180 [0.00117, 0.00243]  random fit (C-z.1) 0.01017 [0.00827, 0.01208]  planner fit (C-z.1) 0.00098 [0.00068, 0.00129]
+      value_error_mean          mixed fit 0.05590 [0.04863, 0.06317]  random fit (C-z.1) 0.11790 [0.10352, 0.13229]  planner fit (C-z.1) 0.04401 [0.04057, 0.04745]
+      belief_l1_mean            mixed fit 0.00496 [0.00433, 0.00560]  random fit (C-z.1) 0.01062 [0.00922, 0.01203]  planner fit (C-z.1) 0.00434 [0.00394, 0.00473]
+    linear probe, scored on the random held-out histories
+      suboptimal_decision_rate  mixed fit 0.00494 [0.00362, 0.00626]  random fit (C-z.1) 0.01236 [0.00675, 0.01797]  planner fit (C-z.1) 0.01055 [0.00541, 0.01570]
+      regret_mean               mixed fit 0.00378 [0.00269, 0.00487]  random fit (C-z.1) 0.00929 [0.00515, 0.01343]  planner fit (C-z.1) 0.01967 [0.00082, 0.03852]
+      value_error_mean          mixed fit 0.09861 [0.08954, 0.10767]  random fit (C-z.1) 0.10387 [0.08959, 0.11815]  planner fit (C-z.1) 0.60965 [0.46010, 0.75919]
+      belief_l1_mean            mixed fit 0.03228 [0.02877, 0.03579]  random fit (C-z.1) 0.02247 [0.01982, 0.02512]  planner fit (C-z.1) 0.23196 [0.19036, 0.27355]
+    linear probe, scored on the planner held-out histories
+      suboptimal_decision_rate  mixed fit 0.06999 [0.05671, 0.08327]  random fit (C-z.1) 0.12997 [0.10217, 0.15776]  planner fit (C-z.1) 0.01648 [0.01336, 0.01959]
+      regret_mean               mixed fit 0.04926 [0.03988, 0.05864]  random fit (C-z.1) 0.09242 [0.07306, 0.11179]  planner fit (C-z.1) 0.01160 [0.00942, 0.01377]
+      value_error_mean          mixed fit 0.24964 [0.22213, 0.27715]  random fit (C-z.1) 0.40571 [0.36266, 0.44876]  planner fit (C-z.1) 0.15516 [0.14065, 0.16967]
+      belief_l1_mean            mixed fit 0.02562 [0.02262, 0.02862]  random fit (C-z.1) 0.04258 [0.03646, 0.04870]  planner fit (C-z.1) 0.01664 [0.01457, 0.01870]
+
+  cost: 9.8 min per run on one CPU thread (histories 6.4, fits 3.3, plays 0.1)
+
+=== C-ab, runs/sweeps/rust_tiger_decoder: the decoded-belief agent with a probe fitted on random and planner histories (best.pt; 10 runs x 5 episode sets [12345, 20261127, 20261128, 20261129, 20261130], 512 episodes each; the mixed fit set is 256 random and 256 planner episodes; commits ['b1064cd'])
+  checks passed in every run: A2's optimal agent and random-fit linear agent on every set, and C-z.1's linear decision cells on both held-out histories, reproduced
+  identity check (A2 section 2), largest |z| per agent: {'optimal': 1.12, 'mixed_mlp': 1.4, 'mixed_linear': 1.98, 'random_linear': 2.05}
+
+  decoded mlp agent, mixed fit set, minus the optimal agent
+    regret sum (cited)
+      episode set 12345     -0.037 [-0.050, -0.025]
+      episode set 20261127  -0.041 [-0.056, -0.026]
+      episode set 20261128  -0.042 [-0.058, -0.026]
+      episode set 20261129  -0.042 [-0.056, -0.028]
+      episode set 20261130  -0.048 [-0.063, -0.033]
+      crossed: -0.042 [-0.056, -0.027] (Satterthwaite df 10.2); sd run 0.020, episode set 0.004, residual 0.004
+      per-seed means over the sets, Student-t (cited): -0.042 [-0.056, -0.028]
+    paired return gap
+      episode set 12345     -0.378 [-0.459, -0.297]
+      episode set 20261127  -0.228 [-0.307, -0.149]
+      episode set 20261128  -0.123 [-0.203, -0.043]
+      episode set 20261129  0.007 [-0.177, 0.190]
+      episode set 20261130  -0.205 [-0.381, -0.029]
+      crossed: -0.185 [-0.373, 0.002] (Satterthwaite df 3.0); sd run 0.000, episode set 0.127, residual 0.195
+      per-seed means over the sets, Student-t (cited): -0.185 [-0.220, -0.151]
+    one-sided 95% upper confidence bound on the loss to the optimal agent (minus the regret-sum gap), per episode; no equivalence claim
+      mixed fit: 0.054 (Student-t over the per-seed means over the sets, df 9); crossed 0.054 (Satterthwaite df 10.2)
+      random fit (A2's files): 0.412 (Student-t over the per-seed means over the sets, df 9); crossed 0.412 (Satterthwaite df 9.0)
+  decoded mlp agent: mixed minus random fit, paired per run and set (the random fit's values from A2's files)
+    regret sum (cited)
+      episode set 12345     0.238 [0.086, 0.390]
+      episode set 20261127  0.240 [0.089, 0.391]
+      episode set 20261128  0.244 [0.099, 0.390]
+      episode set 20261129  0.255 [0.104, 0.405]
+      episode set 20261130  0.232 [0.088, 0.375]
+      crossed: 0.242 [0.093, 0.390] (Satterthwaite df 9.1); sd run 0.208, episode set 0.008, residual 0.010
+      per-seed means over the sets, Student-t (cited): 0.242 [0.093, 0.390]
+      per seed, mean over the sets: [0.135, 0.17, 0.094, 0.157, 0.239, 0.276, 0.23, 0.811, 0.171, 0.135]
+    paired return gap
+      episode set 12345     0.645 [0.440, 0.850]
+      episode set 20261127  0.322 [0.141, 0.503]
+      episode set 20261128  0.839 [0.646, 1.033]
+      episode set 20261129  -0.880 [-1.262, -0.497]
+      episode set 20261130  0.400 [0.102, 0.699]
+      crossed: 0.265 [-0.563, 1.094] (Satterthwaite df 4.2); sd run 0.156, episode set 0.664, residual 0.334
+      per-seed means over the sets, Student-t (cited): 0.265 [0.111, 0.420]
+      per seed, mean over the sets: [0.282, 0.266, 0.043, 0.399, 0.068, 0.004, 0.25, 0.744, 0.379, 0.219]
+  decoded mlp agent, its own decisions on set 12345 (C-z.1's quantities; the random fit's from C-z.1's files), Student-t over the seeds
+    decisions off argmax Q*
+      mixed fit                   0.00188 [0.00128, 0.00248]  per seed [0.0017, 0.00156, 0.00168, 0.00176, 0.0018, 0.00203, 0.00131, 0.00416, 0.00158, 0.00123]
+      random fit (C-z.1)          0.01291 [0.00520, 0.02063]  per seed [0.00738, 0.01014, 0.00379, 0.00943, 0.01143, 0.01508, 0.01117, 0.04242, 0.01053, 0.00775]
+      mixed minus random          -0.01103 [-0.01818, -0.00388]
+    one-step regret per decision
+      mixed fit                   0.00132 [0.00090, 0.00174]  per seed [0.00119, 0.0011, 0.00118, 0.00124, 0.00126, 0.00143, 0.00092, 0.00292, 0.00111, 0.00086]
+      random fit (C-z.1)          0.00962 [0.00361, 0.01562]  per seed [0.00522, 0.00716, 0.0027, 0.00713, 0.00829, 0.01159, 0.00825, 0.03259, 0.00763, 0.00561]
+      mixed minus random          -0.00830 [-0.01390, -0.00269]
+    episodes with a decision off argmax
+      mixed fit                   0.1459 [0.1032, 0.1886]  per seed [0.125, 0.1211, 0.127, 0.1406, 0.1465, 0.1641, 0.1035, 0.3066, 0.127, 0.0977]
+      random fit (C-z.1)          0.6053 [0.4757, 0.7349]  per seed [0.4629, 0.6016, 0.2891, 0.5527, 0.6406, 0.7539, 0.6445, 0.9785, 0.6133, 0.5156]
+      mixed minus random          -0.4594 [-0.5601, -0.3587]
+    decisions off argmax Q*, mixed fit, mean over the five sets: 0.00206 [0.00148, 0.00265]
+
+  decoded linear agent, mixed fit set, minus the optimal agent
+    regret sum (cited)
+      episode set 12345     -1.534 [-1.847, -1.222]
+      episode set 20261127  -1.615 [-1.963, -1.266]
+      episode set 20261128  -1.605 [-1.914, -1.295]
+      episode set 20261129  -1.589 [-1.910, -1.268]
+      episode set 20261130  -1.535 [-1.845, -1.225]
+      crossed: -1.575 [-1.896, -1.255] (Satterthwaite df 9.2); sd run 0.447, episode set 0.037, residual 0.031
+      per-seed means over the sets, Student-t (cited): -1.575 [-1.895, -1.256]
+    paired return gap
+      episode set 12345     -1.739 [-2.204, -1.274]
+      episode set 20261127  -1.441 [-1.957, -0.925]
+      episode set 20261128  -0.862 [-1.396, -0.327]
+      episode set 20261129  -0.315 [-0.876, 0.245]
+      episode set 20261130  -1.141 [-1.786, -0.495]
+      crossed: -1.100 [-1.775, -0.424] (Satterthwaite df 6.0); sd run 0.405, episode set 0.507, residual 0.649
+      per-seed means over the sets, Student-t (cited): -1.100 [-1.456, -0.743]
+    one-sided 95% upper confidence bound on the loss to the optimal agent (minus the regret-sum gap), per episode; no equivalence claim
+      mixed fit: 1.835 (Student-t over the per-seed means over the sets, df 9); crossed 1.836 (Satterthwaite df 9.2)
+      random fit (A2's files): 4.933 (Student-t over the per-seed means over the sets, df 9); crossed 4.933 (Satterthwaite df 9.0)
+  decoded linear agent: mixed minus random fit, paired per run and set (the random fit's values from A2's files)
+    regret sum (cited)
+      episode set 12345     2.559 [1.757, 3.360]
+      episode set 20261127  2.520 [1.760, 3.280]
+      episode set 20261128  2.604 [1.790, 3.418]
+      episode set 20261129  2.551 [1.762, 3.341]
+      episode set 20261130  2.610 [1.777, 3.444]
+      crossed: 2.569 [1.771, 3.367] (Satterthwaite df 9.0); sd run 1.115, episode set 0.026, residual 0.087
+      per-seed means over the sets, Student-t (cited): 2.569 [1.771, 3.367]
+      per seed, mean over the sets: [1.136, 1.95, 3.296, 1.024, 4.659, 2.482, 2.026, 3.592, 2.589, 2.936]
+    paired return gap
+      episode set 12345     2.525 [1.183, 3.866]
+      episode set 20261127  1.846 [0.944, 2.748]
+      episode set 20261128  2.529 [1.070, 3.988]
+      episode set 20261129  2.775 [1.470, 4.079]
+      episode set 20261130  2.576 [1.711, 3.441]
+      crossed: 2.450 [1.369, 3.532] (Satterthwaite df 9.6); sd run 1.442, episode set 0.226, residual 0.855
+      per-seed means over the sets, Student-t (cited): 2.450 [1.383, 3.517]
+      per seed, mean over the sets: [0.52, 1.957, 3.556, 0.289, 4.983, 2.483, 1.475, 3.788, 2.071, 3.379]
+  decoded linear agent, its own decisions on set 12345 (C-z.1's quantities; the random fit's from C-z.1's files), Student-t over the seeds
+    decisions off argmax Q*
+      mixed fit                   0.07381 [0.06082, 0.08680]  per seed [0.08393, 0.06578, 0.0616, 0.10053, 0.06648, 0.05832, 0.07514, 0.10758, 0.06598, 0.05279]
+      random fit (C-z.1)          0.16425 [0.13924, 0.18926]  per seed [0.15209, 0.16082, 0.13297, 0.18225, 0.16816, 0.14205, 0.14518, 0.23691, 0.20207, 0.12]
+      mixed minus random          -0.09044 [-0.10841, -0.07246]
+    one-step regret per decision
+      mixed fit                   0.05917 [0.04747, 0.07087]  per seed [0.06331, 0.04821, 0.05129, 0.07168, 0.05924, 0.04684, 0.06034, 0.09847, 0.04901, 0.04335]
+      random fit (C-z.1)          0.15806 [0.12486, 0.19126]  per seed [0.1238, 0.13455, 0.14034, 0.13572, 0.22132, 0.14341, 0.12732, 0.25846, 0.17428, 0.12144]
+      mixed minus random          -0.09889 [-0.12589, -0.07189]
+    episodes with a decision off argmax
+      mixed fit                   0.9994 [0.9987, 1.0001]  per seed [1.0, 0.998, 1.0, 1.0, 1.0, 0.998, 1.0, 1.0, 0.998, 1.0]
+      random fit (C-z.1)          1.0000 [1.0000, 1.0000]  per seed [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+      mixed minus random          -0.0006 [-0.0013, 0.0001]
+    decisions off argmax Q*, mixed fit, mean over the five sets: 0.07479 [0.06195, 0.08762]
+
+  probes on held-out histories (error_bounds on the T + 1 beliefs per episode; the random-fit and planner-fit cells from C-z.1's files), Student-t over the seeds
+    mlp probe, scored on the random held-out histories
+      suboptimal_decision_rate  mixed fit 0.00028 [0.00017, 0.00039]  random fit (C-z.1) 0.00040 [0.00007, 0.00073]  planner fit (C-z.1) 0.00753 [0.00284, 0.01223]
+      regret_mean               mixed fit 0.00020 [0.00012, 0.00027]  random fit (C-z.1) 0.00028 [0.00005, 0.00051]  planner fit (C-z.1) 0.00531 [0.00200, 0.00862]
+      value_error_mean          mixed fit 0.02449 [0.02256, 0.02642]  random fit (C-z.1) 0.02171 [0.01901, 0.02441]  planner fit (C-z.1) 0.18496 [0.13442, 0.23549]
+      belief_l1_mean            mixed fit 0.00422 [0.00400, 0.00443]  random fit (C-z.1) 0.00330 [0.00298, 0.00361]  planner fit (C-z.1) 0.08309 [0.06349, 0.10270]
+    mlp probe, scored on the planner held-out histories
+      suboptimal_decision_rate  mixed fit 0.00169 [0.00114, 0.00224]  random fit (C-z.1) 0.01106 [0.00467, 0.01745]  planner fit (C-z.1) 0.00088 [0.00058, 0.00117]
+      regret_mean               mixed fit 0.00119 [0.00080, 0.00157]  random fit (C-z.1) 0.00781 [0.00326, 0.01236]  planner fit (C-z.1) 0.00062 [0.00041, 0.00083]
+      value_error_mean          mixed fit 0.04812 [0.04362, 0.05262]  random fit (C-z.1) 0.11402 [0.09728, 0.13076]  planner fit (C-z.1) 0.03883 [0.03356, 0.04410]
+      belief_l1_mean            mixed fit 0.00426 [0.00387, 0.00466]  random fit (C-z.1) 0.00998 [0.00889, 0.01107]  planner fit (C-z.1) 0.00373 [0.00335, 0.00412]
+    linear probe, scored on the random held-out histories
+      suboptimal_decision_rate  mixed fit 0.00499 [0.00216, 0.00781]  random fit (C-z.1) 0.01125 [0.00422, 0.01829]  planner fit (C-z.1) 0.02604 [0.00986, 0.04221]
+      regret_mean               mixed fit 0.00372 [0.00163, 0.00581]  random fit (C-z.1) 0.00848 [0.00346, 0.01349]  planner fit (C-z.1) 0.21655 [-0.09307, 0.52618]
+      value_error_mean          mixed fit 0.10022 [0.08737, 0.11308]  random fit (C-z.1) 0.09496 [0.08216, 0.10775]  planner fit (C-z.1) 0.92321 [0.59323, 1.25319]
+      belief_l1_mean            mixed fit 0.02902 [0.02639, 0.03164]  random fit (C-z.1) 0.02044 [0.01853, 0.02236]  planner fit (C-z.1) 0.29889 [0.23070, 0.36708]
+    linear probe, scored on the planner held-out histories
+      suboptimal_decision_rate  mixed fit 0.06124 [0.04772, 0.07475]  random fit (C-z.1) 0.13389 [0.10632, 0.16146]  planner fit (C-z.1) 0.01716 [0.01195, 0.02237]
+      regret_mean               mixed fit 0.04310 [0.03356, 0.05264]  random fit (C-z.1) 0.09433 [0.07488, 0.11378]  planner fit (C-z.1) 0.01206 [0.00840, 0.01573]
+      value_error_mean          mixed fit 0.24021 [0.21001, 0.27041]  random fit (C-z.1) 0.38380 [0.34627, 0.42133]  planner fit (C-z.1) 0.15264 [0.13023, 0.17506]
+      belief_l1_mean            mixed fit 0.02420 [0.02199, 0.02641]  random fit (C-z.1) 0.03865 [0.03429, 0.04300]  planner fit (C-z.1) 0.01611 [0.01414, 0.01808]
+
+  cost: 7.9 min per run on one CPU thread (histories 5.2, fits 2.7, plays 0.1)

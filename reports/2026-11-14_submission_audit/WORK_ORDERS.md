@@ -666,6 +666,16 @@
   - A methods example beside Tiger's set 20261129: on set B, the decoder arm's decoded agent minus the reference agent is +0.437 [+0.245, +0.629] by the seeds-only plain return ("significantly ahead") and -0.698 [-0.823, -0.574] by the regret sum on the same episodes.
 
 
+**Addendum 2026-12-13 01:35: C-ab is read (PROTOCOL "C-ab result"). On the canonical Tiger, a probe fitted on random and planner histories removes most of the decoded-belief agent's loss; the random-fit agent's loss is not the representation's cost.**
+- **For the paper's Tiger row of the decoded-belief agent** (regret sum; one-sided 95% upper confidence bounds on the loss per episode, no equivalence claim):
+  - with the mixed probe (256 random + 256 planner histories): -0.060 [-0.080, -0.041] (JEPA) and -0.042 [-0.056, -0.028] (decoder); it loses at most 0.076 and 0.054, that is 0.39% and 0.28% of V*(b0);
+  - with the random-fit probe (A2): at most 0.336 and 0.412.
+  - Mixed minus random: +0.238 [+0.195, +0.282] and +0.242 [+0.093, +0.390], positive in every seed. So the fit set accounts for most of the random-fit agent's loss. Report both probes. The sentence "the decoded agent's gap is what the representation loses" must not appear; "the representation's cost is at most 0.076 / 0.054 per episode" may.
+  - Its own decisions off argmax Q*: 0.29% and 0.19%, against 1.75% and 1.29% with the random-fit probe (C-z.1).
+- **The linear probe** (no expectation) improves too, but still loses about 1.5 per episode (bounds 1.64 and 1.84), so the linear-decodability statements stay as they are.
+- **Methods:** on set 20261129 the paired return gap of mixed minus random is negative in both sweeps, while the regret sum is positive (+0.245, +0.255). This is a third example, beside A2's and C-aa's, of what one shared episode set does to the plain gap.
+- **This closes the 11:55 note** "the decoded-belief agent's gap is not the representation's cost": the proposal it named was ordered (C-ab) and is read.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).

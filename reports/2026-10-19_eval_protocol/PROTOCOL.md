@@ -1507,7 +1507,37 @@ Every interval is crossed over runs x episodes (Satterthwaite df), the one regis
   - The decoded agent acts on the certified lower-bound sets of the benchmark file (argmax of the per-action parts of L on the decoded belief); it is an agent with an exact planner on a decoded belief, not the learned planner. The JEPA arm's decoded agent does not beat the counter, so the statement is about the decoder arm's latent.
   - The certificate is about the composite; the agent's own infinite-horizon value differs by gamma^T E[W_T - V^c(b_T, n_T)] (gamma^T = 0.0059), not bounded here.
 - **Descriptive (not checked):** the CPU replay's mean returns on set A differ from the GPU reports by at most 0.16 (level 1) and 0.45 (level 2) for the decoder planners and 0.10 for the JEPA planners (near-tie flips, as in C-z.2), and by up to 2.7 for the decoded agents, which are fresh draws of the fit set (registration).
-- **Cost:** 12.3 minutes per run at either level on one CPU thread, 8.2 CPU-hours for the 40 runs, against the registered 9 to 12 (level 1) and 6 to 9 (level 2) minutes and 5 to 7 CPU-hours; the runner took 11.1 h of wall time, including its wait for C-z and an ipomcp PAUSE. The readout took about 1 minute.
+- **Cost (C-aa):** 12.3 minutes per run at either level on one CPU thread, 8.2 CPU-hours for the 40 runs, against the registered 9 to 12 (level 1) and 6 to 9 (level 2) minutes and 5 to 7 CPU-hours; the runner took 11.1 h of wall time, including its wait for C-z and an ipomcp PAUSE. The readout took about 1 minute.
+
+## C-ab result: the canonical Tiger's decoded-belief agent with a probe fitted on random and planner histories (read once 2026-12-13 01:28; `reports/2026-12-10_review_checks/tiger_mixed_probe.log`; plays on the CPU through `runs/week/cab_cpu_jobs.sh` from 22:28 on 2026-12-12 to 01:25 on 2026-12-13, recorded at commits 40f4af8 (JEPA) and b1064cd (decoder), whose script, `src/`, `rust/` and `conf/` are those of 5a9d231, on code state f89acab): E1, E2 AND E3 HOLD; WITH THE MIXED PROBE THE DECODED-BELIEF AGENT LOSES AT MOST 0.076 (JEPA) AND 0.054 (DECODER) PER EPISODE
+
+Every interval is Student-t 95% over the per-seed means over A2's five episode sets (df 9) unless it is marked crossed (runs x sets, Satterthwaite df) or per set.
+
+- **Checks passed** in every run of both sweeps: A2's optimal agent and random-fit linear agent reproduced on every set, C-z.1's linear decision cells reproduced on both held-out histories, and the identity check with largest |z| 2.42 (JEPA, random-fit linear agent) and 1.4 for the mixed MLP agents.
+- **The mixed decoded MLP agent minus the optimal agent** (regret sum, cited; crossed beside):
+
+  | Sweep | Mixed MLP agent | Loss bound, mixed | Loss bound, random fit (A2) | Mixed minus random |
+  |---|---|---|---|---|
+  | JEPA | -0.060 [-0.080, -0.041] (crossed same) | 0.076 | 0.336 | +0.238 [+0.195, +0.282] |
+  | decoder | -0.042 [-0.056, -0.028] (crossed [-0.056, -0.027]) | 0.054 | 0.412 | +0.242 [+0.093, +0.390] |
+
+  - The loss bounds are one-sided 95% upper confidence bounds on the loss per episode; the crossed bounds are equal to three decimals. No equivalence claim (no margin was fixed).
+  - Mixed minus random is positive in every one of the ten seeds of both sweeps (per-seed means 0.148 to 0.351, JEPA; 0.094 to 0.811, decoder) and on every set.
+  - The paired return gaps, beside: mixed minus optimal -0.215 (JEPA) and -0.185 (decoder) by the per-seed interval, with crossed intervals [-0.505, +0.075] and [-0.373, +0.002]; mixed minus random +0.310 and +0.265, crossed [-0.258, +0.879] and [-0.563, +1.094]. On set 20261129 the paired gap of mixed minus random is negative in both sweeps (-0.279 and -0.880) while the regret sum is +0.245 and +0.255: the episode-set effect again.
+- **Decisions on set 12345** (C-z.1's quantities): the mixed MLP agent leaves argmax Q* at 0.291% [0.184, 0.398] (JEPA) and 0.188% [0.128, 0.248] (decoder) of its decisions, against the random-fit agent's 1.749% and 1.291%. That is 6.0 and 6.9 times fewer. Episodes with one or more such decisions: 21.5% and 14.6%, against 78.1% and 60.5%. Over all five sets the mixed rates are 0.313% and 0.206%.
+- **The probe table** (MLP, suboptimal-decision rate on held-out histories):
+  - planner histories: mixed 0.00256 (JEPA) and 0.00169 (decoder); planner fit 0.00140 and 0.00088; random fit 0.01437 and 0.01106;
+  - random histories: mixed 0.00037 and 0.00028; random fit 0.00071 and 0.00040; planner fit 0.00674 and 0.00753.
+  - The mixed probe's belief L1 error is above the single-distribution fit's on that fit's own histories (0.0048 against 0.0038 on random histories, JEPA), and its decision rate is below the random fit's there.
+- **The linear probe** (no expectation): the mixed decoded linear agent loses -1.475 [-1.680, -1.269] (JEPA) and -1.575 [-1.895, -1.256] (decoder), bounds 1.641 and 1.835 against A2's 4.579 and 4.933; mixed minus random +2.258 [+1.251, +3.265] and +2.569 [+1.771, +3.367]. It still leaves argmax at 8.1% and 7.4% of decisions, in almost every episode.
+- **Expectations:**
+  - E1 holds: mixed minus random by the regret sum is above 0 in both sweeps.
+  - E2 holds: 0.291% and 0.188% are below half of 1.75% and 1.29% (0.875% and 0.645%).
+  - E3 holds in both sweeps: on the planner histories 0.00256 <= 2 x 0.0014 and 0.00169 <= 2 x 0.0009 (narrowly), and on the random histories 0.00037 <= 2 x 0.0007 and 0.00028 <= 2 x 0.0004.
+- **Reading, as registered:**
+  - The decoded-belief agent with a probe fitted on both distributions loses at most 0.076 (JEPA) and 0.054 (decoder) per episode to the optimal agent (one-sided 95%), 0.39% and 0.28% of V*(b0) = 19.37. A probe bounds what the latent supports from one side, so the representation's cost on the canonical Tiger is at most these.
+  - Mixed minus random is above 0, so the fit set accounts for most of the random-fit agent's loss (+0.238 of A2's -0.299 for JEPA, +0.242 of -0.284 for the decoder). The paper reports the decoded-belief agent with both probes and does not present the random-fit agent's loss as the representation's cost.
+- **Cost:** 9.8 (JEPA) and 7.9 (decoder) minutes per run on one CPU thread, 2.9 CPU-hours for the 20 runs, against the registered 3 to 4. The readout took about 1 minute.
 
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
