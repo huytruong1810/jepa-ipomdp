@@ -32,6 +32,13 @@
 cd /home/andyj1810/projects/jepa_ipomdp || exit 1
 set -o pipefail
 source runs/week/rerun_guard.sh
+# The gate of 2026-12-12 (runs/week/gate.sh: it also waits on the Windows host's available memory; its thresholds are
+# in runs/week/gate.conf). The queue that starts this stage was started before that file existed and exports the
+# older gate; sourcing the file here replaces `gate` in this stage's shell, and the queue's gstep calls the gate it
+# finds here (checked in a scratch queue with the running queue's script). It changes when a step may start, not
+# what a step computes.
+source runs/week/gate.sh || { echo "runs/week/gate.sh cannot be sourced: not started"; exit 1; }
+declare -F gate gate_value host_mb > /dev/null || { echo "gate.sh does not define the gate: not started"; exit 1; }
 P=reports/2026-10-19_eval_protocol/PROTOCOL.md
 grep -q '^- \*\*C-v (' $P || { echo "C-v is not registered in PROTOCOL.md: not started"; exit 1; }
 git diff --quiet HEAD -- $P || { echo "PROTOCOL.md has uncommitted changes: commit the registration first"; exit 1; }
@@ -55,8 +62,10 @@ SWEEP=rust_wumpus_heldout
 RET=reports/2026-12-02_rust_migration/wumpus_returns_play.py
 PLAY=reports/2026-10-02_wumpus_diagnostics/exact_model_play.py
 BASE=reports/2026-10-19_eval_protocol/recurrent_dqn_baseline.py
-# The scripts that make C-v's numbers, and this stage itself, must be committed and unchanged (a review of 2026-12-11).
-PINNED="$0 runs/week/rerun_guard.sh $RET $PLAY $BASE reports/2026-10-19_eval_protocol/final_retrain_checkpoint.py
+# The scripts that make C-v's numbers, this stage itself and the gate it sources must be committed and unchanged (a
+# review of 2026-12-11).
+PINNED="$0 runs/week/rerun_guard.sh runs/week/gate.sh $RET $PLAY $BASE
+  reports/2026-10-19_eval_protocol/final_retrain_checkpoint.py
   reports/2026-12-02_rust_migration/wumpus_analyze_checkpoint.py reports/2026-12-02_rust_migration/wumpus_median_constant.py"
 for f in $PINNED; do
   git ls-files --error-unmatch -- "$f" > /dev/null 2>&1 || { echo "$f is not tracked: not started"; exit 1; }

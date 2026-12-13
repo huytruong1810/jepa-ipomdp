@@ -17,11 +17,13 @@
 #       eight times in that training.
 #   No such fault has been seen with CUDA_LAUNCH_BLOCKING=1 (every GPU stage from 2026-11-14 to 2026-12-05).
 # - One queue only: an flock on runs/week/queue.lock (two queues once wrote into queue.log on 2026-10-31).
-# - Gate (before every stage, and before every step through gate / gstep / sweep_retry). It waits while any holds:
-#     runs/week/PAUSE exists (another project asks for a quiet machine; its one line says owner, since, until);
-#     MemAvailable < 8000 MB; GPU memory in use >= 4000 MiB (a foreign GPU job; one Wumpus training uses ~3.6 GB,
-#     so a hand-run jepa step is caught by the next rule instead); runs/week/GPU_BUSY names a live pid other than
-#     the calling stage (a hand-run jepa GPU step). A GPU_BUSY whose pid is dead is stale and ignored.
+# - Gate (before every stage, and before every step through gate / gstep / sweep_retry). It lives in gate.sh beside
+#   this script, which is sourced below and whose header lists what it waits for: runs/week/PAUSE (another project
+#   asks for a quiet machine; its one line says owner, since, until), WSL's and the Windows host's available memory
+#   (thresholds in runs/week/gate.conf, read at every poll), a foreign GPU job, and a hand-run jepa GPU step
+#   (runs/week/GPU_BUSY with a live pid other than the calling stage). It is a file of its own since 2026-12-12 so
+#   that it can change without a restart of the queue, which would kill the running stage: a stage that sources
+#   gate.sh itself gets the file's current gate even when this queue is older.
 #   While the gate waits on PAUSE, or the queue is idle under PAUSE, runs/week/PAUSED_ACK exists: no queue step is
 #   running, so the owner of PAUSE can start its timing run. (PAUSE alone only stops NEW steps; a running seed can
 #   take ~3 h.) The gate logs when a wait starts and how long it lasted.
@@ -57,7 +59,8 @@
 # - After every stage the audit manifest is verified (sha256sum -c), so an overwritten pinned artifact is seen at once.
 #
 # Stage header lines the queue reads (optional):  # TIMEOUT_HOURS=<int>   # EXPECTED_HOURS=<number>
-# Test hooks (environment): WEEK_DIR, QUEUE_POLL_SECONDS, QUEUE_HEARTBEAT_SECONDS, QUEUE_TIMEOUT_UNIT_SECONDS.
+# Test hooks (environment): WEEK_DIR, QUEUE_POLL_SECONDS, QUEUE_HEARTBEAT_SECONDS, QUEUE_TIMEOUT_UNIT_SECONDS; gate.sh
+# has GATE_SETTLE_SECONDS. With WEEK_DIR set, gate.conf is read from that directory.
 cd /home/andyj1810/projects/jepa_ipomdp || exit 1
 W=${WEEK_DIR:-runs/week}
 mkdir -p $W/done $W/failed $W/stages.d
@@ -102,35 +105,12 @@ ack_pause() {
   fi
 }
 
-gate() {
-  local t0 said=0 mem gpu why bpid
-  t0=$(date +%s)
-  while :; do
-    mem=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-    gpu=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | head -1)
-    why=""
-    if [ -e $W/PAUSE ]; then why="PAUSE"
-    elif [ "$mem" -lt 8000 ]; then why="mem=${mem}MB"
-    elif ! [[ "$gpu" =~ ^[0-9]+$ ]]; then why="nvidia-smi gave no number"
-    elif [ "$gpu" -ge 4000 ]; then why="gpu=${gpu}MiB"
-    elif [ -e $W/GPU_BUSY ]; then
-      bpid=$(sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' $W/GPU_BUSY | head -1)
-      if [ -n "$bpid" ]; then
-        if [ "$bpid" != "$$" ] && kill -0 "$bpid" 2>/dev/null; then why="GPU_BUSY pid=$bpid"; fi
-      elif [ -n "$(find $W/GPU_BUSY -mmin -360 2>/dev/null)" ]; then why="GPU_BUSY without a pid, younger than 6 h"
-      fi
-    fi
-    ack_pause
-    if [ -z "$why" ]; then
-      rm -f $W/.gate
-      [ $said = 1 ] && qlog "gate passed after $(( ($(date +%s) - t0) / 60 )) min"
-      return 0
-    fi
-    [ $said = 0 ] && { qlog "gate waiting ($why)"; said=1; }
-    echo "$why" > $W/.gate
-    sleep $POLL 9>&-
-  done
-}
+# The gate: gate, host_mb and gate_value come from gate.sh beside this script (its header has the design). Without the
+# file the queue does not start: no step may run ungated.
+source "$(dirname "$0")/gate.sh" \
+  || { echo "[$(date '+%F %T')] $(dirname "$0")/gate.sh cannot be sourced; not starting" >&2; exit 1; }
+declare -F gate gate_value host_mb > /dev/null \
+  || { echo "[$(date '+%F %T')] gate.sh does not define gate, gate_value and host_mb; not starting" >&2; exit 1; }
 
 # gstep <label> <logfile> <command...>: one GPU step of a stage. Gate, GPU_BUSY (label, the stage's pid, start time),
 # the command at JEPA_GPU_NICE with its output appended to <logfile>, and one rerun if it failed with the driver fault.
@@ -150,7 +130,7 @@ gstep() {
   done
   return $rc
 }
-export -f gate gstep qlog cpu_busy gpu_busy_other ack_pause
+export -f gate gate_value host_mb gstep qlog cpu_busy gpu_busy_other ack_pause
 
 heartbeat() {
   local qpid=$1 n=0 stalled=0 st stage since exp spid mem gpu util load end busy cpu

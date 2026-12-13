@@ -11,6 +11,8 @@
 #   failed pipe.
 # - The queue exports CUDA_LAUNCH_BLOCKING=0 (asynchronous launches; a stage that needs synchronous ones exports 1
 #   itself and says why), JEPA_GPU_NICE, OMP_NUM_THREADS=2, and the functions gate, gstep, qlog.
+# - The stage sources runs/week/gate.sh itself (below): it then runs the file's current gate even when the queue
+#   that started it is older than the file (gate.sh's header; the gate's thresholds are in runs/week/gate.conf).
 # - Every GPU step goes through `gstep <label> <logfile> <command...>`: gate, GPU_BUSY with the stage pid, the
 #   command at JEPA_GPU_NICE, one rerun on the driver fault. Sweeps go through sweep_retry (runs/week/sweep_retry.sh).
 # - CPU-only steps: `CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=4 nice -n 19 <command>`.
@@ -24,6 +26,7 @@
 #   runs/week/done/<that stage> itself.
 cd /home/andyj1810/projects/jepa_ipomdp || exit 1
 set -o pipefail
+source runs/week/gate.sh || { echo "runs/week/gate.sh cannot be sourced: not started"; exit 1; }
 O=runs/wumpus/<name>
 mkdir -p $O
 echo "commit $(git log -1 --format=%H)"
