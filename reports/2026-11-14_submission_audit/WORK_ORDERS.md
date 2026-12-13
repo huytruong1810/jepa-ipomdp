@@ -649,7 +649,7 @@
   - A2 found the same at `best.pt`: +0.460 and +0.886, against -0.311 and -0.297.
   - It is the clearest example of what the seeds-only interval on one shared set gets wrong, and of what the regret sum fixes.
 
-**Addendum 2026-12-12 22:35: C-aa (A13) is read (PROTOCOL "C-aa result"). On the Interactive Tiger the regret sum against the growl counter resolves every learned planner below the reference agent; the decoder arm's decoded-belief agent is above the counter at both levels, so A9 goes to the user.**
+**Addendum 2026-12-12 22:30: C-aa (A13) is read (PROTOCOL "C-aa result"). On the Interactive Tiger the regret sum against the growl counter resolves every learned planner below the reference agent; the decoder arm's decoded-belief agent is above the counter at both levels, so A9 goes to the user.**
 - **For the paper's Interactive Tiger rows** (crossed intervals; regret sum, with the plain return beside it):
   - The learned planners minus the reference agent: -1.354 [-1.508, -1.200] (JEPA) and -1.412 [-1.594, -1.231] (decoder) at level 1; -1.208 [-1.377, -1.039] and -1.251 [-1.429, -1.072] at level 2. The plain-return intervals on the same episodes contain 0 in five of the six planner rows.
   - The composite (the agent, then the counter) loses at least 1.214 (JEPA) and 1.198 (decoder) to the optimum at level 1, and 1.025 and 1.026 at level 2 (one-sided 95%, against the certified bracket). This is a certified statement about the composite, not about the agent's own infinite-horizon value.
