@@ -651,7 +651,7 @@
 
 **Addendum 2026-12-12 22:30: C-aa (A13) is read (PROTOCOL "C-aa result"). On the Interactive Tiger the regret sum against the growl counter resolves every learned planner below the reference agent; the decoder arm's decoded-belief agent is above the counter at both levels, so A9 goes to the user.**
 - **For the paper's Interactive Tiger rows** (crossed intervals; regret sum, with the plain return beside it):
-  - The learned planners minus the reference agent: -1.354 [-1.508, -1.200] (JEPA) and -1.412 [-1.594, -1.231] (decoder) at level 1; -1.208 [-1.377, -1.039] and -1.251 [-1.429, -1.072] at level 2. The plain-return intervals on the same episodes contain 0 in five of the six planner rows.
+  - The learned planners minus the reference agent: -1.354 [-1.508, -1.200] (JEPA) and -1.412 [-1.594, -1.231] (decoder) at level 1; -1.208 [-1.377, -1.039] and -1.251 [-1.429, -1.072] at level 2; on C-x's paired episodes (set B, level 1) -1.215 [-1.411, -1.019] and -1.262 [-1.473, -1.051]. The plain-return intervals on the same episodes contain 0 in five of these six rows (all but the level-2 decoder planner).
   - The composite (the agent, then the counter) loses at least 1.214 (JEPA) and 1.198 (decoder) to the optimum at level 1, and 1.025 and 1.026 at level 2 (one-sided 95%, against the certified bracket). This is a certified statement about the composite, not about the agent's own infinite-horizon value.
   - The planners are at the counter's value or just below it: JEPA -0.036 [-0.057, -0.014] at level 1, -0.033 [-0.086, +0.021] at level 2. This supports the negative finding (ruling of 2026-12-12): the planners play a policy that ignores agent j.
   - The regret sum's per-episode sd is about a tenth of the plain gap's (1.79 against 17.25 at level 1). It replaces the episode-set noise that the 11:49 addendum described.
@@ -659,6 +659,11 @@
   - The JEPA arm's decoded agent does not beat the counter (-1.238 at level 1; -0.197 [-0.582, +0.188] at level 2), so the statement is about the decoder arm only.
   - A8's +0.681 holds in sign; its size by the regret sum is +0.550.
   - The registered reading: A9 asks why the planner does not use the information. A9 waits for the user's ruling.
+- **The internal review on C-aa (2026-12-13), precisions for the paper:**
+  - "Usable information about j" is established for the decoder arm's latent; "training creates it" is not. C-aa played no untrained filter's decoded agent against the counter, and at level 2 an untrained GRU already recovers most of j's node (C-u.2's probe control). The restriction to the decoder arm rests on C-aa together with that control: the JEPA probes gain nothing over the untrained filter on j's node, the decoder's do.
+  - The JEPA arm's decoded agent is below the counter at level 1 (-1.238 set A, -1.324 set B) and not resolved at level 2; its probe is fitted on random histories, which C-z.1 showed adds most of the decoded agent's error on Tiger.
+  - The gap between decoded-belief play and the learned planner is about 0.6 at both levels (decoder arm: +0.535 against -0.095 at level 1, +0.550 against -0.075 at level 2), not only at level 2.
+  - A methods example beside Tiger's set 20261129: on set B, the decoder arm's decoded agent minus the reference agent is +0.437 [+0.245, +0.629] by the seeds-only plain return ("significantly ahead") and -0.698 [-0.823, -0.574] by the regret sum on the same episodes.
 
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
