@@ -470,4 +470,4 @@ The reruns repeat registered designs on the migrated code, frozen at commit `f89
     - C-x, the published BA-POMCP arms on the migrated code: ours is ahead on both domains, as in C-r.
     - The post hoc crossed intervals: on one episode set, C-x's Interactive Tiger gap no longer shows the planner below the reference agent.
     - C-z, on the canonical Tiger: the decoded-belief agent's own error rate is 1.75% (JEPA) and 1.29% (decoder) of its decisions with the MLP probe. At the last checkpoint, the planner loses at most 0.016 (JEPA) and 0.036 (decoder) per episode to the optimal agent (95% upper confidence bounds).
-    - C-aa (A13, the regret sum against the growl counter on the Interactive Tiger) is registered and runs on the CPU behind C-z.
+    - C-aa (A13, the regret sum against the growl counter on the Interactive Tiger), read the same evening: every learned planner is resolved below the reference agent (about -1.2 to -1.4 at both levels) and sits at the counter's value or just below it. The decoder arm's decoded-belief agent beats the counter, +0.550 [+0.393, +0.708] at level 2 (PROTOCOL "C-aa result").

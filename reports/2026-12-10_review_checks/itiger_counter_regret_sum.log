@@ -1,0 +1,155 @@
+A13: the Interactive Tiger agents' value by a regret sum against the best growl counter (module header). Composite = the agent for the 100-step window, then the counter; its value is certified against the bracket. Window quantities: X = regret sum, G = plain return.
+
+=== level 1, set A: C-u.2's analysis episodes (512 episodes; fold of 26 states; references at 443eef7)
+  bracket of V*(b0) [16.5526, 19.6692]; counter t2.restart_from_growl, exact value 15.3567, below the optimum by [1.1959, 4.3125]; evaluation residual 7.1e-14
+  reference agent: G 17.514 (reproduced), X 16.573, steps off the counter's action 3.40%; counter: G 16.515, X 15.255; identity z {'reference': 0.7730646114614669, 'counter': 1.0220242991482646}
+
+  jepa planner (ten runs)
+    composite value E[Y]: +15.321; Student-t over runs [+15.301, +15.341]; crossed runs x episodes [+15.300, +15.342] (df 15)
+    composite minus the counter, E[Y] - V^c(b0): -0.036; Student-t over runs [-0.056, -0.016]; crossed runs x episodes [-0.057, -0.014] (df 15)
+    composite's loss to the optimum: [1.232, 4.348] at the mean; one-sided 95% crossed: at least 1.214 and at most 4.366; Student-t over runs: at least 1.216
+      per run, L - E[Y]: [1.199, 1.243, 1.274, 1.267, 1.22, 1.228, 1.236, 1.251, 1.197, 1.2]
+    window, minus the reference agent, regret sum  : -1.354; Student-t over runs [-1.373, -1.334]; crossed runs x episodes [-1.508, -1.200] (df 516); per-episode sd 1.786
+    window, minus the reference agent, plain return: -1.057; Student-t over runs [-1.130, -0.984]; crossed runs x episodes [-2.548, +0.434] (df 512); per-episode sd 17.247
+    window, minus the counter agent, regret sum  : -0.036; Student-t over runs [-0.056, -0.016]; crossed runs x episodes [-0.057, -0.014] (df 15); per-episode sd 0.312
+    window, minus the counter agent, plain return: -0.058; Student-t over runs [-0.131, +0.015]; crossed runs x episodes [-0.143, +0.027] (df 23); per-episode sd 1.825
+    identity largest |z| 1.11; steps off the counter's action 0.047%; episodes with one 4.5%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 0.0942, per run [0.0467, 0.0002, -0.032, 0.0025, 0.0003, 0.0185, -0.0001, 0.0159, 0.0942, 0.0097]
+
+  jepa decoded_mlp (ten runs)
+    composite value E[Y]: +14.119; Student-t over runs [+13.403, +14.835]; crossed runs x episodes [+13.400, +14.838] (df 9)
+    composite minus the counter, E[Y] - V^c(b0): -1.238; Student-t over runs [-1.954, -0.521]; crossed runs x episodes [-1.957, -0.519] (df 9)
+    composite's loss to the optimum: [2.433, 5.550] at the mean; one-sided 95% crossed: at least 1.850 and at most 6.134; Student-t over runs: at least 1.853
+      per run, L - E[Y]: [1.193, 3.091, 2.93, 2.894, 3.286, 0.978, 1.425, 2.801, 1.815, 3.92]
+    window, minus the reference agent, regret sum  : -2.556; Student-t over runs [-3.272, -1.839]; crossed runs x episodes [-3.277, -1.835] (df 10); per-episode sd 2.345
+    window, minus the reference agent, plain return: -2.508; Student-t over runs [-3.472, -1.544]; crossed runs x episodes [-4.120, -0.897] (df 105); per-episode sd 19.589
+    window, minus the counter agent, regret sum  : -1.238; Student-t over runs [-1.954, -0.522]; crossed runs x episodes [-1.957, -0.519] (df 9); per-episode sd 2.203
+    window, minus the counter agent, plain return: -1.509; Student-t over runs [-2.473, -0.545]; crossed runs x episodes [-2.648, -0.370] (df 25); per-episode sd 14.224
+    identity largest |z| 1.54; steps off the counter's action 1.958%; episodes with one 71.5%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 2.7316, per run [0.1926, -2.5913, -1.5227, 0.4517, -1.5965, 0.0301, 0.2486, 0.2437, 0.3866, -2.7316]
+
+  decoder planner (ten runs)
+    composite value E[Y]: +15.262; Student-t over runs [+15.149, +15.376]; crossed runs x episodes [+15.148, +15.376] (df 10)
+    composite minus the counter, E[Y] - V^c(b0): -0.094; Student-t over runs [-0.208, +0.019]; crossed runs x episodes [-0.208, +0.020] (df 10)
+    composite's loss to the optimum: [1.290, 4.407] at the mean; one-sided 95% crossed: at least 1.198 and at most 4.500; Student-t over runs: at least 1.199
+      per run, L - E[Y]: [1.207, 1.4, 1.309, 1.053, 1.013, 1.421, 1.238, 1.456, 1.391, 1.415]
+    window, minus the reference agent, regret sum  : -1.412; Student-t over runs [-1.526, -1.299]; crossed runs x episodes [-1.594, -1.231] (df 91); per-episode sd 1.890
+    window, minus the reference agent, plain return: -1.133; Student-t over runs [-1.247, -1.020]; crossed runs x episodes [-2.537, +0.270] (df 500); per-episode sd 17.312
+    window, minus the counter agent, regret sum  : -0.095; Student-t over runs [-0.208, +0.019]; crossed runs x episodes [-0.209, +0.020] (df 10); per-episode sd 0.787
+    window, minus the counter agent, plain return: -0.134; Student-t over runs [-0.248, -0.021]; crossed runs x episodes [-0.367, +0.098] (df 133); per-episode sd 6.746
+    identity largest |z| 1.31; steps off the counter's action 0.459%; episodes with one 35.1%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 0.1619, per run [0.0138, -0.0474, -0.1619, -0.0168, -0.0002, 0.0436, 0.0187, -0.0702, -0.1075, -0.116]
+
+  decoder decoded_mlp (ten runs)
+    composite value E[Y]: +15.892; Student-t over runs [+15.834, +15.949]; crossed runs x episodes [+15.765, +16.018] (df 235)
+    composite minus the counter, E[Y] - V^c(b0): +0.535; Student-t over runs [+0.477, +0.592]; crossed runs x episodes [+0.409, +0.661] (df 235)
+    composite's loss to the optimum: [0.661, 3.778] at the mean; one-sided 95% crossed: at least 0.555 and at most 3.883; Student-t over runs: at least 0.614
+      per run, L - E[Y]: [0.609, 0.631, 0.756, 0.587, 0.612, 0.585, 0.763, 0.768, 0.578, 0.721]
+    window, minus the reference agent, regret sum  : -0.783; Student-t over runs [-0.840, -0.725]; crossed runs x episodes [-0.891, -0.674] (df 155); per-episode sd 1.305
+    window, minus the reference agent, plain return: -0.766; Student-t over runs [-1.108, -0.425]; crossed runs x episodes [-1.789, +0.257] (df 386); per-episode sd 13.792
+    window, minus the counter agent, regret sum  : +0.535; Student-t over runs [+0.477, +0.593]; crossed runs x episodes [+0.409, +0.661] (df 235); per-episode sd 1.503
+    window, minus the counter agent, plain return: +0.233; Student-t over runs [-0.109, +0.574]; crossed runs x episodes [-0.785, +1.250] (df 383); per-episode sd 13.738
+    identity largest |z| 1.55; steps off the counter's action 1.536%; episodes with one 78.5%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 0.8318, per run [-0.0257, 0.1099, 0.4267, 0.3606, -0.4143, 0.2651, -0.8318, -0.0057, 0.1619, -0.2404]
+
+=== level 1, set B: C-x's paired episodes (256 episodes; fold of 26 states; references at 443eef7)
+  bracket of V*(b0) [16.5526, 19.6692]; counter t2.restart_from_growl, exact value 15.3567, below the optimum by [1.1959, 4.3125]; evaluation residual 7.1e-14
+  reference agent: G 15.702 (reproduced), X 16.439, steps off the counter's action 3.39%; counter: G 14.449, X 15.256; identity z {'reference': -0.39452645240078477, 'counter': -0.42217282857898386}
+
+  jepa planner (ten runs)
+    composite value E[Y]: +15.325; Student-t over runs [+15.304, +15.345]; crossed runs x episodes [+15.301, +15.348] (df 21)
+    composite minus the counter, E[Y] - V^c(b0): -0.032; Student-t over runs [-0.052, -0.011]; crossed runs x episodes [-0.055, -0.008] (df 21)
+    composite's loss to the optimum: [1.228, 4.344] at the mean; one-sided 95% crossed: at least 1.208 and at most 4.364; Student-t over runs: at least 1.211
+      per run, L - E[Y]: [1.204, 1.225, 1.251, 1.287, 1.208, 1.241, 1.243, 1.225, 1.197, 1.197]
+    window, minus the reference agent, regret sum  : -1.215; Student-t over runs [-1.235, -1.194]; crossed runs x episodes [-1.411, -1.019] (df 257); per-episode sd 1.610
+    window, minus the reference agent, plain return: -1.373; Student-t over runs [-1.469, -1.278]; crossed runs x episodes [-3.509, +0.763] (df 255); per-episode sd 17.537
+    window, minus the counter agent, regret sum  : -0.032; Student-t over runs [-0.052, -0.011]; crossed runs x episodes [-0.055, -0.008] (df 21); per-episode sd 0.303
+    window, minus the counter agent, plain return: -0.120; Student-t over runs [-0.215, -0.024]; crossed runs x episodes [-0.256, +0.017] (df 45); per-episode sd 2.757
+    identity largest |z| 0.60; steps off the counter's action 0.054%; episodes with one 4.9%
+
+  jepa decoded_mlp (ten runs)
+    composite value E[Y]: +14.034; Student-t over runs [+13.284, +14.784]; crossed runs x episodes [+13.280, +14.788] (df 9)
+    composite minus the counter, E[Y] - V^c(b0): -1.323; Student-t over runs [-2.073, -0.572]; crossed runs x episodes [-2.077, -0.569] (df 9)
+    composite's loss to the optimum: [2.518, 5.635] at the mean; one-sided 95% crossed: at least 1.906 and at most 6.247; Student-t over runs: at least 1.911
+      per run, L - E[Y]: [1.243, 3.267, 2.95, 3.108, 3.41, 1.048, 1.392, 2.96, 1.794, 4.012]
+    window, minus the reference agent, regret sum  : -2.506; Student-t over runs [-3.257, -1.756]; crossed runs x episodes [-3.265, -1.747] (df 10); per-episode sd 2.252
+    window, minus the reference agent, plain return: -2.091; Student-t over runs [-2.826, -1.356]; crossed runs x episodes [-4.158, -0.025] (df 213); per-episode sd 20.711
+    window, minus the counter agent, regret sum  : -1.324; Student-t over runs [-2.074, -0.573]; crossed runs x episodes [-2.078, -0.569] (df 9); per-episode sd 2.060
+    window, minus the counter agent, plain return: -0.837; Student-t over runs [-1.572, -0.102]; crossed runs x episodes [-2.138, +0.464] (df 100); per-episode sd 16.054
+    identity largest |z| 0.43; steps off the counter's action 2.005%; episodes with one 72.3%
+
+  decoder planner (ten runs)
+    composite value E[Y]: +15.278; Student-t over runs [+15.175, +15.380]; crossed runs x episodes [+15.174, +15.381] (df 10)
+    composite minus the counter, E[Y] - V^c(b0): -0.079; Student-t over runs [-0.182, +0.024]; crossed runs x episodes [-0.183, +0.025] (df 10)
+    composite's loss to the optimum: [1.275, 4.392] at the mean; one-sided 95% crossed: at least 1.190 and at most 4.476; Student-t over runs: at least 1.192
+      per run, L - E[Y]: [1.215, 1.309, 1.321, 1.102, 1.003, 1.38, 1.225, 1.472, 1.303, 1.421]
+    window, minus the reference agent, regret sum  : -1.262; Student-t over runs [-1.365, -1.160]; crossed runs x episodes [-1.473, -1.051] (df 158); per-episode sd 1.693
+    window, minus the reference agent, plain return: -1.449; Student-t over runs [-1.831, -1.067]; crossed runs x episodes [-3.567, +0.669] (df 258); per-episode sd 17.866
+    window, minus the counter agent, regret sum  : -0.079; Student-t over runs [-0.182, +0.023]; crossed runs x episodes [-0.183, +0.024] (df 10); per-episode sd 0.705
+    window, minus the counter agent, plain return: -0.195; Student-t over runs [-0.577, +0.187]; crossed runs x episodes [-0.691, +0.300] (df 36); per-episode sd 6.196
+    identity largest |z| 0.96; steps off the counter's action 0.479%; episodes with one 35.8%
+
+  decoder decoded_mlp (ten runs)
+    composite value E[Y]: +15.841; Student-t over runs [+15.775, +15.908]; crossed runs x episodes [+15.671, +16.011] (df 211)
+    composite minus the counter, E[Y] - V^c(b0): +0.485; Student-t over runs [+0.418, +0.551]; crossed runs x episodes [+0.314, +0.655] (df 211)
+    composite's loss to the optimum: [0.711, 3.828] at the mean; one-sided 95% crossed: at least 0.569 and at most 3.971; Student-t over runs: at least 0.657
+      per run, L - E[Y]: [0.666, 0.63, 0.878, 0.709, 0.602, 0.624, 0.818, 0.742, 0.653, 0.791]
+    window, minus the reference agent, regret sum  : -0.698; Student-t over runs [-0.765, -0.632]; crossed runs x episodes [-0.823, -0.574] (df 124); per-episode sd 1.138
+    window, minus the reference agent, plain return: +0.437; Student-t over runs [+0.245, +0.629]; crossed runs x episodes [-0.870, +1.744] (df 242); per-episode sd 12.405
+    window, minus the counter agent, regret sum  : +0.485; Student-t over runs [+0.418, +0.551]; crossed runs x episodes [+0.315, +0.655] (df 211); per-episode sd 1.481
+    window, minus the counter agent, plain return: +1.691; Student-t over runs [+1.498, +1.883]; crossed runs x episodes [-0.066, +3.448] (df 248); per-episode sd 15.650
+    identity largest |z| 0.50; steps off the counter's action 1.590%; episodes with one 80.6%
+
+=== level 2, set A: C-u.2's analysis episodes (512 episodes; fold of 14 states; references at 443eef7)
+  bracket of V*(b0) [13.2627, 14.2574]; counter t2.restart_from_growl, exact value 12.2262, below the optimum by [1.0365, 2.0312]; evaluation residual 5.7e-14
+  reference agent: G 14.646 (reproduced), X 13.325, steps off the counter's action 5.66%; counter: G 13.248, X 12.150; identity z {'reference': 1.2149941230671018, 'counter': 0.9064658105427535}
+
+  jepa planner (ten runs)
+    composite value E[Y]: +12.194; Student-t over runs [+12.142, +12.245]; crossed runs x episodes [+12.140, +12.248] (df 13)
+    composite minus the counter, E[Y] - V^c(b0): -0.033; Student-t over runs [-0.084, +0.019]; crossed runs x episodes [-0.087, +0.021] (df 13)
+    composite's loss to the optimum: [1.069, 2.064] at the mean; one-sided 95% crossed: at least 1.025 and at most 2.108; Student-t over runs: at least 1.027
+      per run, L - E[Y]: [1.233, 1.037, 1.093, 1.107, 1.09, 1.042, 1.038, 1.02, 1.075, 0.957]
+    window, minus the reference agent, regret sum  : -1.208; Student-t over runs [-1.260, -1.157]; crossed runs x episodes [-1.377, -1.039] (df 441); per-episode sd 1.954
+    window, minus the reference agent, plain return: -1.573; Student-t over runs [-1.706, -1.440]; crossed runs x episodes [-3.243, +0.097] (df 513); per-episode sd 19.399
+    window, minus the counter agent, regret sum  : -0.033; Student-t over runs [-0.084, +0.019]; crossed runs x episodes [-0.086, +0.021] (df 13); per-episode sd 0.591
+    window, minus the counter agent, plain return: -0.175; Student-t over runs [-0.308, -0.042]; crossed runs x episodes [-0.314, -0.036] (df 13); per-episode sd 2.918
+    identity largest |z| 0.95; steps off the counter's action 0.131%; episodes with one 11.2%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 0.1019, per run [0.0039, 0.0, -0.0036, -0.0092, -0.0, -0.1019, 0.0, 0.0352, -0.0025, -0.0109]
+
+  jepa decoded_mlp (ten runs)
+    composite value E[Y]: +12.031; Student-t over runs [+11.652, +12.409]; crossed runs x episodes [+11.646, +12.416] (df 10)
+    composite minus the counter, E[Y] - V^c(b0): -0.195; Student-t over runs [-0.574, +0.183]; crossed runs x episodes [-0.580, +0.189] (df 10)
+    composite's loss to the optimum: [1.232, 2.227] at the mean; one-sided 95% crossed: at least 0.918 and at most 2.540; Student-t over runs: at least 0.925
+      per run, L - E[Y]: [0.96, 0.891, 1.039, 0.937, 2.256, 0.825, 0.969, 1.232, 1.038, 2.173]
+    window, minus the reference agent, regret sum  : -1.372; Student-t over runs [-1.751, -0.994]; crossed runs x episodes [-1.767, -0.978] (df 13); per-episode sd 2.098
+    window, minus the reference agent, plain return: -1.972; Student-t over runs [-2.689, -1.255]; crossed runs x episodes [-3.301, -0.643] (df 147); per-episode sd 16.925
+    window, minus the counter agent, regret sum  : -0.197; Student-t over runs [-0.575, +0.182]; crossed runs x episodes [-0.582, +0.188] (df 10); per-episode sd 1.713
+    window, minus the counter agent, plain return: -0.574; Student-t over runs [-1.291, +0.143]; crossed runs x episodes [-1.605, +0.457] (df 59); per-episode sd 13.813
+    identity largest |z| 1.24; steps off the counter's action 2.913%; episodes with one 92.4%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 2.1741, per run [-0.2805, 0.0353, 1.4482, 0.5655, -2.1741, -0.0733, -0.6795, 0.5653, 0.0194, 0.7442]
+
+  decoder planner (ten runs)
+    composite value E[Y]: +12.152; Student-t over runs [+12.051, +12.254]; crossed runs x episodes [+12.049, +12.256] (df 10)
+    composite minus the counter, E[Y] - V^c(b0): -0.074; Student-t over runs [-0.176, +0.028]; crossed runs x episodes [-0.177, +0.029] (df 10)
+    composite's loss to the optimum: [1.110, 2.105] at the mean; one-sided 95% crossed: at least 1.026 and at most 2.189; Student-t over runs: at least 1.028
+      per run, L - E[Y]: [1.019, 1.214, 1.259, 1.083, 1.022, 1.054, 0.835, 1.233, 1.084, 1.302]
+    window, minus the reference agent, regret sum  : -1.251; Student-t over runs [-1.352, -1.149]; crossed runs x episodes [-1.429, -1.072] (df 124); per-episode sd 1.999
+    window, minus the reference agent, plain return: -1.629; Student-t over runs [-1.820, -1.438]; crossed runs x episodes [-3.032, -0.225] (df 488); per-episode sd 18.463
+    window, minus the counter agent, regret sum  : -0.075; Student-t over runs [-0.177, +0.027]; crossed runs x episodes [-0.178, +0.029] (df 10); per-episode sd 0.979
+    window, minus the counter agent, plain return: -0.231; Student-t over runs [-0.422, -0.040]; crossed runs x episodes [-0.667, +0.205] (df 194); per-episode sd 10.224
+    identity largest |z| 1.10; steps off the counter's action 1.834%; episodes with one 63.6%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 0.4466, per run [-0.0117, 0.0013, 0.1973, -0.0119, 0.0983, -0.3749, 0.4466, -0.224, 0.0, -0.0416]
+
+  decoder decoded_mlp (ten runs)
+    composite value E[Y]: +12.779; Student-t over runs [+12.668, +12.890]; crossed runs x episodes [+12.621, +12.936] (df 57)
+    composite minus the counter, E[Y] - V^c(b0): +0.553; Student-t over runs [+0.442, +0.663]; crossed runs x episodes [+0.395, +0.710] (df 57)
+    composite's loss to the optimum: [0.484, 1.478] at the mean; one-sided 95% crossed: at least 0.352 and at most 1.610; Student-t over runs: at least 0.394
+      per run, L - E[Y]: [0.417, 0.822, 0.574, 0.451, 0.31, 0.454, 0.255, 0.513, 0.502, 0.538]
+    window, minus the reference agent, regret sum  : -0.626; Student-t over runs [-0.736, -0.515]; crossed runs x episodes [-0.761, -0.490] (df 30); per-episode sd 1.448
+    window, minus the reference agent, plain return: -0.551; Student-t over runs [-0.861, -0.242]; crossed runs x episodes [-1.450, +0.348] (df 359); per-episode sd 13.262
+    window, minus the counter agent, regret sum  : +0.550; Student-t over runs [+0.440, +0.661]; crossed runs x episodes [+0.393, +0.708] (df 58); per-episode sd 1.734
+    window, minus the counter agent, plain return: +0.847; Student-t over runs [+0.537, +1.156]; crossed runs x episodes [-0.439, +2.132] (df 468); per-episode sd 16.969
+    identity largest |z| 2.18; steps off the counter's action 5.629%; episodes with one 99.8%
+    replayed mean G minus the report's (CPU against the GPU analysis; not checked): largest |diff| 1.1845, per run [-0.2256, -0.0388, 1.1845, 0.2408, 0.3757, -0.1107, 0.289, 0.3175, -0.3318, -0.0467]
+
+cost: 12.3 min per level-1 run, 12.3 min per level-2 run (one CPU thread)

@@ -1469,6 +1469,46 @@ Every interval is Student-t 95% over the ten training seeds of a sweep unless it
   - The JEPA bound at `best.pt` (0.309) is about 19 times the bound at the last checkpoint. Most of it comes from seed 7's early `best.pt`, A3's selection effect.
 - **Cost:** 2.8 (JEPA) and 2.9 (decoder) minutes per run and set on one CPU thread, plus 2.9 and 3.2 minutes per probe fit, against the registered estimate of 1.6 to 2.1 plus a fit. The readout took 3 s.
 
+## C-aa result: A13, the Interactive Tiger agents' value by a regret sum against the best growl counter (read once 2026-12-12 22:29; `reports/2026-12-10_review_checks/itiger_counter_regret_sum.log`; references and plays on the CPU through `runs/week/caa_cpu_jobs.sh` from 11:24 to 22:27 on 2026-12-12, at commit 443eef7 on code state f89acab; C-u.2's four arms, forty runs at `best.pt`): THE DECODER ARM'S DECODED-BELIEF AGENT IS ABOVE THE COUNTER AT BOTH LEVELS; THE PLANNERS ARE AT OR JUST BELOW IT
+
+Every interval is crossed over runs x episodes (Satterthwaite df), the one registered for citation on the Interactive Tiger, unless it is marked Student-t (over the ten runs). Set A is C-u.2's 512 analysis episodes (both levels); set B is C-x's 256 paired episodes (level 1).
+
+- **Checks passed** (each raises; the readout exited 0):
+  - the reference agent reproduces C-u.2's reports on set A and the paired files on set B; the counter reproduces A8's node-blind return;
+  - the counter's evaluation residual is 7.1e-14 (level 1) and 5.7e-14 (level 2); V^c(b0) = 15.3567 and 12.2262;
+  - the identity |mean(G - X)| within 5 standard errors in every agent, run and set: the largest |z| is 2.18 (level 2, decoder arm, decoded MLP agent), and 1.55 or less elsewhere.
+- **The A9 row** (decoder arm, level 2, set A, decoded MLP agent minus the counter, regret sum): **+0.550 [+0.393, +0.708]** (df 58; Student-t +0.440 to +0.661). The interval is above 0.
+  - The same agent is above the counter at level 1 too: +0.535 [+0.409, +0.661] (set A) and +0.485 [+0.315, +0.655] (set B).
+  - It leaves the counter's action at 5.6% of steps (level 2) and 1.5% to 1.6% (level 1), in 99.8% and about 80% of episodes.
+  - The JEPA arm's decoded MLP agent is not: -1.238 [-1.957, -0.519] at level 1 (set A), -0.197 [-0.582, +0.188] at level 2; its per-run loss L - E[Y] spreads from 0.98 to 3.92 at level 1.
+- **The learned planners against the counter** (regret sum, set A): JEPA -0.036 [-0.057, -0.014] (level 1) and -0.033 [-0.086, +0.021] (level 2); decoder -0.095 [-0.209, +0.020] and -0.075 [-0.178, +0.029]. Set B at level 1: JEPA -0.032 [-0.055, -0.008], decoder -0.079 [-0.183, +0.024]. They leave the counter's action at 0.05% to 0.13% (JEPA) and 0.46% to 1.83% (decoder) of steps.
+- **Each agent minus the reference agent on the window** (set A; regret sum, with the plain return's crossed interval beside it):
+
+  | Level | Agent | Arm | Regret sum | Plain return |
+  |---|---|---|---|---|
+  | 1 | planner | JEPA | -1.354 [-1.508, -1.200] | -1.057 [-2.548, +0.434] |
+  | 1 | planner | decoder | -1.412 [-1.594, -1.231] | -1.133 [-2.537, +0.270] |
+  | 1 | decoded MLP | JEPA | -2.556 [-3.277, -1.835] | -2.508 [-4.120, -0.897] |
+  | 1 | decoded MLP | decoder | -0.783 [-0.891, -0.674] | -0.766 [-1.789, +0.257] |
+  | 2 | planner | JEPA | -1.208 [-1.377, -1.039] | -1.573 [-3.243, +0.097] |
+  | 2 | planner | decoder | -1.251 [-1.429, -1.072] | -1.629 [-3.032, -0.225] |
+  | 2 | decoded MLP | JEPA | -1.372 [-1.767, -0.978] | -1.972 [-3.301, -0.643] |
+  | 2 | decoded MLP | decoder | -0.626 [-0.761, -0.490] | -0.551 [-1.450, +0.348] |
+
+  On set B (level 1) the planners' regret-sum gaps are -1.215 [-1.411, -1.019] (JEPA) and -1.262 [-1.473, -1.051] (decoder).
+- **The composite's certified loss to the optimum** (one-sided 95% lower bounds, crossed; the agent for the 100-step window, then the counter): planners at least 1.214 (JEPA) and 1.198 (decoder) at level 1, set A (1.208 and 1.190 on set B), and 1.025 and 1.026 at level 2. Decoded MLP agents: JEPA at least 1.850 (level 1) and 0.918 (level 2); decoder at least 0.555 and 0.352. The upper ends add the bracket's width (level 1 at most 4.366 for the JEPA planner; level 2 at most 2.108).
+- **Expectations:**
+  - E1 holds: for the JEPA planners the regret sum's per-episode sd of "agent minus reference agent" is 1.786 against 17.247 for the plain gap (level 1, set A), 1.610 against 17.537 (set B) and 1.954 against 19.399 (level 2), about a tenth.
+  - E2 holds: the planners' composites lose at least 1.19 to 1.21 at level 1 and 1.03 at level 2, against "about 1.1 and 1.0".
+  - E3 stated no sign; the decoder arm's row is above 0.
+- **Reading, as registered:**
+  - With the episode-set noise removed, every learned planner is resolved below the reference agent at both levels (every regret-sum interval excludes 0; the plain-return intervals beside them contain 0 in five of the six planner rows, all but the level-2 decoder planner), and its composite loses at least about 1.2 (level 1) and 1.0 (level 2) to the optimum. The planners are at the counter's value or just below it.
+  - A9: the decoder arm's decoded-belief agent beats the node-blind counter at level 2 by +0.550 [+0.393, +0.708]. The registered reading is that the latent's information about agent j is usable, and A9 asks why the planner does not use it. A9 goes to the user with this evidence. A8's +0.681 (plain return, set A) is supported in sign; its size by the regret sum is +0.550.
+  - The decoded agent acts on the certified lower-bound sets of the benchmark file (argmax of the per-action parts of L on the decoded belief); it is an agent with an exact planner on a decoded belief, not the learned planner. The JEPA arm's decoded agent does not beat the counter, so the statement is about the decoder arm's latent.
+  - The certificate is about the composite; the agent's own infinite-horizon value differs by gamma^T E[W_T - V^c(b_T, n_T)] (gamma^T = 0.0059), not bounded here.
+- **Descriptive (not checked):** the CPU replay's mean returns on set A differ from the GPU reports by at most 0.16 for the decoder planners and 0.10 for the JEPA planners (near-tie flips, as in C-z.2), and by up to 2.7 for the decoded agents, which are fresh draws of the fit set (registration).
+- **Cost:** 12.3 minutes per run at either level on one CPU thread, against the registered 9 to 12 (level 1) and 6 to 9 (level 2); the runner took 11.1 h of wall time, including its wait for C-z and an ipomcp PAUSE. The readout took about 1 minute.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 
