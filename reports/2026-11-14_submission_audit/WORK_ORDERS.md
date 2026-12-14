@@ -676,6 +676,17 @@
 - **Methods:** on set 20261129 the paired return gap of mixed minus random is negative in both sweeps, while the regret sum is positive (+0.245, +0.255). This is a third example, beside A2's and C-aa's, of what one shared episode set does to the plain gap.
 - **This closes the 11:55 note** "the decoded-belief agent's gap is not the representation's cost": the proposal it named was ordered (C-ab) and is read.
 
+**Addendum 2026-12-14 16:10: C-v is read (PROTOCOL "C-v result"). EPR's gain, the baseline gap and the probes reproduce C-o; C-v.5 finds four discrepancies (the recipe plays about +37 per game better against the references on the migrated code, and the agent-history pit probe errs more), so the rerun's return and its reference gaps wait until these are looked into.**
+- **Usable now, for the paper** (crossed over ten seeds x 2,560 games; these reproduced C-o in C-v.5):
+  - EPR minus the learned planner: +197.3 [+173.1, +221.5], positive on every seed. Main diagnostic.
+  - The recipe minus the model-free baseline: +178.7 [+148.9, +208.6], positive on every seed. The baseline returns +63.1 [+50.7, +75.5].
+  - The probes on set 1: cell 76.5%, heading 84.3%, pit error 0.0614 on random histories.
+- **New quantities** (no C-o counterpart):
+  - EPR minus the exact-belief planner at the equal budget of 50 simulations: +94.3 [+76.6, +112.0]. At 50 simulations the exact model with the learned leaf beats the exact model with the full-information leaf; the exact planner at 1000 simulations returns 504.5.
+  - The search budget: the recipe at 50 minus at 1 is +114.4 [+75.5, +153.4]; 50 minus 10 is +14.4 [-2.3, +31.1]. The paper must not say the budget makes no difference.
+  - The last checkpoint minus `best.pt`: +0.8 [-14.1, +15.7]; it is the same collection on 8 of 10 seeds. This answers the checkpoint-convention question for Wumpus (M3); the convention is to be fixed once for both domains.
+- **Held until the discrepancies are looked into:** the recipe's return (+241.8 [+214.8, +268.7]) and its gaps to the heuristic (-330.0), the exact-belief planner (-262.7 at 1000 simulations, -103.0 at 50) and the rates. The C-o numbers (203.0 [175.7, 230.2] and its gaps) remain the paper's numbers meanwhile. The user and the internal review decide the investigation.
+
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
 **E1's benchmark file** (`runs/benchmarks/itiger_level1.pt`, written 2026-11-23 00:14:45).

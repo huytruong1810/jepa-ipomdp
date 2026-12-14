@@ -1539,6 +1539,42 @@ Every interval is Student-t 95% over the per-seed means over A2's five episode s
   - Mixed minus random is above 0, so the fit set accounts for most of the random-fit agent's loss (+0.238 of A2's -0.299 for JEPA, +0.242 of -0.284 for the decoder). The paper reports the decoded-belief agent with both probes and does not present the random-fit agent's loss as the representation's cost.
 - **Cost:** 9.8 (JEPA) and 7.9 (decoder) minutes per run on one CPU thread, 2.9 CPU-hours for the 20 runs, against the registered 3 to 4. The readout took about 1 minute.
 
+## C-v result: the held-out Wumpus results on the migrated code, crossed over ten training seeds x five analysis sets (read once 2026-12-14 16:04; `reports/2026-12-02_rust_migration/wumpus_rerun_readout.log`; stages m0, 2026-12-11 13:22 to 2026-12-12 19:30, and m1, 2026-12-12 19:43 to 2026-12-14 16:03, at commits 2ad2e9f and 40f4af8 on code state f89acab, extension b0aab374f24cb0f0, blocking launches; no driver-fault rerun): EPR'S GAIN AND THE BASELINE GAP HOLD ON EVERY SEED; THE SEARCH BUDGET MATTERS FROM 1 TO 50 SIMULATIONS; C-v.5 FINDS FOUR DISCREPANCIES WITH C-o, SO THE RERUN'S NUMBERS ARE NOT USED UNTIL THEY ARE LOOKED INTO
+
+Unless marked otherwise, every interval is the registered one to cite: crossed over training seeds x games (10 x 2,560 games per agent), with Satterthwaite df. The agents played once per set get Student-t over their 2,560 games. The log prints beside each one the crossed interval over seeds x sets, the crossed bootstrap and the per-set Student-t intervals.
+
+- **Checks passed:** the readout printed only after every registered exact check had passed: the heuristic and random rows at both checkpoints, the set and checkpoint of every report, the budget recorded in every EPR and low-budget file, equal rows where `best.pt` and the last checkpoint are the same collection (8 of 10 seeds), and the pairing of the exact-belief planners and the baseline with the sweep's games.
+- **References** (per game): random -404.7 [-427.1, -382.3]; the heuristic (risk 0.4) 571.7 [554.3, 589.2]; the exact-belief planner 504.5 [486.9, 522.1] at 1000 simulations and 344.7 [327.4, 362.1] at 50.
+- **C-v.1, the recipe** (`best.pt`):
+  - return **+241.8 [+214.8, +268.7]** (df 18.7; per-seed means 185.6 to 286.9); won 34% [31, 36], died 3% [1, 4], unfinished 64% [60, 67];
+  - minus the heuristic -330.0 [-357.0, -302.9]; minus the exact-belief planner at 1000 simulations -262.7 [-289.3, -236.1]; minus the exact-belief planner at the equal budget of 50 simulations -103.0 [-129.6, -76.3].
+- **C-v.2, the model-free baseline:** the recipe minus the baseline is **+178.7 [+148.9, +208.6]**, positive on every seed (+117.7 to +236.4). The baseline returns +63.1 [+50.7, +75.5] (best network) and +66.9 [+55.9, +77.9] (final network).
+- **C-v.3, EPR** (the exact one-step model in the learned planner's tree):
+  - EPR minus the learned planner is **+197.3 [+173.1, +221.5]**, positive on 10 of 10 seeds on set 1 and on 10 of 10 over the five sets. On set 1 it is +198.7 [+176.3, +221.1] (Student-t over seeds). **C-o.3's prediction holds.** EPR dies in no game.
+  - EPR minus the exact-belief planner at 50 simulations is **+94.3 [+76.6, +112.0]**. Both search the exact model at the same budget. They differ in the leaf (the learned value against the full-information bound) and in that the exact planner knows the steps left.
+- **The search budget:**
+  - the recipe at 50 simulations minus itself at 1 is **+114.4 [+75.5, +153.4]**. By the registered reading, the interval excludes zero, so the paper does not say that the search budget makes no difference;
+  - 50 minus 10 is +14.4 [-2.3, +31.1], which contains zero.
+- **The last checkpoint:** it returns +242.6 [+210.6, +274.5]. Last minus `best.pt` is +0.8 [-14.1, +15.7]: it is 0 on the 8 seeds where the two are the same collection, +47.9 on seed 7 and -40.1 on seed 13.
+- **C-v.4, the probes on set 1** (MLP, `best.pt`, Student-t over seeds):
+  - random histories: cell 76.5% [74.0, 79.1], heading 84.3% [82.7, 85.8], pit error 0.0614 [0.0592, 0.0636] (constant predictors: median 0.0755, mean 0.0868);
+  - agent histories: cell 86.6% [84.5, 88.6], heading 90.8% [89.1, 92.5], pit error 0.0467 [0.0417, 0.0518].
+  - Latest minus best contains zero for every probe.
+- **C-v.5, rerun minus stored, set 1** (Welch 95% over the per-seed values; no multiplicity correction, as registered). **Four of the twelve intervals exclude zero:**
+  - won rate +4.1 points [+0.8, +7.3] (p = 0.017);
+  - recipe minus the heuristic +39.6 [+6.8, +72.4] (p = 0.021);
+  - recipe minus the exact-belief planner +35.6 [+2.7, +68.4] (p = 0.035);
+  - the pit-hazard probe's error on agent histories +0.010 [+0.003, +0.016] (p = 0.005).
+  - The other eight contain zero: died rate, the baseline gap (+38.8 [-5.0, +82.5]), EPR's gain (+18.6 [-14.2, +51.5]), and five probes. EPR's deaths are 0 in both designs.
+  - The references on set 1 are close to the stored ones (heuristic 577.3 against 579.9; exact-belief planner 495.4 against 493.9). The three return-side discrepancies say the same thing: on the migrated code the recipe plays better, about +37 per game against the references (return on set 1: 240.0 rerun, 203.0 stored).
+- **Reading, as registered:**
+  - C-o.3's prediction holds. EPR's gain, the baseline gap and the probes reproduce C-o within their intervals.
+  - **The rerun's return and its gaps to the references are not used until the discrepancies are looked into** ("an interval that excludes zero is reported as a discrepancy and looked into before the rerun's number is used").
+  - Twelve independent tests at 5% would give about 0.6 false discrepancies on average. The tests are not independent: the three return-side ones share the recipe's per-seed returns and are one effect seen three ways. The probe one is a second effect.
+  - What the investigation is, and what the paper cites meanwhile, is for the user and the internal review to decide.
+- **Learning curves** (descriptive; mean of the ten seeds over 128 evaluation games): the recipe rises from -21 at collection 5 to 241 at collection 100. The baseline's mean fluctuates between 22 and 86 from collection 35 and ends at 80.
+- **Cost:** m0 took 30.1 h and m1 44.3 h of wall time, against the registered 40 and 43 GPU-hours. m0's time includes a PAUSE of 5 min. m1's includes an ipomcp PAUSE of 14 min and its memory-gate waits. The read took under a minute on one CPU thread.
+
 ## Change log
 Any change after the first held-out read is logged here with its date and reason. A change makes the claims it affects exploratory.
 

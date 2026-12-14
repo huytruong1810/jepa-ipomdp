@@ -1,0 +1,196 @@
+
+=== C-v, crossed: training seeds 5-14 x analysis sets 20261019, 20261210, 20261211, 20261212, 20261213 (10 seeds x 2560 games)
+references (played once per set)
+  random: -404.7, Student-t 95% over 2560 games [-427.1, -382.3]; over the five set means [-436.0, -373.4]; per set -377.9, -380.4, -437.1, -416.8, -411.2
+  heuristic (risk 0.4): 571.7, Student-t 95% over 2560 games [554.3, 589.2]; over the five set means [555.0, 588.5]; per set 577.3, 550.5, 571.9, 571.8, 587.3
+  exact-belief planner, 1000 simulations: 504.5, Student-t 95% over 2560 games [486.9, 522.1]; over the five set means [494.5, 514.5]; per set 495.4, 506.9, 503.6, 500.0, 516.6
+  exact-belief planner, 50 simulations: 344.7, Student-t 95% over 2560 games [327.4, 362.1]; over the five set means [318.0, 371.5]; per set 328.6, 380.7, 332.7, 349.1, 332.5
+C-v.1 the recipe
+  return per game: +241.78; per seed (mean over the five sets) +206.6, +286.9, +207.6, +221.3, +260.4, +256.4, +274.8, +253.7, +185.6, +264.6
+      crossed over seeds x games, Satterthwaite 95% [+214.82, +268.74] (df 18.7; sd seed 33.37, game 360.78, residual 294.75) (the interval to cite)
+      beside it: crossed over seeds x sets [+215.43, +268.14] (df 12.2, sd set 12.69); crossed bootstrap over seeds x games [+216.54, +265.98]
+      per set, Student-t 95% over the seeds: set 1 +240.0 [+217.7, +262.4]; set 2 +226.4 [+199.0, +253.8]; set 3 +243.3 [+220.4, +266.2]; set 4 +236.8 [+209.9, +263.7]; set 5 +262.4 [+236.2, +288.7]
+  won rate: +0.34; per seed (mean over the five sets) +0.3, +0.4, +0.3, +0.4, +0.3, +0.3, +0.4, +0.3, +0.3, +0.3
+      crossed over seeds x games, Satterthwaite 95% [+0.31, +0.36] (df 18.6; sd seed 0.03, game 0.37, residual 0.29) (the interval to cite)
+      beside it: crossed over seeds x sets [+0.31, +0.36] (df 11.7, sd set 0.01); crossed bootstrap over seeds x games [+0.31, +0.36]
+      per set, Student-t 95% over the seeds: set 1 +0.3 [+0.3, +0.4]; set 2 +0.3 [+0.3, +0.4]; set 3 +0.3 [+0.3, +0.4]; set 4 +0.3 [+0.3, +0.4]; set 5 +0.4 [+0.3, +0.4]
+  died rate: +0.03; per seed (mean over the five sets) +0.0, +0.0, +0.0, +0.1, +0.0, +0.0, +0.0, +0.0, +0.0, +0.0
+      crossed over seeds x games, Satterthwaite 95% [+0.01, +0.04] (df 9.1; sd seed 0.02, game 0.03, residual 0.15) (the interval to cite)
+      beside it: crossed over seeds x sets [+0.01, +0.04] (df 9.3, sd set 0.00); crossed bootstrap over seeds x games [+0.01, +0.04]
+      per set, Student-t 95% over the seeds: set 1 +0.0 [+0.0, +0.0]; set 2 +0.0 [+0.0, +0.1]; set 3 +0.0 [+0.0, +0.0]; set 4 +0.0 [+0.0, +0.0]; set 5 +0.0 [+0.0, +0.0]
+  unfinished rate: +0.64; per seed (mean over the five sets) +0.7, +0.6, +0.6, +0.6, +0.6, +0.7, +0.6, +0.6, +0.7, +0.7
+      crossed over seeds x games, Satterthwaite 95% [+0.60, +0.67] (df 14.0; sd seed 0.05, game 0.37, residual 0.31) (the interval to cite)
+      beside it: crossed over seeds x sets [+0.60, +0.67] (df 10.3, sd set 0.01); crossed bootstrap over seeds x games [+0.61, +0.67]
+      per set, Student-t 95% over the seeds: set 1 +0.6 [+0.6, +0.7]; set 2 +0.6 [+0.6, +0.7]; set 3 +0.6 [+0.6, +0.7]; set 4 +0.6 [+0.6, +0.7]; set 5 +0.6 [+0.6, +0.7]
+  recipe minus the heuristic (risk 0.4), paired: -329.96; per seed (mean over the five sets) -365.1, -284.9, -364.2, -350.5, -311.4, -315.4, -297.0, -318.0, -386.1, -307.2
+      crossed over seeds x games, Satterthwaite 95% [-357.04, -302.89] (df 19.2; sd seed 33.37, game 367.42, residual 294.75) (the interval to cite)
+      beside it: crossed over seeds x sets [-354.42, -305.50] (df 9.6, sd set 4.79); crossed bootstrap over seeds x games [-355.93, -305.19]
+      per set, Student-t 95% over the seeds: set 1 -337.3 [-359.7, -314.9]; set 2 -324.1 [-351.5, -296.7]; set 3 -328.6 [-351.5, -305.7]; set 4 -335.0 [-361.9, -308.0]; set 5 -324.8 [-351.1, -298.6]
+  recipe minus the exact-belief planner at 1000 simulations, paired: -262.72; per seed (mean over the five sets) -297.9, -217.6, -296.9, -283.2, -244.1, -248.1, -229.7, -250.8, -318.9, -239.9
+      crossed over seeds x games, Satterthwaite 95% [-289.34, -236.09] (df 17.5; sd seed 33.37, game 339.84, residual 294.75) (the interval to cite)
+      beside it: crossed over seeds x sets [-288.16, -237.27] (df 11.4, sd set 10.03); crossed bootstrap over seeds x games [-287.88, -238.91]
+      per set, Student-t 95% over the seeds: set 1 -255.3 [-277.7, -233.0]; set 2 -280.6 [-308.0, -253.2]; set 3 -260.3 [-283.2, -237.4]; set 4 -263.2 [-290.1, -236.2]; set 5 -254.2 [-280.4, -227.9]
+  recipe minus the exact-belief planner at 50 simulations (the equal budget), paired: -102.96; per seed (mean over the five sets) -138.1, -57.9, -137.2, -123.5, -84.4, -88.4, -70.0, -91.0, -159.1, -80.2
+      crossed over seeds x games, Satterthwaite 95% [-129.62, -76.31] (df 17.6; sd seed 33.37, game 341.71, residual 294.75) (the interval to cite)
+      beside it: crossed over seeds x sets [-144.06, -61.87] (df 8.3, sd set 32.18); crossed bootstrap over seeds x games [-128.53, -79.37]
+      per set, Student-t 95% over the seeds: set 1 -88.6 [-111.0, -66.2]; set 2 -154.3 [-181.7, -126.9]; set 3 -89.5 [-112.4, -66.6]; set 4 -112.3 [-139.3, -85.4]; set 5 -70.1 [-96.4, -43.8]
+C-v.2 the model-free baseline
+  recipe minus the baseline (best network), paired: +178.71; per seed (mean over the five sets) +128.0, +236.4, +153.2, +150.6, +219.0, +184.1, +209.3, +178.1, +117.7, +210.6
+      crossed over seeds x games, Satterthwaite 95% [+148.87, +208.56] (df 11.8; sd seed 39.79, game 247.61, residual 350.15) (the interval to cite)
+      beside it: crossed over seeds x sets [+148.65, +208.78] (df 11.1, sd set 10.97); crossed bootstrap over seeds x games [+151.89, +204.49]
+      per set, Student-t 95% over the seeds: set 1 +181.8 [+152.7, +210.8]; set 2 +163.9 [+129.3, +198.5]; set 3 +175.4 [+150.0, +200.7]; set 4 +176.5 [+145.0, +207.9]; set 5 +196.1 [+167.0, +225.2]
+  the baseline's return (best network): +63.07; per seed (mean over the five sets) +78.6, +50.4, +54.3, +70.6, +41.3, +72.2, +65.5, +75.6, +68.0, +54.0
+      crossed over seeds x games, Satterthwaite 95% [+50.69, +75.45] (df 56.8; sd seed 11.70, game 243.03, residual 191.80) (the interval to cite)
+      beside it: crossed over seeds x sets [+53.92, +72.22] (df 10.3, sd set 3.05); crossed bootstrap over seeds x games [+50.91, +75.25]
+      per set, Student-t 95% over the seeds: set 1 +58.3 [+45.0, +71.6]; set 2 +62.5 [+52.0, +73.0]; set 3 +67.9 [+60.8, +75.1]; set 4 +60.3 [+51.6, +69.1]; set 5 +66.3 [+55.6, +77.1]
+  the baseline's return (final network): +66.93; per seed (mean over the five sets) +74.3, +52.4, +74.9, +70.6, +64.9, +73.1, +66.4, +75.6, +63.0, +54.0
+      crossed over seeds x games, Satterthwaite 95% [+55.93, +77.93] (df 161.7; sd seed 7.58, game 247.18, residual 190.32) (the interval to cite)
+      beside it: crossed over seeds x sets [+60.43, +73.43] (df 10.0, sd set 2.58); crossed bootstrap over seeds x games [+55.79, +78.13]
+      per set, Student-t 95% over the seeds: set 1 +63.1 [+53.2, +73.0]; set 2 +67.1 [+58.2, +76.0]; set 3 +70.6 [+64.5, +76.7]; set 4 +63.7 [+57.8, +69.5]; set 5 +70.2 [+63.2, +77.2]
+C-v.3 the exact one-step model in play (EPR)
+  EPR minus the learned planner, paired: +197.27; per seed (mean over the five sets) +227.4, +161.3, +202.7, +253.5, +199.7, +183.3, +158.8, +188.4, +231.4, +166.2
+      crossed over seeds x games, Satterthwaite 95% [+173.07, +221.47] (df 13.6; sd seed 31.37, game 245.07, residual 346.08) (the interval to cite)
+      beside it: crossed over seeds x sets [+173.14, +221.41] (df 11.4, sd set 9.57); crossed bootstrap over seeds x games [+176.13, +220.09]
+      per set, Student-t 95% over the seeds: set 1 +198.7 [+176.3, +221.1]; set 2 +207.4 [+178.5, +236.4]; set 3 +192.9 [+173.5, +212.3]; set 4 +205.2 [+180.5, +229.8]; set 5 +182.2 [+158.5, +205.9]
+  the gain is positive on 10 of 10 seeds on set 1 (C-o.3's prediction: at least 8, with the set-1 interval above 0) and on 10 of 10 over the five sets
+  EPR's death rate: +0.00; per seed (mean over the five sets) +0.0, +0.0, +0.0, +0.0, +0.0, +0.0, +0.0, +0.0, +0.0, +0.0
+      crossed over seeds x games, Satterthwaite 95% [+nan, +nan] (df nan; sd seed 0.00, game 0.00, residual 0.00) (the interval to cite)
+      beside it: crossed over seeds x sets [+nan, +nan] (df nan, sd set 0.00); crossed bootstrap over seeds x games [+0.00, +0.00]
+      per set, Student-t 95% over the seeds: set 1 +0.0 [+0.0, +0.0]; set 2 +0.0 [+0.0, +0.0]; set 3 +0.0 [+0.0, +0.0]; set 4 +0.0 [+0.0, +0.0]; set 5 +0.0 [+0.0, +0.0]
+  EPR minus the exact-belief planner at 50 simulations (learned value against the full-information leaf), paired: +94.31; per seed (mean over the five sets) +89.3, +103.4, +65.5, +130.0, +115.3, +94.9, +88.8, +97.4, +72.2, +86.1
+      crossed over seeds x games, Satterthwaite 95% [+76.60, +112.02] (df 40.7; sd seed 18.60, game 323.31, residual 193.67) (the interval to cite)
+      beside it: crossed over seeds x sets [+64.65, +123.97] (df 6.5, sd set 24.07); crossed bootstrap over seeds x games [+77.08, +111.62]
+      per set, Student-t 95% over the seeds: set 1 +110.1 [+94.8, +125.3]; set 2 +53.1 [+38.4, +67.9]; set 3 +103.4 [+92.0, +114.9]; set 4 +92.8 [+75.5, +110.2]; set 5 +112.1 [+98.9, +125.3]
+search budget of the recipe
+  the recipe at 50 simulations minus itself at 1, paired: +114.42; per seed (mean over the five sets) +243.0, +70.4, +83.2, +57.8, +126.5, +95.5, +145.7, +83.4, +94.5, +144.3
+      crossed over seeds x games, Satterthwaite 95% [+75.48, +153.36] (df 9.5; sd seed 53.68, game 136.66, residual 366.29) (the interval to cite)
+      beside it: crossed over seeds x sets [+74.93, +153.91] (df 10.3, sd set 10.72); crossed bootstrap over seeds x games [+84.68, +149.77]
+      per set, Student-t 95% over the seeds: set 1 +110.5 [+73.7, +147.3]; set 2 +100.6 [+67.1, +134.1]; set 3 +112.6 [+71.1, +154.1]; set 4 +115.8 [+74.6, +157.0]; set 5 +132.7 [+87.4, +178.0]
+  the recipe at 50 simulations minus itself at 10, paired: +14.39; per seed (mean over the five sets) +60.9, +2.7, +10.7, -26.6, +25.1, -0.8, +34.6, +2.6, +18.3, +16.3
+      crossed over seeds x games, Satterthwaite 95% [-2.31, +31.09] (df 9.0; sd seed 22.50, game 0.00, residual 317.00) (the interval to cite)
+      beside it: crossed over seeds x sets [-2.99, +31.77] (df 10.6, sd set 6.02); crossed bootstrap over seeds x games [-0.40, +29.38]
+      per set, Student-t 95% over the seeds: set 1 +10.4 [-3.2, +24.0]; set 2 +4.2 [-17.2, +25.5]; set 3 +16.1 [+2.2, +30.1]; set 4 +18.1 [-3.5, +39.7]; set 5 +23.1 [+1.9, +44.3]
+the last checkpoint (latest.pt; on 8 of 10 seeds it is best.pt's collection, and their rows are equal)
+  latest.pt's return per game: +242.56; per seed (mean over the five sets) +206.6, +286.9, +255.5, +221.3, +260.4, +256.4, +274.8, +253.7, +145.5, +264.6
+      crossed over seeds x games, Satterthwaite 95% [+210.58, +274.54] (df 15.7; sd seed 41.02, game 375.97, residual 296.33) (the interval to cite)
+      beside it: crossed over seeds x sets [+210.71, +274.41] (df 12.2, sd set 14.59); crossed bootstrap over seeds x games [+211.32, +268.94]
+      per set, Student-t 95% over the seeds: set 1 +240.4 [+210.6, +270.3]; set 2 +224.4 [+188.2, +260.7]; set 3 +244.9 [+218.1, +271.7]; set 4 +237.4 [+206.6, +268.3]; set 5 +265.6 [+238.2, +293.0]
+  latest.pt minus best.pt, paired: +0.78; per seed (mean over the five sets) +0.0, +0.0, +47.9, +0.0, +0.0, +0.0, +0.0, +0.0, -40.1, +0.0
+      crossed over seeds x games, Satterthwaite 95% [-14.12, +15.67] (df 9.0; sd seed 20.46, game 11.90, residual 193.88) (the interval to cite)
+      beside it: crossed over seeds x sets [-14.11, +15.66] (df 9.0, sd set 0.00); crossed bootstrap over seeds x games [-12.06, +14.30]
+      per set, Student-t 95% over the seeds: set 1 +0.4 [-16.3, +17.1]; set 2 -1.9 [-19.5, +15.6]; set 3 +1.6 [-16.6, +19.8]; set 4 +0.7 [-9.4, +10.7]; set 5 +3.2 [-9.9, +16.2]
+C-v.4 the probes of the latent on set 1 (MLP probe; best.pt, latest.pt, and latest minus best per seed)
+  probe.cell_random_pct, best: 76.54; Student-t 95% [73.96, 79.13]; per seed 76.15, 80.66, 75.1, 74.64, 78.82, 76.22, 80.71, 77.27, 68.17, 77.7
+  probe.cell_random_pct, latest: 76.31; Student-t 95% [73.47, 79.16]; per seed 76.15, 80.66, 73.99, 74.64, 78.82, 76.22, 80.71, 77.27, 66.99, 77.7
+  probe.cell_random_pct, latest minus best: -0.2298; Student-t 95% [-0.5765, 0.1169]; per seed 0, 0, -1.118, 0, 0, 0, 0, 0, -1.18, 0
+  probe.heading_random_pct, best: 84.26; Student-t 95% [82.72, 85.79]; per seed 84.05, 87.11, 84.52, 82.64, 83.02, 82.92, 85.66, 85.48, 80.2, 86.99
+  probe.heading_random_pct, latest: 82.94; Student-t 95% [78.91, 86.97]; per seed 84.05, 87.11, 83.96, 82.64, 83.02, 82.92, 85.66, 85.48, 67.58, 86.99
+  probe.heading_random_pct, latest minus best: -1.317; Student-t 95% [-4.161, 1.526]; per seed 0, 0, -0.553, 0, 0, 0, 0, 0, -12.62, 0
+  probe.pit_error, best: 0.06138; Student-t 95% [0.0592, 0.06357]; per seed 0.06076, 0.05881, 0.06371, 0.06169, 0.06212, 0.06135, 0.05748, 0.05935, 0.06847, 0.06011
+  probe.pit_error, latest: 0.06144; Student-t 95% [0.05912, 0.06376]; per seed 0.06076, 0.05881, 0.06352, 0.06169, 0.06212, 0.06135, 0.05748, 0.05935, 0.06922, 0.06011
+  probe.pit_error, latest minus best: 5.664e-05; Student-t 95% [-0.0001225, 0.0002358]; per seed 0, 0, -0.0001837, 0, 0, 0, 0, 0, 0.0007501, 0
+  probe.cell_agent_pct, best: 86.56; Student-t 95% [84.48, 88.63]; per seed 89, 86.01, 82.47, 82.27, 85.79, 86.84, 89.29, 85.75, 91.61, 86.53
+  probe.cell_agent_pct, latest: 86.19; Student-t 95% [84.59, 87.79]; per seed 89, 86.01, 87.36, 82.27, 85.79, 86.84, 89.29, 85.75, 83.06, 86.53
+  probe.cell_agent_pct, latest minus best: -0.3656; Student-t 95% [-2.698, 1.967]; per seed 0, 0, 4.892, 0, 0, 0, 0, 0, -8.548, 0
+  probe.heading_agent_pct, best: 90.81; Student-t 95% [89.12, 92.5]; per seed 92.68, 91.55, 88.39, 87.35, 89.24, 90.48, 92.73, 89.68, 95.39, 90.62
+  probe.heading_agent_pct, latest: 90.48; Student-t 95% [89.24, 91.72]; per seed 92.68, 91.55, 91.66, 87.35, 89.24, 90.48, 92.73, 89.68, 88.85, 90.62
+  probe.heading_agent_pct, latest minus best: -0.3275; Student-t 95% [-2.055, 1.4]; per seed 0, 0, 3.271, 0, 0, 0, 0, 0, -6.546, 0
+  probe.pit_error_agent, best: 0.04673; Student-t 95% [0.0417, 0.05176]; per seed 0.04294, 0.04973, 0.05625, 0.05386, 0.04722, 0.0465, 0.04377, 0.05076, 0.03084, 0.04542
+  probe.pit_error_agent, latest: 0.04767; Student-t 95% [0.04526, 0.05008]; per seed 0.04294, 0.04973, 0.04667, 0.05386, 0.04722, 0.0465, 0.04377, 0.05076, 0.04987, 0.04542
+  probe.pit_error_agent, latest minus best: 0.000945; Student-t 95% [-0.004086, 0.005976]; per seed 0, 0, -0.009582, 0, 0, 0, 0, 0, 0.01903, 0
+  constant predictors of the pit hazard on set 1's random histories: median 0.07549, mean 0.08677
+learning curves (descriptive)
+  recipe (main.log, 128 evaluation games per point): collections 5-100 (20 points)
+    seed 5: -19, -16, -155, -44, -90, 2, -54, 33, -1, 116, 86, 174, 52, 64, 186, 103, 144, 94, 93, 191
+    seed 6: 54, -265, 74, -92, 85, 74, 110, 111, 123, 78, 204, 113, 32, 35, 109, 66, 132, 156, 183, 287
+    seed 7: -40, 58, -75, -142, 42, -41, 38, -60, -19, 124, 140, 123, 151, 191, 194, 163, 290, 176, 194, 250
+    seed 8: -48, -98, 20, 51, 16, 32, -110, 96, 152, -26, -23, 79, 111, 197, 102, 28, 225, 193, 131, 268
+    seed 9: 12, 50, -139, -17, -45, -75, 71, 10, 3, 12, 192, 129, 108, 119, -16, 168, 141, 132, 144, 218
+    seed 10: -130, 61, 76, -41, 20, 21, 1, -259, -54, 52, 175, 61, 176, -53, 92, 142, 168, 125, 135, 318
+    seed 11: -41, -31, 78, 100, 69, -146, 64, 84, 88, 86, 156, 101, 127, 127, 122, 224, 245, 131, 185, 272
+    seed 12: 2, -50, -73, 27, -4, -50, 79, -2, 91, 122, -5, 128, 136, 159, 204, 184, 181, 220, 192, 240
+    seed 13: 9, -123, 37, 44, -184, 41, 18, -54, 3, 16, 102, 140, 97, 144, 100, 141, 191, 139, 185, 90
+    seed 14: -10, 4, -73, 99, 87, 39, -20, -21, 143, 12, 34, 65, 66, 189, 110, 82, 105, 140, 151, 276
+    mean:   -21, -41, -23, -2, -0, -10, 20, -6, 53, 59, 106, 111, 106, 117, 120, 130, 182, 150, 159, 241
+  model-free baseline (final.pt): collections 5-100 (20 points)
+    seed 5: -39, -39, -39, -39, -81, 39, 62, 64, 71, 71, 87, 39, 85, 78, 52, 70, 61, 77, 97, 70
+    seed 6: -39, -39, -39, -39, 55, 33, 58, 108, 51, 13, -39, 70, 13, 21, 29, 21, 43, 28, 59, 90
+    seed 7: -39, -39, 54, 46, -46, 25, 39, 62, 3, 108, 37, 82, 45, 104, 63, 68, 87, 33, 101, 57
+    seed 8: -48, -48, -48, 51, 37, 37, 115, 106, 84, 101, 30, 46, 68, 36, 61, 76, 84, 37, 83, 122
+    seed 9: -39, -45, -45, 37, 38, 61, 35, 60, 78, 56, 43, 28, 52, 83, 64, 21, -6, -5, 36, 74
+    seed 10: -39, -39, -39, -39, -2, -39, 66, 40, 85, 48, 28, 63, 86, 103, 131, 55, 122, 6, 53, 126
+    seed 11: -39, -39, 79, 56, 37, 27, 49, 58, 47, 80, 29, 29, 37, 15, 109, 27, 109, 114, 102, 49
+    seed 12: -39, -39, -39, -45, 81, 41, 18, 74, 71, 54, 31, 64, 29, 83, 66, 25, 71, -94, 86, 93
+    seed 13: -43, -48, -48, 66, 76, 53, 53, 36, 76, 30, 45, 122, 30, 48, 145, 88, 141, 60, 138, 46
+    seed 14: -39, -45, 76, 75, 75, 46, 37, 5, 29, 66, 59, 37, 30, 22, 83, 101, 85, -33, 107, 68
+    mean:   -41, -42, -9, 17, 27, 32, 53, 61, 60, 63, 35, 58, 47, 59, 80, 55, 80, 22, 86, 80
+
+=== rerun (C-v, the migrated code), set 1 alone: training seeds 5-14 (10 seeds x 512 games)
+references on these games (one play per analysis seed; per-game means)
+  random -377.9, heuristic 577.3, exact_planner 495.4
+C-o.1 the recipe
+  return per game: +240.04; per seed +190.7, +265.5, +215.3, +224.0, +260.1, +253.8, +263.9, +267.5, +193.0, +266.9
+      Student-t 95% on the per-seed means [+217.67, +262.41] (the interval C-o cited); hierarchical bootstrap [+217.13, +261.58]; crossed bootstrap [+201.97, +278.77]
+  games won 33.3%, died 2.5%, unfinished 64.2%; per seed won 28.3, 36.1, 32.2, 35.5, 34.6, 33.6, 36.1, 34.6, 27.5, 34.0; died 3.7, 2.7, 3.9, 7.6, 1.2, 1.2, 2.5, 1.0, 1.2, 0.4
+  recipe minus the heuristic (risk 0.4), paired: -337.30; per seed -386.7, -311.9, -362.1, -353.3, -317.3, -323.6, -313.4, -309.9, -384.4, -310.5
+      Student-t 95% on the per-seed means [-359.67, -314.92] (the interval C-o cited); hierarchical bootstrap [-360.82, -315.65]; crossed bootstrap [-376.77, -298.89]
+  recipe minus the exact-belief planner, paired: -255.35; per seed -304.7, -229.9, -280.1, -271.4, -235.3, -241.6, -231.5, -227.9, -302.4, -228.5
+      Student-t 95% on the per-seed means [-277.72, -232.97] (the interval C-o cited); hierarchical bootstrap [-278.37, -233.77]; crossed bootstrap [-291.93, -219.64]
+C-o.2 the model-free baseline
+  recipe minus the baseline, paired: +181.78; per seed +114.3, +225.1, +171.6, +158.2, +231.3, +165.9, +202.8, +195.3, +130.0, +223.4
+      Student-t 95% on the per-seed means [+152.74, +210.82] (the interval C-o cited); hierarchical bootstrap [+153.99, +207.51]; crossed bootstrap [+146.08, +217.81]
+C-o.3 the exact one-step model in play (EPR)
+  EPR minus the learned planner, paired: +198.65; per seed +239.5, +176.9, +198.3, +256.2, +205.6, +182.6, +165.4, +178.5, +218.7, +164.7
+      Student-t 95% on the per-seed means [+176.25, +221.06] (the interval C-o cited); hierarchical bootstrap [+177.62, +221.72]; crossed bootstrap [+168.86, +230.92]
+  EPR deaths 0.00% (per seed 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00); the gain is positive on 10 of 10 seeds
+C-o.4 the probes of the latent (MLP probe; mean over seeds, per-seed values beside it)
+  probe.cell_random_pct: 76.54; per seed 76.15, 80.66, 75.1, 74.64, 78.82, 76.22, 80.71, 77.27, 68.17, 77.7; Student-t 95% [73.96, 79.13]
+  probe.heading_random_pct: 84.26; per seed 84.05, 87.11, 84.52, 82.64, 83.02, 82.92, 85.66, 85.48, 80.2, 86.99; Student-t 95% [82.72, 85.79]
+  probe.pit_error: 0.06138; per seed 0.06076, 0.05881, 0.06371, 0.06169, 0.06212, 0.06135, 0.05748, 0.05935, 0.06847, 0.06011; Student-t 95% [0.0592, 0.06357]
+  probe.cell_agent_pct: 86.56; per seed 89, 86.01, 82.47, 82.27, 85.79, 86.84, 89.29, 85.75, 91.61, 86.53; Student-t 95% [84.48, 88.63]
+  probe.heading_agent_pct: 90.81; per seed 92.68, 91.55, 88.39, 87.35, 89.24, 90.48, 92.73, 89.68, 95.39, 90.62; Student-t 95% [89.12, 92.5]
+  probe.pit_error_agent: 0.04673; per seed 0.04294, 0.04973, 0.05625, 0.05386, 0.04722, 0.0465, 0.04377, 0.05076, 0.03084, 0.04542; Student-t 95% [0.0417, 0.05176]
+  constant predictors of the pit hazard on random histories: median 0.07549, mean 0.08677 (runs/wumpus/rust_heldout/median_constant.json)
+
+=== stored (C-o, the Python code): training seeds 5-14 (10 seeds x 512 games)
+references on these games (one play per analysis seed; per-game means)
+  random -420.2, heuristic 579.9, exact_planner 493.9
+C-o.1 the recipe
+  return per game: +202.97; per seed +246.5, +229.8, +204.6, +132.7, +164.6, +190.5, +249.1, +230.0, +209.9, +172.1
+      Student-t 95% on the per-seed means [+175.73, +230.20] (the interval C-o cited); hierarchical bootstrap [+177.45, +227.82]; crossed bootstrap [+165.32, +240.31]
+  games won 29.2%, died 1.9%, unfinished 68.9%; per seed won 33.2, 32.6, 29.5, 22.1, 25.8, 26.2, 32.8, 33.0, 28.9, 27.7; died 0.2, 3.1, 1.8, 2.1, 2.9, 0.0, 1.0, 3.1, 1.2, 3.3
+  recipe minus the heuristic (risk 0.4), paired: -376.89; per seed -333.4, -350.1, -375.3, -447.2, -415.2, -389.4, -330.8, -349.9, -370.0, -407.8
+      Student-t 95% on the per-seed means [-404.13, -349.66] (the interval C-o cited); hierarchical bootstrap [-402.94, -351.85]; crossed bootstrap [-418.05, -335.54]
+  recipe minus the exact-belief planner, paired: -290.91; per seed -247.4, -264.1, -289.3, -361.2, -329.2, -303.4, -244.8, -263.9, -284.0, -321.8
+      Student-t 95% on the per-seed means [-318.15, -263.68] (the interval C-o cited); hierarchical bootstrap [-316.43, -265.89]; crossed bootstrap [-329.00, -252.26]
+C-o.2 the model-free baseline
+  recipe minus the baseline, paired: +143.01; per seed +216.9, +185.0, +145.4, +77.9, +50.8, +142.2, +193.3, +169.8, +120.8, +128.0
+      Student-t 95% on the per-seed means [+106.12, +179.89] (the interval C-o cited); hierarchical bootstrap [+110.55, +174.92]; crossed bootstrap [+105.70, +180.38]
+C-o.3 the exact one-step model in play (EPR)
+  EPR minus the learned planner, paired: +180.04; per seed +184.1, +203.2, +136.2, +138.3, +176.2, +236.4, +147.2, +197.3, +235.7, +145.8
+      Student-t 95% on the per-seed means [+152.79, +207.29] (the interval C-o cited); hierarchical bootstrap [+155.24, +205.69]; crossed bootstrap [+148.13, +213.58]
+  EPR deaths 0.00% (per seed 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00); the gain is positive on 10 of 10 seeds
+C-o.4 the probes of the latent (MLP probe; mean over seeds, per-seed values beside it)
+  probe.cell_random_pct: 76.12; per seed 77.19, 76.68, 79.24, 68.02, 78.61, 78.74, 83.07, 79.29, 75.31, 65.08; Student-t 95% [72.2, 80.05]
+  probe.heading_random_pct: 82.63; per seed 86.03, 85.21, 85.99, 72.45, 86.79, 86.12, 86.33, 84.61, 86.27, 66.45; Student-t 95% [77.54, 87.71]
+  probe.pit_error: 0.05818; per seed 0.05568, 0.05874, 0.05715, 0.06569, 0.05931, 0.05513, 0.05232, 0.05548, 0.056, 0.0663; Student-t 95% [0.05492, 0.06144]
+  probe.cell_agent_pct: 88.21; per seed 86.69, 83.51, 91.23, 87.62, 91.92, 89.21, 90.1, 90.53, 89.19, 82.11; Student-t 95% [85.88, 90.54]
+  probe.heading_agent_pct: 91.84; per seed 92.1, 89.24, 92.96, 90.74, 93.26, 93.68, 93.34, 93.88, 92.55, 86.65; Student-t 95% [90.18, 93.5]
+  probe.pit_error_agent: 0.03722; per seed 0.03952, 0.04722, 0.03082, 0.03329, 0.02635, 0.03714, 0.0365, 0.03834, 0.03636, 0.04667; Student-t 95% [0.03262, 0.04182]
+  constant predictors of the pit hazard on random histories: median 0.07226, mean 0.08252 (runs/wumpus/w7/median_constant.json)
+
+C-v.5 rerun minus stored, set 1 only, Welch 95% on the per-seed values (training seeds 5-14 in each; gaps, rates and probes, not the raw return)
+  ours.won_pct: rerun +33.262, stored +29.180, difference +4.082, Welch 95% [+0.838, +7.327], p = 0.017   <-- DISCREPANCY: the interval excludes zero
+  ours.died_pct: rerun +2.539, stored +1.875, difference +0.664, Welch 95% [-1.020, +2.348], p = 0.413
+  ours_minus_heuristic: rerun -337.296, stored -376.892, difference +39.597, Welch 95% [+6.774, +72.419], p = 0.021   <-- DISCREPANCY: the interval excludes zero
+  ours_minus_exact_planner: rerun -255.348, stored -290.913, difference +35.565, Welch 95% [+2.743, +68.387], p = 0.035   <-- DISCREPANCY: the interval excludes zero
+  ours_minus_baseline: rerun +181.779, stored +143.008, difference +38.771, Welch 95% [-4.998, +82.539], p = 0.079
+  exact_model_minus_ours: rerun +198.655, stored +180.040, difference +18.614, Welch 95% [-14.233, +51.462], p = 0.249
+  exact_model.died_pct: rerun +0.000, stored +0.000, difference +0.000 (constant in both designs: no interval)
+  probe.cell_random_pct: rerun +76.543, stored +76.123, difference +0.420, Welch 95% [-3.992, +4.833], p = 0.842
+  probe.heading_random_pct: rerun +84.258, stored +82.625, difference +1.632, Welch 95% [-3.560, +6.825], p = 0.502
+  probe.pit_error: rerun +0.061, stored +0.058, difference +0.003, Welch 95% [-0.000, +0.007], p = 0.084
+  probe.cell_agent_pct: rerun +86.557, stored +88.210, difference -1.653, Welch 95% [-4.556, +1.250], p = 0.247
+  probe.heading_agent_pct: rerun +90.811, stored +91.839, difference -1.029, Welch 95% [-3.233, +1.175], p = 0.340
+  probe.pit_error_agent: rerun +0.047, stored +0.037, difference +0.010, Welch 95% [+0.003, +0.016], p = 0.005   <-- DISCREPANCY: the interval excludes zero
+  references (one play each; no test): random -377.9 (stored -420.2), heuristic 577.3 (stored 579.9), exact_planner 495.4 (stored 493.9)
