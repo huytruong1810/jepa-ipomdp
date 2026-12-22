@@ -30,6 +30,7 @@
 # - slot_wait: called by the gate at every poll (the hook in gate.sh). A step starts only while MACHINE is fresh, says
 #   FREE and shows enough memory, no reading of the last ten minutes was low, and the last start time has not passed.
 #   The first step waits until the watcher has ten minutes of readings.
+#   A stage with long steps sets SLOT_STEP_MINUTES: a step that could not end inside the slot is not started.
 # - When the stage ends, for whatever reason, slot_finish hands over to slot_end.sh in a unit of its own, which stops the
 #   queue and writes STATUS state=stopped: what ipomcp's scripts look for.
 #
@@ -140,6 +141,8 @@ slot_wait() {
   slot_is_open || slot_exit "SLOT_OPEN is missing or older than 15 minutes"
   [ -e $W/PAUSE ] && slot_exit "PAUSE ($(head -c 150 $W/PAUSE | tr '\n' ' '))"
   [ $now -lt $SLOT_LAST_START ] || slot_exit "no step starts after $(date -d @$SLOT_LAST_START '+%F %H:%M')"
+  [ $((now + 60 * ${SLOT_STEP_MINUTES:-0})) -lt $SLOT_CLOSES ] \
+    || slot_exit "a step of $SLOT_STEP_MINUTES min does not end before $(date -d @$SLOT_CLOSES '+%F %H:%M')"
   machine=$(head -c 400 "$SLOT_MACHINE" 2>/dev/null)
   low=$(cat $W/.host_low 2>/dev/null); [[ "$low" =~ ^[0-9]+$ ]] || low=0
   if [ $((now - $(stat -c %Y "$SLOT_MACHINE" 2>/dev/null || echo 0))) -gt 180 ]; then SLOT_WHY="MACHINE is older than 3 min"

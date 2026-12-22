@@ -687,7 +687,7 @@
   - The last checkpoint minus `best.pt`: +0.8 [-14.1, +15.7]; it is the same collection on 8 of 10 seeds. This answers the checkpoint-convention question for Wumpus (M3); the convention is to be fixed once for both domains.
 - **Held until the discrepancies are looked into:** the recipe's return (+241.8 [+214.8, +268.7]) and its gaps to the heuristic (-330.0), the exact-belief planner (-262.7 at 1000 simulations, -103.0 at 50) and the rates. The C-o numbers (203.0 [175.7, 230.2] and its gaps) remain the paper's numbers meanwhile. The user and the internal review decide the investigation.
 
-**Addendum 2026-12-21 20:35: C-v.5's discrepancies are looked into from the stored files (PROTOCOL "C-v.5 looked into", post hoc). The draw of the games can account for the return-side ones, but only just. C-v.6, the direct test, is registered; the paper keeps C-o's numbers until it is read.**
+**Addendum 2026-12-21 20:24: C-v.5's discrepancies are looked into from the stored files (PROTOCOL "C-v.5 looked into", post hoc). The draw of the games can account for the return-side ones, but only just. C-v.6, the direct test, is registered; the paper keeps C-o's numbers until it is read.**
 - **For the paper now:** nothing changes. The rows held on 2026-12-14 stay held; those marked usable stay usable.
 - **What was found:**
   - Analysis seed 20261019 gives other games in the two implementations. With the draw of the games in the interval, the rerun's recipe is +37.1 [-15.2, +89.3] per game above the stored one; the sharpest file-only comparison gives +35.4 [-5.6, +76.3] (p = 0.09).
@@ -695,7 +695,7 @@
 - **C-v.6** (about 5.4 GPU-hours): the ten stored networks play the rerun's games. Its rule was fixed before the run (ruling of 2026-12-21). If N, the rerun's minus the stored networks' return on the same games, has a Welch interval that contains zero, the paper's primary Wumpus numbers become C-v's (the recipe 241.8 [214.8, 268.7]), C-o's 203.0 [175.7, 230.2] stays as the record of the Python code, and the text says which difference stays possible. If not, the paper keeps C-o's until the cause is found.
 - **For the methods, beside the Tiger examples:** two designs that each play one shared set of games cannot be compared by their spread over training seeds. Here the seeds-only test flags with a probability of 22 to 24% instead of 5%.
 - **A9 is ordered** (ruling of 2026-12-21), both parts: the decoded-belief agent of an untrained filter against the growl counter (CPU), and exact components in the decoder planner of the Interactive Tiger, level 2 first (GPU).
-- **Order and timing:** C-v.6, A11, A14, then A9's GPU part and A10, only in GPU slots agreed with the ipomcp project; the CPU work (C-y, A9's control) after 2027-01-11.
+- **Order and timing:** C-v.6, A11 (registered as C-ac), A14 (registered as C-ad), then A9's GPU part and A10, only in GPU slots agreed with the ipomcp project; the CPU work (C-y, A9's control) after 2027-01-11.
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 
