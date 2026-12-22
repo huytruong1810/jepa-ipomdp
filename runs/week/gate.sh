@@ -23,6 +23,8 @@
 #        uses 2.2 to 3.6 GB, so a hand-run jepa step is caught by the next rule instead).
 #     6. runs/week/GPU_BUSY names a live pid other than the calling stage (a hand-run jepa GPU step), or holds no pid
 #        and is younger than 6 h. A GPU_BUSY whose pid is dead is stale and ignored.
+#   In a stage that runs in a GPU slot agreed with another project (slot.sh, since 2026-12-21) the slot's own
+#   conditions come before these (slot_wait), and a closed slot ends the stage instead of waiting.
 #   ack_pause (queue.sh) keeps PAUSED_ACK in step at every poll. The gate logs when a wait starts and how long it
 #   lasted, and writes the current reason to runs/week/.gate at every poll (STATUS shows it as gate_waiting_on).
 # - The host's memory (host_mb, 2026-12-12). The GPU of a WSL guest is paravirtualised and needs memory on the Windows
@@ -73,7 +75,9 @@ gate() {
     need_mem=$(gate_value wsl_available_min_mb)
     need_host=$(gate_value host_available_min_mb)
     why=""
-    if [ -e $W/PAUSE ]; then why="PAUSE"
+    if declare -F slot_wait > /dev/null; then slot_wait; why=$SLOT_WHY; fi      # a slot's stage; may end the stage
+    if [ -n "$why" ]; then :
+    elif [ -e $W/PAUSE ]; then why="PAUSE"
     elif [ -z "$need_mem" ] || [ -z "$need_host" ]; then why="gate.conf lacks a threshold"
     elif [ "$mem" -lt "$need_mem" ]; then why="mem=${mem}MB"
     elif host=$(host_mb); [ -z "$host" ]; then why="host memory unreadable"
