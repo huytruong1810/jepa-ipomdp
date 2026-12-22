@@ -9,9 +9,12 @@
 #    games each, beside C-v's own files (the baseline at 6400 games and the recipe at best.pt).
 #
 # 2. Quantities, each a (10 seeds, 5 x 512 games) table with C-v's cited interval, crossed over seeds x games
-#    (wumpus_rerun_readout.py, show_crossed): the tenfold baseline's return, won rate and died rate (best network; the
-#    return also for the final one); tenfold minus C-v's baseline; C-v's recipe minus tenfold; tenfold minus the random
-#    agent, won rate. Pairs share the training seed (the same layouts in training) and the analysis game.
+#    (wumpus_rerun_readout.py, show_crossed): the tenfold baseline's return, won rate and died rate; tenfold minus C-v's
+#    baseline; C-v's recipe minus tenfold; tenfold minus the random agent, won rate. Pairs share the training seed (the
+#    same layouts in training) and the analysis game. Each is of the best network; the three returns also of the final one.
+#    Both count (amendment of 2026-12-21, before any run): the best network is the best of 200 evaluations of 128 games
+#    here and of 20 in C-v. One evaluation has a standard error of 27 per game (C-v's files), so among equal networks the
+#    best of 200 looks 75 better by luck (of 20: 51), and the pick can miss a late gain. The final network has no pick.
 #    The learning curve: the greedy evaluation (128 games) every 5 collections, 200 per seed, from train.log. "Still
 #    rising" is the mean over collections 805-1000 minus the mean over 605-800, Student-t over the seeds.
 #
@@ -74,15 +77,17 @@ def load(root: Path) -> tuple[dict[str, np.ndarray], np.ndarray, list[int]]:
                 if not np.array_equal(ten["reference_risk0.4.return"], other["reference_risk0.4.return"]):
                     raise ValueError(f"seed {k}, set {s}: the tenfold run did not play C-v's games (section 3).")
         stack = lambda files, key: np.stack([np.asarray(f[key], dtype=np.float64) for f in files])  # noqa: E731
-        ten = stack(tenfold, "recurrent_dqn.return")
+        ten, final = stack(tenfold, "recurrent_dqn.return"), stack(tenfold, "recurrent_dqn_final.return")
         for key, table in {
                 "tenfold.return": ten,
                 "tenfold.won": 100 * stack(tenfold, "recurrent_dqn.won"),
                 "tenfold.died": 100 * stack(tenfold, "recurrent_dqn.died"),
-                "tenfold_final.return": stack(tenfold, "recurrent_dqn_final.return"),
+                "tenfold_final.return": final,
                 "tenfold_minus_baseline.return": ten - stack(baseline, "recurrent_dqn.return"),
+                "tenfold_final_minus_baseline_final.return": final - stack(baseline, "recurrent_dqn_final.return"),
                 "tenfold_minus_baseline.won": 100 * (stack(tenfold, "recurrent_dqn.won") - stack(baseline, "recurrent_dqn.won")),
                 "recipe_minus_tenfold.return": stack(recipe, "learned_planner.return") - ten,
+                "recipe_minus_tenfold_final.return": stack(recipe, "learned_planner.return") - final,
                 "recipe_minus_tenfold.won": 100 * (stack(recipe, "learned_planner.won") - stack(tenfold, "recurrent_dqn.won")),
                 "tenfold_minus_random.won": 100 * (stack(tenfold, "recurrent_dqn.won") - stack(recipe, "random.won"))}.items():
             per_set.setdefault(key, []).append(table)
@@ -101,9 +106,11 @@ def main(root: Path) -> None:
                        ("tenfold_final.return", "tenfold baseline, return (final network)"),
                        ("tenfold.won", "tenfold baseline, won rate, points"),
                        ("tenfold.died", "tenfold baseline, died rate, points"),
-                       ("tenfold_minus_baseline.return", "tenfold minus C-v's baseline, return"),
+                       ("tenfold_minus_baseline.return", "tenfold minus C-v's baseline, return (best networks)"),
+                       ("tenfold_final_minus_baseline_final.return", "tenfold minus C-v's baseline, return (final networks)"),
                        ("tenfold_minus_baseline.won", "tenfold minus C-v's baseline, won rate, points"),
-                       ("recipe_minus_tenfold.return", "C-v's recipe minus the tenfold baseline, return"),
+                       ("recipe_minus_tenfold.return", "C-v's recipe minus the tenfold baseline, return (its best network)"),
+                       ("recipe_minus_tenfold_final.return", "C-v's recipe minus the tenfold baseline, return (its final network)"),
                        ("recipe_minus_tenfold.won", "C-v's recipe minus the tenfold baseline, won rate, points"),
                        ("tenfold_minus_random.won", "tenfold baseline minus random play, won rate, points")):
         values[key] = cv.show_crossed(label, tables[key], crossed)
@@ -114,12 +121,15 @@ def main(root: Path) -> None:
           "(Student-t over the seeds)")
     values["curve"] = {"blocks": blocks.tolist(), "late": late.mean, "late_lo": late.mean - late.ci95,
                        "late_hi": late.mean + late.ci95}
-    gap, gain = values["recipe_minus_tenfold.return"], values["tenfold_minus_baseline.return"]
     print("\nREADINGS (PROTOCOL.md C-ad):")
+    gaps = {name: values[f"recipe_minus_tenfold{key}.return"] for name, key in (("best", ""), ("final", "_final"))}
+    reached = [name for name, gap in gaps.items() if not gap["lo"] > 0]
     print("  the recipe against ten times the interaction: " + (
-        "it still returns more" if gap["lo"] > 0 else "it returns less" if gap["hi"] < 0 else "no difference is shown"))
-    print("  more interaction: " + ("the baseline gains" if gain["lo"] > 0 else "the baseline loses" if gain["hi"] < 0
-                                    else "no gain is shown"))
+        "it returns more than both networks of the baseline" if not reached
+        else f"the baseline reaches it (its {' and its '.join(reached)} network); an advantage in data efficiency only"))
+    for name, key in (("best", "tenfold_minus_baseline.return"), ("final", "tenfold_final_minus_baseline_final.return")):
+        print(f"  more interaction, {name} networks: " + ("the baseline gains" if values[key]["lo"] > 0 else
+                                                          "the baseline loses" if values[key]["hi"] < 0 else "no gain is shown"))
     print("  the curve at the end: " + ("still rising" if late.mean - late.ci95 > 0 else "no rise is shown"))
     (root / "readout.json").write_text(json.dumps(values, indent=2))
 
