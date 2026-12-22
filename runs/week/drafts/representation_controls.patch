@@ -1,0 +1,604 @@
+diff --git a/conf/config.yaml b/conf/config.yaml
+index 743c126..1ca46ab 100644
+--- a/conf/config.yaml
++++ b/conf/config.yaml
+@@ -124,6 +124,8 @@ model:
+   kinematic_weight: 0.0         # lambda > 0: kinematic-consistency term from declared action semantics (run.py, 25; trainer.py, 2k)
+   filter: gru                   # transformer: causal Transformer over the history tokens, decoder only (run.py, 26)
+   ego_map_weight: 0.0           # lambda > 0: readout of the dead-reckoned own cell, heading and visited cells into the filter (run.py, 27; trainer.py, 2m)
++  frozen_filter: false          # true: the filter keeps its random initial weights, only the heads train; decoder only (run.py, 28; trainer.py, 2o)
++  slow_svreg_weight: 0.0        # lambda > 0: Slow SVReg self-prediction in place of the EMA recipe, jepa only (run.py, 29; models/slow_svreg.py)
+   q_equivalent_weight: 0.0      # w > 0: Q-equivalent observation term, needs observation_reward, decoder only (run.py, 21; trainer.py, 2i)
+ 
+ mcts:
+diff --git a/src/ipomdp/experiments/runs.py b/src/ipomdp/experiments/runs.py
+index fbc8b73..8726d87 100644
+--- a/src/ipomdp/experiments/runs.py
++++ b/src/ipomdp/experiments/runs.py
+@@ -153,7 +153,8 @@ def build_run_config(cfg: DictConfig) -> RunConfig:
+         q_equivalent_weight=m.q_equivalent_weight, codec_bound=CodecBound(m.codec_bound),
+         target_prune=m.target_prune, double_partition=DoublePartition(m.double_partition),
+         observation_head=ObservationHeadKind(m.observation_head),
+-        kinematic_weight=m.kinematic_weight, filter=FilterKind(m.filter), ego_map_weight=m.ego_map_weight)
++        kinematic_weight=m.kinematic_weight, filter=FilterKind(m.filter), ego_map_weight=m.ego_map_weight,
++        frozen_filter=m.frozen_filter, slow_svreg_weight=m.slow_svreg_weight)
+ 
+ 
+ def build_training_run(cfg: DictConfig, device: torch.device) -> tuple[DomainSetup, TrainingRun]:
+diff --git a/src/ipomdp/models/__init__.py b/src/ipomdp/models/__init__.py
+index 862df32..b11d4ae 100644
+--- a/src/ipomdp/models/__init__.py
++++ b/src/ipomdp/models/__init__.py
+@@ -6,6 +6,7 @@ from .heads import (ChainObservationHead, HorizonValueHead, MultiStepObservation
+                     ObservationRewardHead, RewardHead,
+                     ValueEstimator, ValueHead, ValuePair)
+ from .layers import RMSNorm, SwiGLUResidualBlock, build_residual_stack
++from .slow_svreg import SlowSVRegJEPA
+ from .world_model import BeliefFilter, LatentPredictor, RecurrentJEPA
+ 
+ __all__ = [
+@@ -20,6 +21,7 @@ __all__ = [
+     "RMSNorm",
+     "RecurrentJEPA",
+     "RewardHead",
++    "SlowSVRegJEPA",
+     "SwiGLUResidualBlock",
+     "TwoHotSymlog",
+     "ValueEstimator",
+diff --git b/src/ipomdp/models/slow_svreg.py b/src/ipomdp/models/slow_svreg.py
+new file mode 100644
+index 0000000..6498c15
+--- /dev/null
++++ b/src/ipomdp/models/slow_svreg.py
+@@ -0,0 +1,142 @@
++# ABSOLUTE PATH: src/ipomdp/models/slow_svreg.py
++# ==============================================================================
++# SELF-PREDICTION WITHOUT A STOP-GRADIENT: THE SLOW SVREG RECIPE ON THE BELIEF FILTER
++# ==============================================================================
++#
++# DESIGN DECISIONS & THEORETICAL FOUNDATIONS:
++# 1. The Recipe (Ren, Wang, Hoang, Kuang and LeCun, "The Content-Geometry Tradeoff in World Models", arXiv 2611.35007):
++#    - RecurrentJEPA (world_model.py, section 4) predicts the latent of an EMA copy of the filter behind a
++#      stop-gradient. Here the filter predicts its OWN next latent and the gradient also passes through the target, so
++#      the filter is trained to be predictable from its past. With s the unit of the latent (section 3):
++#        prediction   mean over steps and dimensions of ((z^_{t+1} - z_{t+1}) / s)^2,  z^_{t+1} = z_t + c * f(z_t, a_t)
++#        floor        lambda * E_u [max(0, 1 - std(z . u) / s)^2],  u uniform on the unit sphere, std over the batch
++#        slowness     (1 / lambda) * E |b_{t+1} - b_t|^2 / (2 tr Var(b)),  b the last eighth of the latent's dimensions
++#    - The floor (sliced variance regularization) replaces the stop-gradient as the guard against collapse. The
++#      slowness term and the gated residual predictor, which starts as a near copy of z_t (c = 0.1), keep factors that
++#      change slowly and are hard to predict; the paper finds that the floor alone can lose them.
++#    - lambda (model.slow_svreg_weight) is the recipe's tuned weight. The eighth, the weight 1 / lambda and c = 0.1 are
++#      the paper's fixed values.
++#
++# 2. What It Asks of a Belief Filter:
++#    - z_{t+1} depends on o_{t+1}, which the predictor does not see. Without a stop-gradient the loss therefore contains
++#      the variance of z_{t+1} given (z_t, a_t), that is, whatever the next observation changes in the latent, and the
++#      filter can lower it by ignoring the observation. The floor, the slow channels and the reward term work against
++#      that. Behind a stop-gradient the same variance is a constant for the online filter.
++#    - The floor protects the average spread, not every direction. In 32 dimensions the variance along a random direction
++#      lies near the mean variance of the dimensions: a latent with half its dimensions dead and the others at 0.25
++#      shows 0.70 of the unit along the average direction and pays 0.10 lambda, where a collapsed one pays lambda. What
++#      a single direction holds, for instance about the other agent, is not protected by it.
++#
++# 3. What Had to Be Adapted or Chosen:
++#    - The unit s = LATENT_UNIT. The paper's encoders end in an unbounded readout and its floor asks for a standard
++#      deviation of 1. A GRU state is a convex combination of tanh outputs and lies in (-1, 1), so an average variance
++#      of 1 needs a saturated state; a coordinate uniform on (-1, 1) has a standard deviation of 0.577. Dividing the
++#      latent by s = 0.5 leaves the paper's three terms and their balance as they are. The slowness ratio has no unit.
++#    - The predictor reads z_t and a_t (the paper's reads the latents of three frames): z_t summarises the history.
++#    - The paper does not state the number of directions, nor whether its code sums or averages the squared error over
++#      the dimensions. Here: DIRECTIONS fresh directions per update, and the average, as in RecurrentJEPA's loss.
++#    - Everything else is the agent's: the reward term reaches the filter, the value and observation heads read detached
++#      latents, and the planner steps the same filter (training/trainer.py, section 2n).
++#
++# 4. Numerics:
++#    - The terms are computed in float32 with autocast off: a bf16 matrix product would round the covariance.
++#    - The variance of the projections z . u is u' Cov(z) u, computed from the D x D covariance without the N x K
++#      projections.
++#    - EPSILON keeps the square root's gradient finite, and the slowness ratio defined, at a collapsed latent.
++#    - The directions come from the global generator of the latents' device. TrainingRun checkpoints its state
++#      (training/run.py, state_dict), so a resumed run draws the same ones.
++# ==============================================================================
++
++import torch
++import torch.nn as nn
++import torch.nn.functional as F
++from torch import Tensor
++
++from .world_model import BeliefFilter, LatentPredictor
++
++LATENT_UNIT = 0.5       # s, the standard deviation the floor asks for along a random direction (section 3)
++SLOW_SHARE = 8          # the slow channels are the last 1 / SLOW_SHARE of the latent (section 1)
++GATE_INIT = 0.1         # c at the start (section 1)
++DIRECTIONS = 256        # random directions per update (section 3)
++EPSILON = 1e-6          # section 4
++
++
++class GatedResidualPredictor(nn.Module):
++    """z^_{t+1} = z_t + c * f(z_t, a_t), c a learned gate per dimension (section 1)."""
++
++    def __init__(self, change: LatentPredictor, latent_dim: int):
++        super().__init__()
++        self.change = change
++        self.gate = nn.Parameter(torch.full((latent_dim,), GATE_INIT))
++
++    def forward(self, latent: Tensor, action: Tensor) -> Tensor:
++        """(N, D), one-hot (N, |A|) -> predicted z_{t+1}, (N, D)."""
++        return latent + self.gate * self.change(latent, action)
++
++
++def variance_floor(latents: Tensor, directions: Tensor) -> Tensor:
++    """
++    E_u [max(0, 1 - std(z . u))^2] (sections 1 and 4).
++
++    Args:
++        latents: Latents in units of s, (N, D), float32; the standard deviation is over the N rows.
++        directions: Unit vectors u, (K, D).
++    """
++    centred = latents - latents.mean(dim=0)
++    covariance = centred.T @ centred / latents.shape[0]
++    variance = ((directions @ covariance) * directions).sum(-1)
++    return F.relu(1.0 - (variance + EPSILON).sqrt()).square().mean()
++
++
++def slowness(channels: Tensor) -> Tensor:
++    """
++    E |b_{t+1} - b_t|^2 / (2 tr Var(b)) (section 1): 0 for channels constant within every episode, 1 for white noise.
++
++    Args:
++        channels: The slow channels b_0..b_T of every episode, (B, T + 1, K), float32.
++    """
++    change = (channels[:, 1:] - channels[:, :-1]).square().sum(-1).mean()
++    variance = channels.flatten(0, 1).var(dim=0, unbiased=False).sum()
++    return change / (2.0 * variance + EPSILON)
++
++
++class SlowSVRegJEPA(nn.Module):
++    """The belief filter with the gated residual predictor and the recipe's three terms (module header)."""
++
++    def __init__(self, belief_filter: BeliefFilter, change: LatentPredictor, weight: float):
++        """
++        Args:
++            belief_filter: The trained filter; there is no target copy.
++            change: f, the network that predicts the change of the latent.
++            weight: lambda (section 1).
++        """
++        super().__init__()
++        if weight <= 0.0:
++            raise ValueError(f"the Slow SVReg weight must be positive, got {weight}.")
++        if belief_filter.latent_dim % SLOW_SHARE:
++            raise ValueError(f"the slow channels are 1/{SLOW_SHARE} of the latent; {belief_filter.latent_dim} dimensions "
++                             "do not divide.")
++        self.belief_filter = belief_filter
++        self.predictor = GatedResidualPredictor(change, belief_filter.latent_dim)
++        self.weight = weight
++        self.slow_channels = belief_filter.latent_dim // SLOW_SHARE
++
++    def losses(self, latents: Tensor, actions: Tensor) -> dict[str, Tensor]:
++        """
++        The three weighted terms on a batch of whole episodes.
++
++        Args:
++            latents: The filter's latents z_0..z_T with their graph (nothing is detached), (B, T + 1, D).
++            actions: One-hot a_0..a_{T-1}, (B, T, |A|).
++
++        Returns:
++            prediction, variance_floor (times lambda) and slowness (over lambda), float32 scalars.
++        """
++        predicted = self.predictor(latents[:, :-1].flatten(0, 1), actions.flatten(0, 1))
++        with torch.autocast(latents.device.type, enabled=False):                                   # section 4
++            z = latents.float()
++            prediction = F.mse_loss(predicted.float() / LATENT_UNIT, z[:, 1:].flatten(0, 1) / LATENT_UNIT)
++            directions = F.normalize(torch.randn(DIRECTIONS, z.shape[-1], device=z.device), dim=-1)
++            floor = variance_floor(z.flatten(0, 1) / LATENT_UNIT, directions)
++            slow = slowness(z[..., -self.slow_channels:])
++        return {"prediction": prediction, "variance_floor": self.weight * floor, "slowness": slow / self.weight}
+diff --git a/src/ipomdp/models/world_model.py b/src/ipomdp/models/world_model.py
+index 4d8e493..be890cf 100644
+--- a/src/ipomdp/models/world_model.py
++++ b/src/ipomdp/models/world_model.py
+@@ -42,7 +42,8 @@
+ #      al. (ICLR 2024): latent self-prediction has uninformative fixed points unless grounded.
+ #    - No VICReg term: applied to the encoder it made the latent WORSE (KL 0.076 without reward,
+ #      0.0026 vs 0.0015 with reward), and applied to predictor outputs (slots pooled into one
+-#      batch) it could not prevent encoder collapse at all.
++#      batch) it could not prevent encoder collapse at all. A later recipe that puts a floor on the latent's spread
++#      and drops the stop-gradient is an option, off by default (slow_svreg.py; training/run.py, section 29).
+ #
+ # 4. EMA Target Filter:
+ #    - A frozen copy of the filter, updated as target <- m * target + (1 - m) * online after
+diff --git a/src/ipomdp/training/run.py b/src/ipomdp/training/run.py
+index 567bd78..a1a178b 100644
+--- a/src/ipomdp/training/run.py
++++ b/src/ipomdp/training/run.py
+@@ -400,6 +400,23 @@
+ #      per-slot target cache (training/privileged.py, PrivilegedBeliefLoss); only the targets differ, and they are
+ #      not privileged. Tiger declares none and raises.
+ #    - 0 (the default, canonical Tiger) builds nothing and draws nothing.
++#
++# 28. Frozen Filter, the Control for What Learning the Representation Adds (2026-12-21; trainer.py 2o; PROTOCOL.md C-ae):
++#    - cfg.frozen_filter = True keeps the belief filter at its random initial weights: z_0, the input network and the
++#      GRU take no gradient. The heads, the planner, the data collection and every other setting are the agent's. The
++#      acting copy is not Polyak-averaged either: averaging equal weights drifts by rounding, and the control must act
++#      with the initial network bit for bit.
++#    - Defined for the plain decoder agent on the GRU filter only. Every term whose purpose is to shape the filter, and
++#      the whole-buffer retrain, which would draw a new filter, raise. The initial filter depends on the run's seed
++#      and not on the representation (torch is seeded just before the filter is built), so a frozen run starts from the
++#      same filter as the trained runs of its seed.
++#    - False (the default, canonical Tiger) changes nothing.
++#
++# 29. Self-Prediction Without a Stop-Gradient (2026-12-21; models/slow_svreg.py, trainer.py 2n; PROTOCOL.md C-af):
++#    - cfg.slow_svreg_weight = lambda > 0 replaces the EMA recipe of the JEPA representation by Slow SVReg: no target
++#      filter, a gated residual predictor, a floor on the latent's spread and slow channels. ema_momentum is then
++#      unused. The decoder representation raises.
++#    - 0 (the default, canonical Tiger) builds the EMA recipe, bit for bit.
+ # ==============================================================================
+ 
+ from collections.abc import Callable
+@@ -411,7 +428,7 @@ import numpy as np
+ import torch
+ 
+ from ..agents import PlanningAgent, UniformRandomAgent
+-from ..models import (BeliefFilter, ChainObservationHead, ObservationFactors, HorizonValueHead, LatentPredictor, MultiStepObservationPredictor, ObservationHead, ObservationRewardHead, RecurrentJEPA, RewardHead, TwoHotSymlog, ValueEstimator, ValueHead, ValuePair,
++from ..models import (BeliefFilter, ChainObservationHead, ObservationFactors, HorizonValueHead, LatentPredictor, MultiStepObservationPredictor, ObservationHead, ObservationRewardHead, RecurrentJEPA, RewardHead, SlowSVRegJEPA, TwoHotSymlog, ValueEstimator, ValueHead, ValuePair,
+                       ema_update, frozen_copy)
+ from ..models.history_filter import CausalTransformerFilter
+ from ..planning import AbsorbingValueModel, BeliefTreeSearch, LearnedSearchModel, RiskMarginModel, RiskSpec, TokenSearchModel
+@@ -555,6 +572,8 @@ class RunConfig:
+     kinematic_weight: float           # kinematic-consistency term (section 25); 0 = off
+     filter: FilterKind                # gru (default) | transformer history filter (section 26)
+     ego_map_weight: float             # dead-reckoned ego-map readout into the filter (section 27); 0 = off
++    frozen_filter: bool               # the filter keeps its random initial weights, only the heads train (section 28)
++    slow_svreg_weight: float          # lambda of Slow SVReg self-prediction (section 29); 0 = the EMA recipe
+ 
+ 
+ class TrainingRun:
+@@ -572,6 +591,20 @@ class TrainingRun:
+         return CausalTransformerFilter(num_a, num_o, cfg.latent_dim, TRANSFORMER_LAYERS, TRANSFORMER_HEADS,
+                                        cfg.episode_length + 1 + TRANSFORMER_SEARCH_DEPTH)
+ 
++    @staticmethod
++    def _check_representation_controls(cfg: RunConfig) -> None:
++        """What sections 28 and 29 are defined for; anything else raises."""
++        if cfg.frozen_filter and (
++                cfg.representation is not Representation.DECODER or cfg.filter is not FilterKind.GRU
++                or cfg.observation_horizon > 0 or cfg.self_predictive_weight > 0.0 or cfg.privileged_belief_loss
++                or cfg.ego_map_weight > 0.0 or cfg.value_equivalent_weight > 0.0 or cfg.q_equivalent_weight > 0.0
++                or cfg.decision_aware_weight > 0.0 or cfg.kinematic_weight > 0.0 or cfg.retrain_every > 0):
++            raise ValueError("frozen_filter is defined for the plain decoder agent on the GRU filter, without a "
++                             "representation term and without the whole-buffer retrain (section 28).")
++        if cfg.slow_svreg_weight < 0.0 or (cfg.slow_svreg_weight > 0.0
++                                           and cfg.representation is not Representation.JEPA):
++            raise ValueError("slow_svreg_weight must be >= 0 and, when on, needs the JEPA representation (section 29).")
++
+     @staticmethod
+     def _kinematics(setup: DomainSetup, cfg: RunConfig) -> KinematicRules | None:
+         """The domain's rules when the kinematic term is on (section 25); a domain without them raises."""
+@@ -631,16 +664,20 @@ class TrainingRun:
+             raise ValueError("ego_map_weight must be >= 0 and, when on, needs a domain with ego-map targets (section 27).")
+         if (cfg.risk_margin != 1.0 or cfg.trial_prob > 0.0) and setup.risk is None:
+             raise ValueError("risk_margin and trial_prob need a domain with a fatal outcome (DomainSetup.risk; sections 16, 17).")
++        self._check_representation_controls(cfg)                                                  # sections 28, 29
+         domain = self.domain = setup.domain
+         seed = lambda stream: stream_seed(cfg.seed, stream)  # noqa: E731
+         torch.manual_seed(seed(RunStream.NETWORK_INIT))
+         num_a, num_o = domain.num_actions, domain.num_observations
+ 
+         self.belief_filter = self._filter(cfg, num_a, num_o).to(device)                                       # section 26
+-        self.jepa = (RecurrentJEPA(self.belief_filter,
+-                                   LatentPredictor(cfg.latent_dim, num_a, cfg.hidden_dim, cfg.num_blocks),
+-                                   cfg.ema_momentum).to(device)
+-                     if cfg.representation is Representation.JEPA or cfg.self_predictive_weight > 0.0 else None)
++        if cfg.frozen_filter:                                                                              # section 28
++            self.belief_filter.requires_grad_(False)
++        self.jepa = None
++        if cfg.representation is Representation.JEPA or cfg.self_predictive_weight > 0.0:
++            predictor = LatentPredictor(cfg.latent_dim, num_a, cfg.hidden_dim, cfg.num_blocks)
++            self.jepa = (RecurrentJEPA(self.belief_filter, predictor, cfg.ema_momentum) if cfg.slow_svreg_weight == 0.0
++                         else SlowSVRegJEPA(self.belief_filter, predictor, cfg.slow_svreg_weight)).to(device)  # section 29
+         horizon = cfg.episode_length if cfg.time_aware_value else None
+         self.value_head = (HorizonValueHead(cfg.latent_dim, cfg.hidden_dim, cfg.num_blocks, cfg.num_bins, horizon)
+                            if cfg.time_aware_value
+@@ -734,8 +771,9 @@ class TrainingRun:
+     def _update_acting(self) -> None:
+         """Polyak step of the acting copies towards the online weights (section 4)."""
+         momentum = self.cfg.acting_ema_momentum
+-        for acting, online in ((self.acting_filter, self.belief_filter),
+-                               (self.acting_reward_head, self.reward_head),
++        if not self.cfg.frozen_filter:                                                  # section 28
++            ema_update(self.acting_filter, self.belief_filter, momentum)
++        for acting, online in ((self.acting_reward_head, self.reward_head),
+                                (self.acting_observation_head, self.observation_head),
+                                (self.acting_value_head, self.value_head)):
+             ema_update(acting, online, momentum)
+diff --git a/src/ipomdp/training/trainer.py b/src/ipomdp/training/trainer.py
+index f819d7a..39ce0bd 100644
+--- a/src/ipomdp/training/trainer.py
++++ b/src/ipomdp/training/trainer.py
+@@ -314,6 +314,19 @@
+ #      privileged.
+ #    - 0 (the default and canonical Tiger) builds and computes nothing. loss_mask with the term raises.
+ #
++# 2n. Optional Self-Prediction Without a Stop-Gradient (jepa a SlowSVRegJEPA; model.slow_svreg_weight, 2026-12-21):
++#    - In the JEPA representation the Slow SVReg terms (models/slow_svreg.py: prediction, variance floor, slowness)
++#      replace the prediction of the EMA target. They read the same unrolled latents, nothing is detached, and there
++#      is no target filter to update. The reward term reaches the filter and the value and observation heads read
++#      detached latents, as with the EMA recipe (section 2).
++#    - loss_mask with the recipe raises.
++#    - A RecurrentJEPA (the default and canonical Tiger) computes what it always did.
++#
++# 2o. A Frozen Belief Filter (its parameters do not require gradients; model.frozen_filter, 2026-12-21):
++#    - The control for what learning the filter adds: the heads and the value targets train on the latents of a
++#      random recurrent network that never changes. The filter's parameters enter neither the optimiser nor the
++#      clip norm. A filter is frozen or trained as a whole, and self-prediction with a frozen filter raises.
++#
+ # 3h. Optional Planner-Consistent Pruning of the Targets (target_prune = delta > 0; model.target_prune, 2026-11-10):
+ #    - The targets back up through PrunedModel(target model, delta) (planning/search_model.py, section 9): the same
+ #      branches the tree search keeps, renormalised the same way, so the value is fitted to the backup the planner
+@@ -358,6 +371,7 @@ from ..models.distributions import TwoHotSymlog
+ from ..models.ema import ema_update, frozen_copy
+ from ..models.heads import (HorizonValueHead, MultiStepObservationPredictor, ObservationHead, ObservationRewardHead, RewardHead,
+                             ValueEstimator, ValueHead, ValuePair)
++from ..models.slow_svreg import SlowSVRegJEPA
+ from ..models.world_model import BeliefFilter, RecurrentJEPA
+ from ..models.history_filter import CausalTransformerFilter
+ from ..planning.search_model import AbsorbingValueModel, LearnedSearchModel, PrunedModel, TokenSearchModel
+@@ -400,7 +414,7 @@ class DoublePartition(StrEnum):
+ class Representation(StrEnum):
+     """What shapes the belief filter besides reward grounding (sections 2 and 2b)."""
+ 
+-    JEPA = "jepa"          # latent self-prediction against an EMA target; observation head detached
++    JEPA = "jepa"          # latent self-prediction (EMA target, or section 2n); observation head detached
+     DECODER = "decoder"    # next-observation likelihood of the observation head; no JEPA parts
+ 
+ 
+@@ -421,7 +435,7 @@ class WorldModelTrainer:
+     def __init__(
+         self,
+         belief_filter: BeliefFilter,
+-        jepa: RecurrentJEPA | None,
++        jepa: RecurrentJEPA | SlowSVRegJEPA | None,
+         value_head: ValueHead | ValuePair | HorizonValueHead,
+         reward_head: RewardHead | ObservationRewardHead,
+         observation_head: ObservationHead,
+@@ -453,9 +467,10 @@ class WorldModelTrainer:
+     ):
+         """
+         Args:
+-            belief_filter: The online filter z_{t+1} = f(z_t, a_t, o_{t+1}).
+-            jepa: The JEPA parts built around belief_filter (Representation.JEPA), or None for
+-                the decoder baseline (Representation.DECODER, section 2b).
++            belief_filter: The online filter z_{t+1} = f(z_t, a_t, o_{t+1}); frozen when no parameter of it requires a
++                gradient (section 2o).
++            jepa: The JEPA parts built around belief_filter (Representation.JEPA; the EMA recipe or section 2n's), or
++                None for the decoder baseline (Representation.DECODER, section 2b).
+             multistep_predictor: The optional multi-step observation term (section 2c), or None.
+             horizon: Steps per window H for the finite-horizon value (section 3b), or None.
+             nstep, nstep_mix: n and the mixing weight of the n-step greedy-return target (section 3c); n = 0 is off.
+@@ -479,6 +494,11 @@ class WorldModelTrainer:
+             raise ValueError(f"need nstep >= 0 and nstep_mix in (0, 1] when nstep > 0; got {nstep}, {nstep_mix}.")
+         if jepa is not None and jepa.belief_filter is not belief_filter:
+             raise ValueError("jepa must wrap the trained belief_filter")
++        trained = [p.requires_grad for p in belief_filter.parameters()]                           # section 2o
++        if any(trained) != all(trained):
++            raise ValueError("a belief filter is frozen or trained as a whole (section 2o).")
++        if jepa is not None and not all(trained):
++            raise ValueError("self-prediction needs a trained belief filter (section 2o).")
+         if self_predictive_weight < 0.0:
+             raise ValueError(f"need self_predictive_weight >= 0, got {self_predictive_weight}.")
+         if self_predictive_weight > 0.0 and jepa is None:
+@@ -545,7 +565,7 @@ class WorldModelTrainer:
+         self.config = config
+         self.device = device
+         self.parameters = [
+-            *belief_filter.parameters(),
++            *(belief_filter.parameters() if all(trained) else ()),                               # section 2o
+             *(jepa.predictor.parameters() if jepa is not None else ()),
+             *value_head.parameters(),
+             *reward_head.parameters(),
+@@ -674,7 +694,8 @@ class WorldModelTrainer:
+                 raise ValueError(f"loss_mask must be a non-empty bool tensor of shape {(batch, steps)}.")
+             if (self.horizon is not None or self.nstep > 0 or self.planning_observation_head is not None
+                     or self.privileged is not None or self.ego_map is not None or self.decision_aware_weight > 0.0
+-                    or self.value_equivalent_weight > 0.0 or self.q_equivalent_weight > 0.0):
++                    or self.value_equivalent_weight > 0.0 or self.q_equivalent_weight > 0.0
++                    or isinstance(self.jepa, SlowSVRegJEPA)):
+                 raise ValueError("loss_mask is defined for the reward, observation, multi-step, JEPA and value terms only "
+                                  "(section 2j).")
+             flat_mask = mask.reshape(-1).float()
+@@ -689,7 +710,9 @@ class WorldModelTrainer:
+             current = flat(latents[:, :-1])
+             action_flat = flat(actions)
+ 
+-            if self.jepa is not None:
++            if isinstance(self.jepa, SlowSVRegJEPA):                                         # section 2n
++                losses |= self.jepa.losses(latents, actions)
++            elif self.jepa is not None:
+                 with torch.no_grad():
+                     targets = self.jepa.target_filter.unroll(actions, observations, initial)  # (B, T+1, D)
+                 predicted = self.jepa.predictor(current, action_flat)
+@@ -806,7 +829,7 @@ class WorldModelTrainer:
+         if self.planning_parameters:
+             torch.nn.utils.clip_grad_norm_(self.planning_parameters, self.config.grad_clip_norm)
+         self.optimizer.step()
+-        if self.jepa is not None:
++        if isinstance(self.jepa, RecurrentJEPA):
+             self.jepa.update_target()
+         ema_update(self.target_value_head, self.value_head, self.config.value_target_momentum)
+ 
+diff --git a/tests/test_training_run.py b/tests/test_training_run.py
+index 9a185c2..73480f6 100644
+--- a/tests/test_training_run.py
++++ b/tests/test_training_run.py
+@@ -8,8 +8,9 @@ import torch
+ import torch.nn.functional as F
+ 
+ from ipomdp.experiments import tiger_setup
+-from ipomdp.models import ValueEstimator, ValueHead, ValuePair, ema_update
+-from ipomdp.training import (CheckpointSelection, CodecBound, DoublePartition, FilterKind, ObservationHeadKind, Representation, RunConfig, RunStream, TrainerConfig, TrainingRun,
++from ipomdp.models import RecurrentJEPA, SlowSVRegJEPA, ValueEstimator, ValueHead, ValuePair, ema_update
++from ipomdp.models.slow_svreg import GATE_INIT, LATENT_UNIT, slowness, variance_floor
++from ipomdp.training import (CheckpointSelection, CodecBound, DoublePartition, FilterKind, ObservationHeadKind, Representation, RunConfig, RunStream, TrainerConfig, TrainingRun, WorldModelTrainer,
+                              check_checkpoint_selection, load_checkpoint, save_checkpoint, selects_best, stream_seed)
+ 
+ CPU = torch.device("cpu")
+@@ -31,7 +32,7 @@ def _config(**overrides) -> RunConfig:
+             decision_aware_weight=0.0, observation_reward=False, q_equivalent_weight=0.0,
+             codec_bound=CodecBound.DISCOUNTED, target_prune=False,
+             double_partition=DoublePartition.BATCH, observation_head=ObservationHeadKind.JOINT,
+-            kinematic_weight=0.0, filter=FilterKind.GRU, ego_map_weight=0.0)
++            kinematic_weight=0.0, filter=FilterKind.GRU, ego_map_weight=0.0, frozen_filter=False, slow_svreg_weight=0.0)
+     values.update(overrides)
+     return RunConfig(**values)
+ 
+@@ -396,6 +397,124 @@ class TestSelfPredictiveTerm:
+         assert run.jepa is None and "belief_filter" in run.networks
+ 
+ 
++def _continues_bit_for_bit(tmp_path: Path, **options) -> None:
++    """A run resumed after one collection ends in the uninterrupted run's metrics and parameters."""
++    setup = tiger_setup(CPU)
++    reference = TrainingRun(setup, _config(**options), CPU)
++    expected = [reference.collect_and_train() for _ in range(3)] + [reference.evaluate()]
++    first = TrainingRun(setup, _config(**options), CPU)
++    first.collect_and_train()
++    save_checkpoint(tmp_path / "latest.pt", first.state_dict())
++    resumed = TrainingRun(setup, _config(seed=123, **options), CPU)
++    resumed.load_state_dict(load_checkpoint(tmp_path / "latest.pt"))
++    assert [resumed.collect_and_train() for _ in range(2)] + [resumed.evaluate()] == expected[1:]
++    assert all(torch.equal(a, b) for a, b in zip(_parameters(resumed), _parameters(reference)))
++
++
++class TestFrozenFilter:
++    """training/run.py, section 28; trainer.py, section 2o: the control whose belief filter never trains."""
++
++    OPTIONS = dict(representation=Representation.DECODER, frozen_filter=True)
++
++    def test_filter_and_acting_copy_stay_at_the_initial_network_while_the_heads_train(self):
++        run = TrainingRun(tiger_setup(CPU), _config(**self.OPTIONS), CPU)
++        # The initial filter is the one every trained run of this seed starts from, whatever its representation.
++        initial = [TrainingRun(tiger_setup(CPU), _config(representation=r), CPU).belief_filter for r in Representation]
++        heads = [p.detach().clone() for p in run.reward_head.parameters()]
++        for _ in range(3):
++            run.collect_and_train()
++        for net in (run.belief_filter, run.acting_filter):
++            for reference in initial:
++                assert all(torch.equal(p, q) for p, q in zip(net.parameters(), reference.parameters(), strict=True))
++        assert any(not torch.equal(p, q) for p, q in zip(run.reward_head.parameters(), heads, strict=True))
++
++    def test_filter_is_in_neither_the_optimiser_nor_the_clip(self):
++        run = TrainingRun(tiger_setup(CPU), _config(**self.OPTIONS), CPU)
++        trained = {id(p) for group in run.trainer.optimizer.param_groups for p in group["params"]}
++        clipped = {id(p) for p in run.trainer.parameters}
++        assert not any(id(p) in trained or id(p) in clipped for p in run.belief_filter.parameters())
++        assert all(id(p) in trained for p in run.observation_head.parameters())
++
++    @pytest.mark.parametrize("extra", [dict(representation=Representation.JEPA), dict(observation_horizon=2),
++                                       dict(self_predictive_weight=1.0), dict(decision_aware_weight=0.5),
++                                       dict(retrain_every=2, retrain_updates=3), dict(filter=FilterKind.TRANSFORMER)])
++    def test_raises_outside_the_plain_decoder_agent(self, extra):
++        with pytest.raises(ValueError, match="section 28"):
++            TrainingRun(tiger_setup(CPU), _config(**(self.OPTIONS | extra)), CPU)
++
++    def test_half_frozen_filter_raises(self):
++        run = TrainingRun(tiger_setup(CPU), _config(representation=Representation.DECODER), CPU)
++        run.belief_filter.initial_latent.requires_grad_(False)
++        with pytest.raises(ValueError, match="section 2o"):
++            WorldModelTrainer(run.belief_filter, None, run.value_head, run.reward_head, run.observation_head, run.codec,
++                              run.domain.num_actions, run.domain.num_observations, run.domain.discount, run.cfg.trainer, CPU)
++
++    def test_resume_continues_bit_for_bit(self, tmp_path: Path):
++        _continues_bit_for_bit(tmp_path, **self.OPTIONS)
++
++
++class TestSlowSVReg:
++    """models/slow_svreg.py; trainer.py, section 2n; training/run.py, section 29."""
++
++    def test_floor_equals_the_projections_standard_deviations(self):
++        generator = torch.Generator().manual_seed(0)
++        scales = torch.tensor([0.01, 0.3, 0.7, 2.0])
++        latents = torch.randn(500, 4, generator=generator) * scales + 5.0
++        directions = F.normalize(torch.randn(64, 4, generator=generator), dim=-1)
++        spread = (latents @ directions.T).std(dim=0, unbiased=False)
++        expected = (1.0 - spread).clamp_min(0.0).square().mean()
++        assert float(variance_floor(latents, directions)) == pytest.approx(float(expected), abs=1e-3)
++        assert float(variance_floor(latents * 1000.0, directions)) == 0.0                   # every direction above the floor
++        assert float(variance_floor(torch.full((50, 4), 0.3), directions)) == pytest.approx(1.0, abs=3e-3)    # collapse
++
++    def test_slowness_is_zero_for_constant_channels_and_one_for_white_noise(self):
++        generator = torch.Generator().manual_seed(0)
++        constant = torch.randn(64, 1, 3, generator=generator).expand(-1, 101, -1)
++        noise = torch.randn(64, 101, 3, generator=generator)
++        assert float(slowness(constant)) == 0.0
++        assert float(slowness(noise)) == pytest.approx(1.0, abs=0.05)
++        assert float(slowness(7.0 * noise)) == pytest.approx(float(slowness(noise)), rel=1e-4)      # no unit
++
++    def test_terms_and_the_gradient_through_the_target(self):
++        run = TrainingRun(tiger_setup(CPU), _config(slow_svreg_weight=10.0), CPU)
++        jepa = run.jepa
++        assert isinstance(jepa, SlowSVRegJEPA) and jepa.slow_channels == 1
++        assert not any(name.startswith("target_filter") for name in run.networks["world_model"].state_dict())
++        generator = torch.Generator().manual_seed(0)
++        latents = (0.4 * torch.randn(4, 9, 8, generator=generator)).requires_grad_(True)
++        actions = F.one_hot(torch.randint(0, 3, (4, 8), generator=generator), 3).float()
++        losses = jepa.losses(latents, actions)
++        change = jepa.predictor.change(latents[:, :-1].flatten(0, 1), actions.flatten(0, 1))
++        predicted = latents[:, :-1].flatten(0, 1) + GATE_INIT * change
++        expected = ((predicted - latents[:, 1:].flatten(0, 1)) / LATENT_UNIT).square().mean()
++        assert float(losses["prediction"].detach()) == pytest.approx(float(expected.detach()), rel=1e-5)
++        assert float(losses["slowness"].detach()) == pytest.approx(float(slowness(latents[..., -1:].detach())) / 10.0, rel=1e-5)
++        # z_T is a target only: a stop-gradient would leave it without a gradient from the prediction term.
++        gradient, = torch.autograd.grad(losses["prediction"], latents)
++        assert bool((gradient[:, -1] != 0.0).any())
++
++    def test_filter_gate_and_predictor_train_and_the_observation_head_stays_detached(self):
++        run = TrainingRun(tiger_setup(CPU), _config(slow_svreg_weight=10.0), CPU)
++        trained = {id(p) for group in run.trainer.optimizer.param_groups for p in group["params"]}
++        assert all(id(p) in trained for p in (*run.belief_filter.parameters(), *run.jepa.predictor.parameters()))
++        assert run.trainer.representation is Representation.JEPA
++        before = [p.detach().clone() for p in (*run.belief_filter.parameters(), run.jepa.predictor.gate)]
++        for _ in range(2):
++            metrics = run.collect_and_train()
++        assert {"loss_prediction", "loss_variance_floor", "loss_slowness"} <= metrics.keys()
++        after = (*run.belief_filter.parameters(), run.jepa.predictor.gate)
++        assert all(not torch.equal(p, q) for p, q in zip(after, before, strict=True))
++
++    def test_decoder_or_a_negative_weight_raises_and_off_builds_the_ema_recipe(self):
++        for options in (dict(slow_svreg_weight=-1.0), dict(slow_svreg_weight=1.0, representation=Representation.DECODER)):
++            with pytest.raises(ValueError, match="section 29"):
++                TrainingRun(tiger_setup(CPU), _config(**options), CPU)
++        assert isinstance(TrainingRun(tiger_setup(CPU), _config(), CPU).jepa, RecurrentJEPA)
++
++    def test_resume_continues_bit_for_bit(self, tmp_path: Path):
++        _continues_bit_for_bit(tmp_path, slow_svreg_weight=10.0)
++
++
+ class TestCheckpointFiles:
+ 
+     def test_roundtrip_and_atomic_write(self, tmp_path: Path):
+diff --git a/tests/test_wumpus.py b/tests/test_wumpus.py
+index e2ff893..e533511 100644
+--- a/tests/test_wumpus.py
++++ b/tests/test_wumpus.py
+@@ -296,7 +296,7 @@ class TestLearningStack:
+             decision_aware_weight=0.0, observation_reward=False, q_equivalent_weight=0.0,
+             codec_bound=CodecBound.DISCOUNTED, target_prune=False,
+             double_partition=DoublePartition.BATCH, observation_head=ObservationHeadKind.JOINT,
+-            kinematic_weight=0.0, filter=FilterKind.GRU, ego_map_weight=0.0)
++            kinematic_weight=0.0, filter=FilterKind.GRU, ego_map_weight=0.0, frozen_filter=False, slow_svreg_weight=0.0)
+         values.update(overrides)
+         return RunConfig(**values)
+ 
+diff --git a/tools/fingerprint/fingerprint.py b/tools/fingerprint/fingerprint.py
+index 290201c..597726e 100644
+--- a/tools/fingerprint/fingerprint.py
++++ b/tools/fingerprint/fingerprint.py
+@@ -103,6 +103,8 @@ OPTION_CASES: dict[str, tuple[str, tuple[str, ...]]] = {
+     "kinematic_weight": ("w_base", ("model.kinematic_weight=0.5",)),
+     "filter_transformer": ("w_base", DECODER + ("model.filter=transformer",)),
+     "ego_map_weight": ("w_base", ("model.ego_map_weight=0.5",)),
++    "frozen_filter": ("w_base", DECODER + ("model.frozen_filter=true",)),
++    "slow_svreg_weight": ("w_base", ("model.slow_svreg_weight=10.0",)),
+     "retrain_weight_decay": ("w_recipe", ("training.retrain_weight_decay=0.1",)),
+ }
+ BASE_CASES = {"w_base": ("wumpus", WUMPUS_TINY)}
