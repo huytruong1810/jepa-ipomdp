@@ -99,6 +99,7 @@ slot_begin() {
   local key value cpus closes last file pattern
   SLOT_STAGE=$1 SLOT_DIR=$2 SLOT_WATCHER=""
   mkdir -p $SLOT_DIR/logs
+  echo "$SLOT_DIR/logs" > $W/.activity          # the queue's STALL check; not $SLOT_DIR, where the watcher writes rss.log
   SLOT_SID=$(ps -o sess= -p $$ | tr -d ' ')
   [ "$SLOT_SID" = $$ ] || { echo "a slot's stage is started by the queue, in a session of its own (slot_kill relies on it)"; exit 1; }
   trap slot_finish EXIT                                             # also when the slot is refused below

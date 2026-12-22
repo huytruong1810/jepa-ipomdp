@@ -39,7 +39,10 @@
 # - Status for people and for the other projects' sessions: runs/week/STATUS is rewritten every minute (state,
 #   stage, stage pid, since, expected end, the GPU step, PAUSE, memory, GPU, load). runs/week/machine.log gets one
 #   line per minute for post-mortems (a crash on 2026-10-16 left no evidence). A "STALL?" line is logged when a
-#   running stage has changed no file for 60 minutes.
+#   running stage has changed no file for 60 minutes: neither its own log nor a file under the folders it names, one a
+#   line, in runs/week/.activity (slot.sh does so for a slot's stage; the queue removes the file before each stage).
+#   Until 2026-12-21 the check walked all of runs/ and reports/ every ten minutes. WSL's file cache takes the memory of
+#   such a walk from Windows, and the workstation's shared rules count it as heavy work.
 # - A stage runs in its own session with SIGINT at its default disposition (a background job of a non-interactive
 #   shell otherwise ignores SIGINT, and so would main.py). After TIMEOUT_HOURS (stage header, default 48) the queue
 #   sends SIGINT to the stage's process group, so main.py writes latest.pt, then SIGTERM 10 minutes later.
@@ -168,9 +171,8 @@ heartbeat() {
     } > $W/STATUS.tmp && mv $W/STATUS.tmp $W/STATUS
     n=$((n + 1))
     if [ "$st" = running ] && [ $((n % 10)) = 0 ] && [ ! -e $W/.gate ]; then
-      if [ -z "$(find runs reports -path "$W" -prune -o -type f -mmin -60 -print -quit 2>/dev/null)" ] \
-         && [ -z "$(find $W/logs_$stage.out -mmin -60 2>/dev/null)" ]; then
-        [ $stalled = 0 ] && { qlog "STALL? stage $stage has changed no file for 60 min"; stalled=1; }
+      if [ -z "$(find $W/logs_$stage.out $(cat $W/.activity 2>/dev/null) -type f -mmin -60 -print -quit 2>/dev/null)" ]; then
+        [ $stalled = 0 ] && { qlog "STALL? stage $stage has changed no file for 60 min (its log, the folders in .activity)"; stalled=1; }
       else
         stalled=0
       fi
@@ -209,6 +211,7 @@ while :; do
     head=$(git log -1 --format=%h)
     dirty=$(git diff --quiet HEAD -- src conf reports main.py sweep.py analyze.py && echo clean || echo dirty)
     off=$(stat -c %s $W/logs_$s.out 2>/dev/null || echo 0)
+    rm -f $W/.activity                                          # the stage names its own folders (header, STALL?)
     echo "===== $s attempt $attempt, $(date '+%F %T'), commit $head ($dirty tree) =====" >> $W/logs_$s.out
     qlog "stage $s START attempt $attempt (commit $head, $dirty tree, timeout ${tmo} h)"
     setsid env --default-signal=INT bash $next >> $W/logs_$s.out 2>&1 &

@@ -29,6 +29,7 @@ set -o pipefail
 source runs/week/gate.sh || { echo "runs/week/gate.sh cannot be sourced: not started"; exit 1; }
 O=runs/wumpus/<name>
 mkdir -p $O
+echo "$O" > $W/.activity                  # the queue's STALL check looks at the stage's own log and under the folders named here
 echo "commit $(git log -1 --format=%H)"
 
 step() {  # step <marker> <label> <command...>
