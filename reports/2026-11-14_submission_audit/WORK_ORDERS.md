@@ -695,7 +695,10 @@
 - **C-v.6** (about 5.4 GPU-hours): the ten stored networks play the rerun's games. Its rule was fixed before the run (ruling of 2026-12-21). If N, the rerun's minus the stored networks' return on the same games, has a Welch interval that contains zero, the paper's primary Wumpus numbers become C-v's (the recipe 241.8 [214.8, 268.7]), C-o's 203.0 [175.7, 230.2] stays as the record of the Python code, and the text says which difference stays possible. If not, the paper keeps C-o's until the cause is found.
 - **For the methods, beside the Tiger examples:** two designs that each play one shared set of games cannot be compared by their spread over training seeds. Here the seeds-only test flags with a probability of 22 to 24% instead of 5%.
 - **A9 is ordered** (ruling of 2026-12-21), both parts: the decoded-belief agent of an untrained filter against the growl counter (CPU), and exact components in the decoder planner of the Interactive Tiger, level 2 first (GPU).
-- **Order and timing:** C-v.6, A11 (registered as C-ac), A14 (registered as C-ad), then A9's GPU part and A10, only in GPU slots agreed with the ipomcp project; the CPU work (C-y, A9's control) after 2027-01-11.
+- **Order and timing:** C-v.6, A11 (registered as C-ac), A14 (registered as C-ad), the two controls below, then A9's GPU part and A10, only in GPU slots agreed with the ipomcp project; the CPU work (C-y, A9's control, the controls' plays) after 2027-01-11.
+- **Two representation controls are ordered** (ruling of 2026-12-21, after a check of the recent literature) and registered before their code is in `src/`; files and steps in `reports/2026-12-21_representation_controls/`:
+  - **C-ae, the frozen filter:** the agent on a GRU that keeps its random initial weights, on Tiger and on Interactive Tiger level 1. It says whether training the representation raises the return, which no current row of the paper shows.
+  - **C-af, self-prediction without a stop-gradient** (Slow SVReg, arXiv 2611.35007), on Interactive Tiger level 1. It says whether the loss of agent j's node is special to the EMA recipe. Until it is read, the paper writes "with an EMA target" wherever it states that negative result.
 
 ## STATUS 2026-11-23 00:25 (the only jepa session) — E1's benchmark file is written; C-r I-Tiger is read; level 2 is ordered and under way
 

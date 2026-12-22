@@ -31,10 +31,10 @@ The trained arms are C-u's and are not rerun. The new ones start from the same i
 
 ## To run
 
-After C-v.6, C-ac and C-ad have run:
+After C-v.6, C-ac and C-ad have run, inside a slot (step 2 already runs the training code):
 
 1. Apply the patch: `git apply runs/week/drafts/representation_controls.patch`.
-2. Record the golden files of the two new options, on the CPU, about a minute each:
+2. Record the golden files of the two new options, on the CPU, less than a minute each:
    `CUDA_VISIBLE_DEVICES= .venv/bin/python tools/fingerprint/fingerprint.py --case frozen_filter --out tests/golden/fingerprints`, and the same with `--case slow_svreg_weight`. No other golden file may change.
 3. Commit the code and the golden files, and remove the patch in the same commit.
 4. `git rev-parse HEAD > runs/week/controls_commit`, move the two stages to `runs/week/stages.d/`, commit.
